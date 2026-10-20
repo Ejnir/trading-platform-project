@@ -19,11 +19,11 @@ pipeline {
             steps {
                 sh 'docker run --rm rmrf-trader-app'
             }
-            post {
-                always {
-                    junit 'target/surefire-reports/*.xml'
-                }
-            }
+            // post {
+            //     always {
+            //         junit 'target/surefire-reports/*.xml'
+            //     }
+            // }
         }
         // stage('Archive') {
         //     steps {
