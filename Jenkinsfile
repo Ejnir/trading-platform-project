@@ -9,14 +9,14 @@ pipeline {
                 checkout scm
             }
         }
-        stage('Build') {
+        stage('Build Image') {
             steps {
                 sh 'mvn -B clean package'
             }
         }
-        stage('Test') {
+        stage('Smoke Test') {
             steps {
-                sh 'mvn -B test'
+                sh 'docker run --rm rmrf-trader-app'
             }
             post {
                 always {
@@ -24,10 +24,10 @@ pipeline {
                 }
             }
         }
-        stage('Archive') {
-            steps {
-                archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
-            }
-        }
+        // stage('Archive') {
+        //     steps {
+        //         archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
+        //     }
+        // }
     }
 }
