@@ -12,6 +12,7 @@ pipeline {
         stage('Build Image') {
             steps {
                 sh 'mvn -B clean package'
+                sh 'docker build -t rmrf-trader-app .'
             }
         }
         stage('Smoke Test') {
