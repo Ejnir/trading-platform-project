@@ -1,0 +1,51 @@
+classDiagram
+    class User {
+        <<abstract>>
+    }
+    class Analyst {
+
+    }
+    class Investor {
+
+    }
+    class TradingHead {
+
+    }
+    class Order {
+
+    }
+    class OrderValidator {
+
+    }
+    class OrderExecutor {
+
+    }
+    class Instrument {
+
+    }
+    class Account {
+
+    }
+    class Holding {
+
+    }
+    class Portfolio {
+
+    }
+    Portfolio *-- Holding
+    Holding --> Instrument
+    Order --> OrderValidator
+    Order --> OrderExecutor
+    Investor o-- Portfolio
+    User --|> Analyst
+    User --|> TradingHead
+    User --|> Investor
+    Account *-- User
+    Order --> Instrument
+    Order --> Investor
+    Analyst --> Insights
+    Insights --> Holding
+
+    class Insights {
+
+    }
