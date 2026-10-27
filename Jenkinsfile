@@ -1,32 +1,19 @@
 pipeline {
     agent any
-    tools {
-        maven 'Maven3'
-    }
     stages {
         stage('Checkout') {
             steps {
                 checkout scm
             }
         }
-        stage('Build') {
+        stage('Build Image') {
             steps {
-                sh 'mvn -B clean package'
+                sh 'docker build -t rmrf-trader-app .'
             }
         }
-        stage('Test') {
+        stage('Smoke Test') {
             steps {
-                sh 'mvn -B test'
-            }
-            post {
-                always {
-                    junit 'target/surefire-reports/*.xml'
-                }
-            }
-        }
-        stage('Archive') {
-            steps {
-                archiveArtifacts artifacts: 'target/*.jar', fingerprint: true
+                sh 'docker run --rm rmrf-trader-app'
             }
         }
     }
