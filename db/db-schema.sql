@@ -1,5 +1,7 @@
 DROP TABLE IF EXISTS 
-    accounts, 
+    accounts,
+	users,
+	user_accounts
     instruments, 
     positions, 
     market_prices, 
@@ -16,6 +18,19 @@ CREATE TABLE accounts (
     role VARCHAR CHECK (role IN ('INVESTOR', 'ANALYST', 'TRADING_HEAD', 'ADMIN')) NOT NULL,
 	status VARCHAR CHECK (status IN ('ACTIVE', 'SUSPENDED', 'CLOSED')) NOT NULL, 
     cash_balance NUMERIC
+);
+
+CREATE TABLE users ( 
+	user_id BIGINT PRIMARY KEY, 
+	account_id BIGINT UNIQUE NOT NULL,
+	
+);
+
+CREATE TABLE user_accounts ( 
+	user_accounts_id BIGINT PRIMARY KEY, 
+	account_id BIGINT UNIQUE NOT NULL,
+	user_id BIGINT UNIQUE NOT NULL,
+	
 );
 
 CREATE TABLE instruments (
