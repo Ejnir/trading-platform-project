@@ -1,4 +1,4 @@
-package com.neueda.leap.dtos;
+package com.neueda.leap;
 
 public class Insights {
 }
