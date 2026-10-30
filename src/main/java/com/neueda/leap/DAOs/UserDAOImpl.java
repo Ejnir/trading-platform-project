@@ -1,4 +1,4 @@
-package com.neueda.leap.DAO;
+package com.neueda.leap.DAOs;
 import java.util.List;
 import java.sql.Connection;
 import java.sql.DriverManager;

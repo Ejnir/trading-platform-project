@@ -1,4 +1,4 @@
-package com.neueda.leap.dtos;
+package com.neueda.leap.DTOs;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
