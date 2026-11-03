@@ -88,3 +88,23 @@ CREATE TABLE order_events(
 	event_type VARCHAR NOT NULL, 
 	event_time TIMESTAMPTZ NOT NULL
 );
+
+CREATE TABLE stock_exchanges(
+	stock_exchange_id INT PRIMARY KEY, 
+	name VARCHAR NOT NULL, 
+	region VARCHAR CHECK (region IN ('USA', 'UK', 'India')) NOT NULL,
+	currency VARCHAR CHECK (currency IN ('USD', 'GBP','RS'))
+);
+
+CREATE TABLE markets (
+	market_id INT PRIMARY KEY, 
+	stock_id INT REFERENCES stock_exchanges(stock_exchange_id), 
+	symbol VARCHAR REFERENCES instruments(symbol),
+	company_id VARCHAR REFERENCES companies(company_id)
+);
+
+CREATE TABLE companies (
+	company_id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	company_name VARCHAR NOT NULL, 
+
+)
