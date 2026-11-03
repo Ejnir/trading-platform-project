@@ -67,15 +67,9 @@ paths:
           schema:
             $ref: '#/components/schemas/User'
 
-  /users/{userId}/accounts:
+  /accounts:
     get:
-      summary: View all accounts for a specific User
-      parameters:
-        - name: userId
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/Account'
+      summary: View all accounts for the logged-in User
       responses:
         '200':
           description: Accounts of a specific user
@@ -84,20 +78,95 @@ paths:
               schema:
                 $ref: '#/components/schemas/Account'
     post:
-      summary: Create new account for a specific User
-      parameters:
-        - name: userId
-          in: path
-          required: true
-          schema:
-            $ref: '#/components/schemas/Account'
+      summary: Create new account for the logged-in User
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAccount'
       responses:
         '201':
           description: Account created
           content:
             application/json:
               schema:
+                $ref: '#/components/schemas/NewAccount'
+  /accounts/{accountId}:
+    get:
+      summary: View a specific account of the logged-in User
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Account'
+      responses:
+        '200':
+          description: Data of a specific Account of the logged-in User
+          content:
+            application/json:
+              schema:
                 $ref: '#/components/schemas/Account'
+    put:
+      summary: Update specific Account of the logged-in User
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Account'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Account'
+    delete:
+      summary: Delete specific Account of the logged-in User
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Account'
+  /accounts/{accountId}/orders:
+    get:
+      summary: View all Orders for a specific Account
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Order'
+      responses:
+        '200':
+          description: Orders of a specific Account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+    post:
+      summary: Create an Order for a specific Account
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/NewOrder'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOrder'
+      responses:
+        '200':
+          description: Created Order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
 
 components:
   schemas:
@@ -120,10 +189,33 @@ components:
           type: string
         email:
           type: string
+    NewAccount:
+      type: object
+      required:
+        - accountType
+      properties:
+        accountType:
+          type: integer
     Account:
       type: object
       properties:
         accountId:
           type: string
         userId:
+          type: string
+        accountType:
+          type: integer
+    NewOrder:
+      type: object
+      required:
+        - accountId
+      properties:
+        accountId:
+          type: string
+    Order:
+      type: object
+      properties:
+        orderId:
+          type: string
+        accountId:
           type: string
