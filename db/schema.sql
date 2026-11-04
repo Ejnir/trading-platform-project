@@ -25,14 +25,14 @@ CREATE TABLE accounts (
 
 CREATE TABLE users ( 
 	user_id BIGINT PRIMARY KEY, 
-	account_id BIGINT UNIQUE NOT NULL
+	account_id BIGINT UNIQUE REFERENCES accounts(account_id) NOT NULL
 	
 );
 
 CREATE TABLE user_accounts ( 
 	user_accounts_id BIGINT PRIMARY KEY, 
-	account_id BIGINT UNIQUE NOT NULL,
-	user_id BIGINT UNIQUE NOT NULL
+	account_id BIGINT UNIQUE REFERENCES accounts(account_id) NOT NULL,
+	user_id BIGINT UNIQUE REFERENCSE users(user_id) NOT NULL
 	
 );
 
