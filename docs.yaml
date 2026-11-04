@@ -381,6 +381,43 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/StockExchange'
+  /markets/{marketId}/instruments:
+    get:
+      summary: View all Instruments in a specific Market
+      parameters:
+        - name: marketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Instrument'
+      responses:
+        '200':
+          description: Data of all Instruments in a specific Market
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Instrument'
+  /markets/{marketId}/instruments/{instrumentId}:
+    get:
+      summary: View a specific Instrument in a specific Market
+      parameters:
+        - name: marketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Instrument'
+        - name: instrumentId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Instrument'
+      responses:
+        '200':
+          description: Data of a specific Instrument
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Instrument'
   /companies:
     get:
       summary: View all Companies
@@ -499,6 +536,13 @@ components:
       type: object
       properties:
         exchangeId:
+          type: string
+        marketId:
+          type: string
+    Instrument:
+      type: object
+      properties:
+        instrumentId:
           type: string
         marketId:
           type: string
