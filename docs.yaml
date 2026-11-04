@@ -220,6 +220,32 @@ paths:
           required: true
           schema:
             $ref: '#/components/schemas/Order'
+  /orderEvents:
+    get:
+      summary: View all Order Events
+      responses:
+        '200':
+          description: Data of all Order Events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderEvent'
+  /orderEvents/{orderEventId}:
+    get:
+      summary: View a specific Order Event
+      parameters:
+        - name: orderEventId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/OrderEvent'
+      responses:
+        '200':
+          description: Data of a specific Order Event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderEvent'
   /accounts/{accountId}/holdings:
     post:
       summary: Add a new holding to portfolio
@@ -433,6 +459,11 @@ components:
           type: string
         accountId:
           type: string
+    OrderEvent:
+      type: object
+      properties:
+        orderEventId:
+          type: string
     NewHolding:
       type: object
       required:
@@ -459,7 +490,6 @@ components:
           type: string
         quantity:
           type: integer
-
     Market:
       type: object
       properties:
