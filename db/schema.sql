@@ -1,14 +1,17 @@
 DROP TABLE IF EXISTS 
     accounts,
 	users,
-	user_accounts
+	user_accounts,
     instruments, 
     positions, 
     market_prices, 
     orders, 
     cash_movements, 
     settlements, 
-    order_events 
+    order_events,
+	stock_exchanges,
+	markets,
+	companies
 CASCADE;
 
 CREATE TABLE accounts ( 
@@ -22,14 +25,14 @@ CREATE TABLE accounts (
 
 CREATE TABLE users ( 
 	user_id BIGINT PRIMARY KEY, 
-	account_id BIGINT UNIQUE NOT NULL,
+	account_id BIGINT UNIQUE NOT NULL
 	
 );
 
 CREATE TABLE user_accounts ( 
 	user_accounts_id BIGINT PRIMARY KEY, 
 	account_id BIGINT UNIQUE NOT NULL,
-	user_id BIGINT UNIQUE NOT NULL,
+	user_id BIGINT UNIQUE NOT NULL
 	
 );
 
@@ -96,15 +99,15 @@ CREATE TABLE stock_exchanges(
 	currency VARCHAR CHECK (currency IN ('USD', 'GBP','RS'))
 );
 
+CREATE TABLE companies (
+	company_id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	name VARCHAR NOT NULL
+);
+
 CREATE TABLE markets (
 	market_id INT PRIMARY KEY, 
 	stock_id INT REFERENCES stock_exchanges(stock_exchange_id), 
 	symbol VARCHAR REFERENCES instruments(symbol),
-	company_id VARCHAR REFERENCES companies(company_id)
+	company_id UUID REFERENCES companies(company_id)
 );
 
-CREATE TABLE companies (
-	company_id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
-	company_name VARCHAR NOT NULL, 
-
-)
