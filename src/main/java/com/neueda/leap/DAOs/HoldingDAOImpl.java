@@ -1,4 +1,6 @@
 package com.neueda.leap.DAOs;
+import com.neueda.leap.entity.Holding;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -9,15 +11,15 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 
 
-public class PositionDAOImpl implements PositionDAO {
+public class HoldingDAOImpl implements HoldingDAO {
     private static final String DB_URL = "";
     private static final String DB_USER = "";
     private static final String DB_PASSWORD = "";
 
     // Need to update to reflect change sin db-schema.sql
     @Override
-    public List<Position> getAllPositions() {
-        List<Position> positions = new ArrayList<>();
+    public List<Holding> getAllHoldings() {
+        List<Holding> positions = new ArrayList<>();
         try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
             PreparedStatement stmt = conn.prepareStatement("SELECT * FROM positions");
             ResultSet rs = stmt.executeQuery()) {
@@ -28,8 +30,8 @@ public class PositionDAOImpl implements PositionDAO {
                     double averageCost = rs.getDouble("average_cost");
                     // Need to add more fields
 
-                    Position position = new Position(accountId, symbol, quantity, averageCost);
-                    positions.add(position);
+                    Holding holding = new Holding(accountId, symbol, quantity, averageCost);
+                    positions.add(holding);
                 }
             } catch (SQLException e) {
                 // Handle SQLException 
@@ -38,8 +40,8 @@ public class PositionDAOImpl implements PositionDAO {
     }
 
     @Override 
-    public List<Position> getPositionsByAccountId(int id) {
-        List<Position> positions = new ArrayList<>();
+    public List<Holding> getHoldingsByAccountId(int id) {
+        List<Holding> positions = new ArrayList<>();
          try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
             PreparedStatement stmt = conn.prepareStatement("SELECT * FROM positions WHERE positions.account_id = ?")) {
                 stmt.setInt(1, id);
@@ -51,7 +53,7 @@ public class PositionDAOImpl implements PositionDAO {
                     double averageCost = rs.getDouble("average_cost");
                     // Need to add more fields
 
-                    Position position = new Position(accountId, symbol, quantity, averageCost);
+                    Holding position = new Holding(accountId, symbol, quantity, averageCost);
                     positions.add(position);
                 }
             }
@@ -62,8 +64,8 @@ public class PositionDAOImpl implements PositionDAO {
     }
 
     @Override 
-    public List<Position> getPositionsBySymbol(String instrumentSymbol) {
-        List<Position> positions = new ArrayList<>();
+    public List<Holding> getPositionsBySymbol(String instrumentSymbol) {
+        List<Holding> positions = new ArrayList<>();
          try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
             PreparedStatement stmt = conn.prepareStatement("SELECT * FROM positions WHERE positions.symbol = ?")) {
                 stmt.setString(1, instrumentSymbol);
@@ -75,8 +77,8 @@ public class PositionDAOImpl implements PositionDAO {
                     double averageCost = rs.getDouble("average_cost");
                     // Need to add more fields
 
-                    Position position = new Position(accountId, symbol, quantity, averageCost);
-                    positions.add(position);
+                    Holding holding = new Holding(accountId, symbol, quantity, averageCost);
+                    positions.add(holding);
                 }
             }
         } catch (SQLException e) {
@@ -86,8 +88,8 @@ public class PositionDAOImpl implements PositionDAO {
     }
 
      @Override 
-    public Position getPositionByAccountIdAndSymbol(int id, String instrumentSymbol) {
-        Position position = null;
+    public Holding getHoldingByAccountIdAndSymbol(int id, String instrumentSymbol) {
+        Holding holding = null;
          try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
             PreparedStatement stmt = conn.prepareStatement("SELECT * FROM positions WHERE positions.account_id = ? AND positions.symbol = ?")) {
                 stmt.setInt(1, id);
@@ -100,23 +102,23 @@ public class PositionDAOImpl implements PositionDAO {
                     double averageCost = rs.getDouble("average_cost");
                     // Need to add more fields
 
-                    position = new Position(accountId, symbol, quantity, averageCost);
+                    holding = new Holding(accountId, symbol, quantity, averageCost);
                 }
             }
         } catch (SQLException e) {
             // Handle SQLException
         }
-        return position;
+        return holding;
     }
 
     @Override 
-    public void addPosition(Position position) {
+    public void addHolding(Holding holding) {
         try (Connection conn = DriverManager.getConnection(DB_URL, DB_USER, DB_PASSWORD);
                 PreparedStatement stmt = conn.prepareStatement("INSERT INTO positions (account_id, symbol, quantity, average_cost) VALUES (?, ?, ?, ?)")) {
-            stmt.setInt(1, position.getAccountId());
-            stmt.setString(2, position.getUsername());
-            stmt.setInt(3, position.getQuantity());
-            stmt.setInt(4, position.getAverageCost());
+            stmt.setInt(1, holding.getAccountId());
+            stmt.setString(2, holding.getUsername());
+            stmt.setInt(3, holding.getQuantity());
+            stmt.setInt(4, holding.getAverageCost());
             stmt.executeUpdate();
         } catch (SQLException e) {
             // Handle SQLException
