@@ -371,3 +371,21 @@ components:
           type: string
         quantity:
           type: integer
+
+    Market:
+      type: object
+      properties:
+        marketId:
+          type: string
+    StockExchange:
+      type: object
+      properties:
+        stockExchangeId:
+          type: string
+        marketId:
+          type: string
+    Company:
+      type: object
+      properties:
+        companyId:
+          type: string
