@@ -292,7 +292,95 @@ paths:
           required: true
           schema:
             $ref: '#/components/schemas/Account'
-
+  /markets:
+    get:
+      summary: View all Markets
+      responses:
+        '200':
+          description: Data of all Markets
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Market'
+  /markets/{marketId}:
+    get:
+      summary: View a specific Market
+      parameters:
+        - name: marketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Market'
+      responses:
+        '200':
+          description: Data of a specific Market
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Market'
+  /markets/{marketId}/stockExchanges:
+    get:
+      summary: View all Stock Exchanges in a specific Market
+      parameters:
+        - name: marketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/StockExchange'
+      responses:
+        '200':
+          description: Data of all Stock Exchanges in a specific Market
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockExchange'
+  /markets/{marketId}/stockExchanges/{exchangeId}:
+    get:
+      summary: View a specific Stock Exchange in a specific Market
+      parameters:
+        - name: marketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/StockExchange'
+        - name: exchangeId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/StockExchange'
+      responses:
+        '200':
+          description: Data of a specific Stock Exchange
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockExchange'
+  /companies:
+    get:
+      summary: View all Companies
+      responses:
+        '200':
+          description: Data of all Companies
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+  /companies/{companyId}:
+    get:
+      summary: View a specific Market
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Company'
+      responses:
+        '200':
+          description: Data of a specific Company
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
 
 components:
   schemas:
@@ -380,7 +468,7 @@ components:
     StockExchange:
       type: object
       properties:
-        stockExchangeId:
+        exchangeId:
           type: string
         marketId:
           type: string
