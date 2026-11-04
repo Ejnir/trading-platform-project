@@ -1,22 +1,5 @@
-DROP TABLE IF EXISTS 
-    accounts,
-	users,
-	user_accounts,
-    instruments, 
-    positions, 
-    market_prices, 
-    orders, 
-    cash_movements, 
-    settlements, 
-    order_events,
-	stock_exchanges,
-	markets,
-	companies
-CASCADE;
-
 CREATE TABLE accounts ( 
-	id BIGINT PRIMARY KEY, 
-	account_id BIGINT UNIQUE NOT NULL, 
+	account_id UUID UNIQUE PRIMARY KEY, 
 	holder_name VARCHAR NOT NULL,
     role VARCHAR CHECK (role IN ('INVESTOR', 'ANALYST', 'TRADING_HEAD', 'ADMIN')) NOT NULL,
 	status VARCHAR CHECK (status IN ('ACTIVE', 'SUSPENDED', 'CLOSED')) NOT NULL, 
@@ -25,26 +8,27 @@ CREATE TABLE accounts (
 
 CREATE TABLE users ( 
 	user_id BIGINT PRIMARY KEY, 
-	account_id BIGINT UNIQUE REFERENCES accounts(account_id) NOT NULL
-	
+	username VARCHAR NOT NULL,
+	password VARCHAR NOT NULL
 );
 
 CREATE TABLE user_accounts ( 
 	user_accounts_id BIGINT PRIMARY KEY, 
-	account_id BIGINT UNIQUE REFERENCES accounts(account_id) NOT NULL,
-	user_id BIGINT UNIQUE REFERENCSE users(user_id) NOT NULL
-	
+	account_id UUID UNIQUE REFERENCES accounts(account_id) NOT NULL,
+	user_id BIGINT UNIQUE REFERENCES users(user_id) NOT NULL
 );
 
 CREATE TABLE instruments (
 	symbol VARCHAR PRIMARY KEY NOT NULL,
-	asset_class VARCHAR CHECK (asset_class IN ('EQUITY', 'ETF', 'BOND')), 
-	currency CHAR NOT NULL, 
+	asset_class VARCHAR CHECK (asset_class IN ('EQUITY', 'ETF', 'BOND', 'CRYPTO')), 
+	currency VARCHAR NOT NULL CHECK (currency IN ('USD', 'GBP', 'INR')), 
+	company_id BIGINT REFERENCES companies(company_id),
+	market_id BIGINT REFERENCES markets(market_id),
 	tradable BOOLEAN NOT NULL
 );
 
-CREATE TABLE positions (
-	account_id BIGINT REFERENCES accounts(account_id), 
+CREATE TABLE holdings (
+	account_id UUID REFERENCES accounts(account_id), 
 	symbol VARCHAR REFERENCES instruments(symbol), 
 	quantity INT NOT NULL, 
 	average_cost NUMERIC NOT NULL,
@@ -60,7 +44,7 @@ CREATE TABLE market_prices (
 
 CREATE TABLE orders (
 	order_id UUID DEFAULT gen_random_uuid() PRIMARY KEY, 
-	account_id BIGINT REFERENCES accounts(account_id) NOT NULL, 
+	account_id UUID REFERENCES accounts(account_id) NOT NULL, 
 	symbol VARCHAR REFERENCES instruments (symbol) NOT NULL, 
 	side VARCHAR CHECK (side IN ('BUY', 'SELL')) NOT NULL, 
 	quantity NUMERIC NOT NULL,
@@ -71,7 +55,7 @@ CREATE TABLE orders (
 
 CREATE TABLE cash_movements (
 	movement_id BIGINT PRIMARY KEY, 
-	account_id BIGINT REFERENCES accounts(account_id) NOT NULL,
+	account_id UUID REFERENCES accounts(account_id) NOT NULL,
 	movement_type VARCHAR NOT NULL, 
     amount NUMERIC NOT NULL,
 	order_id UUID DEFAULT gen_random_uuid() NOT NULL
@@ -93,21 +77,20 @@ CREATE TABLE order_events(
 );
 
 CREATE TABLE stock_exchanges(
-	stock_exchange_id INT PRIMARY KEY, 
+	exchange_id INT PRIMARY KEY, 
 	name VARCHAR NOT NULL, 
-	region VARCHAR CHECK (region IN ('USA', 'UK', 'India')) NOT NULL,
-	currency VARCHAR CHECK (currency IN ('USD', 'GBP','RS'))
+	region VARCHAR CHECK (region IN ('US', 'UK', 'IN')) NOT NULL,
+	currency VARCHAR CHECK (currency IN ('USD', 'GBP','INR'))
 );
 
 CREATE TABLE companies (
-	company_id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	company_id BIGINT DEFAULT gen_random_uuid() PRIMARY KEY,
 	name VARCHAR NOT NULL
 );
 
 CREATE TABLE markets (
 	market_id INT PRIMARY KEY, 
-	stock_id INT REFERENCES stock_exchanges(stock_exchange_id), 
-	symbol VARCHAR REFERENCES instruments(symbol),
-	company_id UUID REFERENCES companies(company_id)
+	symbol VARCHAR REFERENCES instruments(symbol), -- Make enum with markets in US, UK, IN
+	company_id BIGINT REFERENCES companies(company_id)
 );
 
