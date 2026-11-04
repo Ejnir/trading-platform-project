@@ -220,6 +220,79 @@ paths:
           required: true
           schema:
             $ref: '#/components/schemas/Order'
+  /accounts/{accountId}/holdings:
+    post:
+      summary: Add a new holding to portfolio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewHolding'
+      responses:
+        '201':
+          description: Holding created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holding'
+    get:
+      summary: Get an account's holdings
+      responses:
+        '200':
+          description: List of holdings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holding'
+  /accounts/{accountId}/holdings/{holdingId}:
+    get:
+      summary: Get a specific holding from an account
+      parameters:
+        - name: holdingId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Holding'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Account'
+      responses:
+        '200':
+          description: Holding information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holding'
+    put:
+      summary: Update a holding's quantity in an account
+      parameters:
+        - name: holdingId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Holding'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Account'
+    delete:
+      summary: Sell a holding in an account
+      parameters:
+        - name: holdingId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Holding'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Account'
+
 
 components:
   schemas:
@@ -272,3 +345,29 @@ components:
           type: string
         accountId:
           type: string
+    NewHolding:
+      type: object
+      required:
+        - accountId
+        - instrument
+        - quantity
+      properties:
+        accountId:
+          type: string
+        instrumentId:
+          type: string
+        quantity:
+          type: integer
+    Holding:
+      type: object
+      required:
+        - accountId
+      properties:
+        holdingId:
+          type: string
+        accountId:
+          type: string
+        instrumentId:
+          type: string
+        quantity:
+          type: integer
