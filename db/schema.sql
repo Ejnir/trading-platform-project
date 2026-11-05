@@ -26,7 +26,7 @@ CREATE TABLE instruments (
 	market_id BIGINT REFERENCES markets(market_id),
 	tradable BOOLEAN NOT NULL
 );
-
+ 
 CREATE TABLE holdings (
 	account_id UUID REFERENCES accounts(account_id), 
 	symbol VARCHAR REFERENCES instruments(symbol), 
@@ -54,7 +54,7 @@ CREATE TABLE orders (
 
 
 CREATE TABLE cash_movements (
-	movement_id BIGINT PRIMARY KEY, 
+	movement_id UUID PRIMARY KEY, 
 	account_id UUID REFERENCES accounts(account_id) NOT NULL,
 	movement_type VARCHAR NOT NULL, 
     amount NUMERIC NOT NULL,
