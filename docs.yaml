@@ -246,6 +246,116 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/OrderEvent'
+  /settlements:
+    get:
+      summary: View all Settlements
+      responses:
+        '200':
+          description: Data of all Settlements
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settlement'
+    post:
+      summary: Create a Settlement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewSettlement'
+      responses:
+        '201':
+          description: Settlement created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settlement'
+  /settlements/{settlementsId}:
+    get:
+      summary: View a specific Settlement
+      parameters:
+        - name: settlementsId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Settlement'
+      responses:
+        '200':
+          description: Data of a specific Settlement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settlement'
+    put:
+      summary: Update a specific Settlement
+      parameters:
+        - name: settlementsId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Settlement'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settlement'
+  /cashMovements:
+    get:
+      summary: View all Cash Movements
+      responses:
+        '200':
+          description: Data of all Cash Movements
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashMovement'
+    post:
+      summary: Create a Cash Movement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewCashMovement'
+      responses:
+        '201':
+          description: Cash Movement created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashMovement'
+  /cashMovements/{movementId}:
+    get:
+      summary: View a specific Cash Movement
+      parameters:
+        - name: movementId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/CashMovement'
+      responses:
+        '200':
+          description: Data of a specific Cash Movement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashMovement'
+    put:
+      summary: Update a specific Cash Movement
+      parameters:
+        - name: movementId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/CashMovement'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CashMovement'
   /accounts/{accountId}/holdings:
     post:
       summary: Add a new holding to portfolio
@@ -500,6 +610,65 @@ components:
       type: object
       properties:
         orderEventId:
+          type: string
+    NewSettlement:
+      type: object
+      required:
+        - orderId
+        - tradeDate
+      properties:
+        orderId:
+          type: string
+        tradeDate:
+          type: string
+          format: date-time
+        settlementDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+    Settlement:
+      type: object
+      properties:
+        settlementId:
+          type: string
+        orderId:
+          type: string
+        tradeDate:
+          type: string
+          format: date-time
+        settlementDate:
+          type: string
+          format: date-time
+        status:
+          type: string
+    NewCashMovement:
+      type: object
+      required:
+        - accountId
+        - movementType
+        - amount
+      properties:
+        accountId:
+          type: string
+        movementType:
+          type: string
+        amount:
+          type: number
+        orderId:
+          type: string
+    CashMovement:
+      type: object
+      properties:
+        movementId:
+          type: string
+        accountId:
+          type: string
+        movementType:
+          type: string
+        amount:
+          type: number
+        orderId:
           type: string
     NewHolding:
       type: object
