@@ -3,6 +3,8 @@ package com.neueda.leap.entity;
 import com.neueda.leap.enums.AccountStatus;
 import com.neueda.leap.enums.Role;
 
+import java.math.BigDecimal;
+
 import java.util.UUID;
 
 public class Account {
@@ -11,5 +13,5 @@ public class Account {
     private String holderName;
     private Role role;
     private AccountStatus status;
-    private double cashBalance;
+    private BigDecimal cashBalance;
 }
