@@ -1,10 +1,10 @@
 package com.neueda.leap.entity;
 
-import java.sql.Timestamp;
 import java.math.BigDecimal;
+import java.time.Instant;
 
 public class MarketPrice {
     private String symbol;
-    private Timestamp priceDate;
+    private Instant priceDate;
     private BigDecimal closePrice;
 }

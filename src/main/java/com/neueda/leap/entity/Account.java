@@ -5,13 +5,14 @@ import com.neueda.leap.enums.Role;
 
 import java.math.BigDecimal;
 
+import java.util.List;
 import java.util.UUID;
 
-public class Account {
-
+public abstract class Account {
     private UUID accountId;
-    private String holderName;
+    private UUID userId;
+    private String accountName;
     private Role role;
-    private AccountStatus status;
-    private BigDecimal cashBalance;
+    private List<Holding> holdings;
+    private List<CashMovement> cashMovements;
 }

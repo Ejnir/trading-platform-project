@@ -1,8 +1,8 @@
 package com.neueda.leap.entity;
 
-import java.math.BigInteger;
+import java.util.UUID;
 
 public class Company {
-    private BigInteger companyId;
+    private UUID companyId;
     private String name;
 }
