@@ -271,11 +271,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/Settlement'
-  /settlements/{settlementsId}:
+  /settlements/{settlementId}:
     get:
       summary: View a specific Settlement
       parameters:
-        - name: settlementsId
+        - name: settlementId
           in: path
           required: true
           schema:
@@ -290,7 +290,7 @@ paths:
     put:
       summary: Update a specific Settlement
       parameters:
-        - name: settlementsId
+        - name: settlementId
           in: path
           required: true
           schema:
@@ -580,11 +580,22 @@ components:
       type: object
       required:
         - accountType
+        - role
+        - status
       properties:
         accountType:
           type: integer
+        role:
+          type: string
+        status:
+          type: string
+        accountName:
+          type: string
     Account:
       type: object
+      required:
+        - role
+        - status
       properties:
         accountId:
           type: string
@@ -592,6 +603,14 @@ components:
           type: string
         accountType:
           type: integer
+        role:
+          type: string
+        status:
+          type: string
+        accountName:
+          type: string
+        cashBalance:
+          type: number
     NewOrder:
       type: object
       required:
@@ -606,26 +625,35 @@ components:
           type: string
         accountId:
           type: string
+        instrumentId:
+          type: string
+        side:
+          type: string
+        quantity:
+          type: integer
+        status:
+          type: string
+        idempotencyKey:
+          type: string
     OrderEvent:
       type: object
       properties:
         orderEventId:
           type: string
-    NewSettlement:
-      type: object
-      required:
-        - orderId
-        - tradeDate
-      properties:
         orderId:
           type: string
         tradeDate:
           type: string
-          format: date-time
         settlementDate:
           type: string
-          format: date-time
         status:
+          type: string
+    NewSettlement:
+      type: object
+      required:
+        - orderId
+      properties:
+        orderId:
           type: string
     Settlement:
       type: object
@@ -633,14 +661,6 @@ components:
         settlementId:
           type: string
         orderId:
-          type: string
-        tradeDate:
-          type: string
-          format: date-time
-        settlementDate:
-          type: string
-          format: date-time
-        status:
           type: string
     NewCashMovement:
       type: object
@@ -683,6 +703,8 @@ components:
           type: string
         quantity:
           type: integer
+        averageCost:
+          type: number
     Holding:
       type: object
       required:
@@ -701,12 +723,22 @@ components:
       properties:
         marketId:
           type: string
+        instrumentsTableId:
+          type: string
+        companyTableId:
+          type: string
     StockExchange:
       type: object
       properties:
         exchangeId:
           type: string
         marketId:
+          type: string
+        name:
+          type: string
+        region:
+          type: string
+        currency:
           type: string
     Instrument:
       type: object
@@ -715,8 +747,18 @@ components:
           type: string
         marketId:
           type: string
+        assetClass:
+          type: string
+        currency:
+          type: string
+        companyId:
+          type: string
+        tradable:
+          type: boolean
     Company:
       type: object
       properties:
         companyId:
+          type: string
+        name:
           type: string
