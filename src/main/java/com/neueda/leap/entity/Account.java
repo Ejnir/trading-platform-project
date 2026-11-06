@@ -14,5 +14,4 @@ public abstract class Account {
     private String accountName;
     private Role role;
     private List<Holding> holdings;
-    private List<CashMovement> cashMovements;
 }
