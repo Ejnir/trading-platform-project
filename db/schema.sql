@@ -1,41 +1,38 @@
 CREATE TABLE accounts ( 
 	account_id UUID UNIQUE PRIMARY KEY, 
-	holder_name VARCHAR NOT NULL,
+	user_id UUID REFERENCES users(user_id),
+	account_name VARCHAR NOT NULL,
     role VARCHAR CHECK (role IN ('INVESTOR', 'ANALYST', 'TRADING_HEAD', 'ADMIN')) NOT NULL,
 	status VARCHAR CHECK (status IN ('ACTIVE', 'FROZEN', 'CLOSED')) NOT NULL, 
     cash_balance NUMERIC
 );
 
 CREATE TABLE users ( 
-	user_id INT PRIMARY KEY, 
+	user_id UUID PRIMARY KEY, 
 	username VARCHAR NOT NULL,
-	password VARCHAR NOT NULL
-);
-
-CREATE TABLE user_accounts ( 
-	user_accounts_id INT PRIMARY KEY, 
-	account_id UUID UNIQUE REFERENCES accounts(account_id) NOT NULL,
-	user_id INT UNIQUE REFERENCES users(user_id) NOT NULL
+	email VARCHAR NOT NULL,
+	hashed_password VARCHAR NOT NULL
 );
 
 CREATE TABLE companies (
-	company_id BIGINT PRIMARY KEY,
+	company_id UUID PRIMARY KEY,
 	name VARCHAR NOT NULL
 );
 
 CREATE TABLE markets (
-	market_id INT PRIMARY KEY, 
-	symbol VARCHAR REFERENCES instruments(symbol), -- Make enum with markets in US, UK, IN
-	company_id BIGINT REFERENCES companies(company_id) NOT NULL
+	market_id UUID PRIMARY KEY, 
+	market_symbol VARCHAR REFERENCES instruments(symbol), -- Make enum with markets in US, UK, IN
+	company_id UUID REFERENCES companies(company_id) NOT NULL
 );
 
 CREATE TABLE instruments (
-	symbol VARCHAR PRIMARY KEY NOT NULL,
+	market_id UUID REFERENCES markets(market_id) NOT NULL,
+	symbol VARCHAR NOT NULL,
 	asset_class VARCHAR CHECK (asset_class IN ('EQUITY', 'ETF', 'BOND', 'CRYPTO')), 
 	currency VARCHAR NOT NULL CHECK (currency IN ('USD', 'GBP', 'INR')), 
-	company_id BIGINT REFERENCES companies(company_id) NOT NULL,
-	market_id INT REFERENCES markets(market_id) NOT NULL,
-	tradable BOOLEAN NOT NULL
+	company_id UUID REFERENCES companies(company_id) NOT NULL,
+	tradable BOOLEAN NOT NULL,
+	PRIMARY KEY (symbol, market_id)
 );
  
 CREATE TABLE holdings (
@@ -56,13 +53,12 @@ CREATE TABLE market_prices (
 CREATE TABLE orders (
 	order_id UUID DEFAULT gen_random_uuid() PRIMARY KEY, 
 	account_id UUID REFERENCES accounts(account_id) NOT NULL, 
-	symbol VARCHAR REFERENCES instruments (symbol) NOT NULL, 
+	symbol VARCHAR REFERENCES instruments(symbol) NOT NULL, 
 	side VARCHAR CHECK (side IN ('BUY', 'SELL', 'UNKNOWN')) NOT NULL, 
 	quantity INT NOT NULL,
 	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL, 
 	idempotency_key UUID DEFAULT gen_random_uuid() NOT NULL
 );
-
 
 CREATE TABLE cash_movements (
 	movement_id UUID PRIMARY KEY, 
@@ -72,24 +68,18 @@ CREATE TABLE cash_movements (
 	order_id UUID REFERENCES orders(order_id) NOT NULL
 );
 
-CREATE TABLE settlements( 
-	settlement_id INT PRIMARY KEY,
-	order_id UUID REFERENCES orders(order_id) NOT NULL,
-	trade_date TIMESTAMPTZ NOT NULL, 
-	settlement_date TIMESTAMPTZ,
-	status VARCHAR
-);
-
 CREATE TABLE order_events(
-	event_id INT PRIMARY KEY NOT NULL, 
+	event_id UUID PRIMARY KEY NOT NULL, 
 	order_id UUID REFERENCES orders(order_id) NOT NULL,
-	event_type VARCHAR NOT NULL, 
-	event_time TIMESTAMPTZ NOT NULL
+	trade_date TIMESTAMPTZ NOT NULL,
+	settlement_date TIMESTAMPTZ,
+	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL
 );
 
 CREATE TABLE stock_exchanges(
-	exchange_id INT PRIMARY KEY, 
+	exchange_id UUID PRIMARY KEY, 
 	name VARCHAR NOT NULL, 
+	market_id UUID REFERENCES markets(market_id),
 	region VARCHAR CHECK (region IN ('US', 'UK', 'IN')) NOT NULL,
 	currency VARCHAR CHECK (currency IN ('USD', 'GBP','INR'))
 );
