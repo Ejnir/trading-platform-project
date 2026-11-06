@@ -171,12 +171,12 @@ paths:
     get:
       summary: View a specific Order for a specific Account
       parameters:
-        - name: accountId
+        - name: orderId
           in: path
           required: true
           schema:
             $ref: '#/components/schemas/Order'
-        - name: orderId
+        - name: accountId
           in: path
           required: true
           schema:
@@ -191,12 +191,12 @@ paths:
     put:
       summary: Update a specific Order for a specific Account
       parameters:
-        - name: accountId
+        - name: orderId
           in: path
           required: true
           schema:
             $ref: '#/components/schemas/Order'
-        - name: orderId
+        - name: accountId
           in: path
           required: true
           schema:
@@ -210,12 +210,12 @@ paths:
     delete:
       summary: Delete a specific Order of a specific Account
       parameters:
-        - name: accountId
+        - name: orderId
           in: path
           required: true
           schema:
             $ref: '#/components/schemas/Order'
-        - name: orderId
+        - name: accountId
           in: path
           required: true
           schema:
