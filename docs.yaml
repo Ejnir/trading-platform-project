@@ -638,16 +638,22 @@ components:
       properties:
         orderEventId:
           type: string
-        orderId:
+        accountId:
           type: string
-        tradeDate:
+        instrumentId:
           type: string
-        settlementDate:
+        side:
           type: string
+        quantity:
+          type: integer
         status:
           type: string
         price:
           type: number
+        tradeDate:
+          type: string
+        settlementDate:
+          type: string
     NewSettlement:
       type: object
       required:
