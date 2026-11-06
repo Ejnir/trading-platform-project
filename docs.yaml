@@ -516,7 +516,7 @@ paths:
           required: true
           schema:
             $ref: '#/components/schemas/Instrument'
-        - name: symbol
+        - name: instrumentId
           in: path
           required: true
           schema:
@@ -700,7 +700,7 @@ components:
       type: object
       required:
         - accountId
-        - instrument
+        - instrumentId
         - quantity
       properties:
         accountId:
@@ -748,10 +748,9 @@ components:
           type: string
     Instrument:
       type: object
-      required:
-        - symbol
-        - marketId
       properties:
+        instrumentId:
+          type: string
         symbol:
           type: string
         marketId:
