@@ -1,6 +1,7 @@
 package com.neueda.leap.DTOs;
 
 import com.neueda.leap.enums.Role;
+import com.neueda.leap.DTOs.AccountDTO;
 
 import java.math.BigInteger;
 import java.util.ArrayList;
