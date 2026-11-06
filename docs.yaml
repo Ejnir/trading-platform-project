@@ -1,0 +1,767 @@
+openapi: 3.1.0
+info:
+  title: NasDuq API
+  version: 1.0.0
+paths:
+  /users:
+    get:
+      summary: View all Users
+      responses:
+        '200':
+          description: User info
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+    post:
+      summary: Create a new User
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewUser'
+      responses:
+        '201':
+          description: User created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+  /users/{userId}:
+    get:
+      summary: View data of a specific User
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/User'
+      responses:
+        '200':
+          description: Data of a specific User
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/User'
+    put:
+      summary: Update data of a specific User
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/User'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/User'
+    delete:
+      summary: Delete data of a specific User
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/User'
+
+  /accounts:
+    get:
+      summary: View all accounts for the logged-in User
+      responses:
+        '200':
+          description: Accounts of a specific user
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+    post:
+      summary: Create new account for the logged-in User
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewAccount'
+      responses:
+        '201':
+          description: Account created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NewAccount'
+  /accounts/{accountId}:
+    get:
+      summary: View a specific account of the logged-in User
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Account'
+      responses:
+        '200':
+          description: Data of a specific Account of the logged-in User
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Account'
+    put:
+      summary: Update specific Account of the logged-in User
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Account'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Account'
+    delete:
+      summary: Delete specific Account of the logged-in User
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Account'
+  /accounts/{accountId}/orders:
+    get:
+      summary: View all Orders for a specific Account
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Order'
+      responses:
+        '200':
+          description: Orders of a specific Account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+    post:
+      summary: Create an Order for a specific Account
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/NewOrder'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOrder'
+      responses:
+        '201':
+          description: Created Order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+  /accounts/{accountId}/orders/{orderId}:
+    get:
+      summary: View a specific Order for a specific Account
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Order'
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Order'
+      responses:
+        '200':
+          description: Data of a specific Order of a specific Account
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Order'
+    put:
+      summary: Update a specific Order for a specific Account
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Order'
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Order'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewOrder'
+    delete:
+      summary: Delete a specific Order of a specific Account
+      parameters:
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Order'
+        - name: orderId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Order'
+  /orderEvents:
+    get:
+      summary: View all Order Events
+      responses:
+        '200':
+          description: Data of all Order Events
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderEvent'
+  /orderEvents/{orderEventId}:
+    get:
+      summary: View a specific Order Event
+      parameters:
+        - name: orderEventId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/OrderEvent'
+      responses:
+        '200':
+          description: Data of a specific Order Event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderEvent'
+  /settlements:
+    get:
+      summary: View all Settlements
+      responses:
+        '200':
+          description: Data of all Settlements
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settlement'
+    post:
+      summary: Create a Settlement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewSettlement'
+      responses:
+        '201':
+          description: Settlement created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settlement'
+  /settlements/{settlementId}:
+    get:
+      summary: View a specific Settlement
+      parameters:
+        - name: settlementId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Settlement'
+      responses:
+        '200':
+          description: Data of a specific Settlement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Settlement'
+    put:
+      summary: Update a specific Settlement
+      parameters:
+        - name: settlementId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Settlement'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/Settlement'
+  /cashMovements:
+    get:
+      summary: View all Cash Movements
+      responses:
+        '200':
+          description: Data of all Cash Movements
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashMovement'
+    post:
+      summary: Create a Cash Movement
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewCashMovement'
+      responses:
+        '201':
+          description: Cash Movement created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashMovement'
+  /cashMovements/{movementId}:
+    get:
+      summary: View a specific Cash Movement
+      parameters:
+        - name: movementId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/CashMovement'
+      responses:
+        '200':
+          description: Data of a specific Cash Movement
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CashMovement'
+    put:
+      summary: Update a specific Cash Movement
+      parameters:
+        - name: movementId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/CashMovement'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CashMovement'
+  /accounts/{accountId}/holdings:
+    post:
+      summary: Add a new holding to portfolio
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NewHolding'
+      responses:
+        '201':
+          description: Holding created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holding'
+    get:
+      summary: Get an account's holdings
+      responses:
+        '200':
+          description: List of holdings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holding'
+  /accounts/{accountId}/holdings/{holdingId}:
+    get:
+      summary: Get a specific holding from an account
+      parameters:
+        - name: holdingId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Holding'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Account'
+      responses:
+        '200':
+          description: Holding information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Holding'
+    put:
+      summary: Update a holding's quantity in an account
+      parameters:
+        - name: holdingId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Holding'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Account'
+    delete:
+      summary: Sell a holding in an account
+      parameters:
+        - name: holdingId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Holding'
+        - name: accountId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Account'
+  /markets:
+    get:
+      summary: View all Markets
+      responses:
+        '200':
+          description: Data of all Markets
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Market'
+  /markets/{marketId}:
+    get:
+      summary: View a specific Market
+      parameters:
+        - name: marketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Market'
+      responses:
+        '200':
+          description: Data of a specific Market
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Market'
+  /markets/{marketId}/stockExchanges:
+    get:
+      summary: View all Stock Exchanges in a specific Market
+      parameters:
+        - name: marketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/StockExchange'
+      responses:
+        '200':
+          description: Data of all Stock Exchanges in a specific Market
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockExchange'
+  /markets/{marketId}/stockExchanges/{exchangeId}:
+    get:
+      summary: View a specific Stock Exchange in a specific Market
+      parameters:
+        - name: marketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/StockExchange'
+        - name: exchangeId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/StockExchange'
+      responses:
+        '200':
+          description: Data of a specific Stock Exchange
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/StockExchange'
+  /markets/{marketId}/instruments:
+    get:
+      summary: View all Instruments in a specific Market
+      parameters:
+        - name: marketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Instrument'
+      responses:
+        '200':
+          description: Data of all Instruments in a specific Market
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Instrument'
+  /markets/{marketId}/instruments/{instrumentId}:
+    get:
+      summary: View a specific Instrument in a specific Market
+      parameters:
+        - name: marketId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Instrument'
+        - name: symbol
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Instrument'
+      responses:
+        '200':
+          description: Data of a specific Instrument
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Instrument'
+  /companies:
+    get:
+      summary: View all Companies
+      responses:
+        '200':
+          description: Data of all Companies
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+  /companies/{companyId}:
+    get:
+      summary: View a specific Market
+      parameters:
+        - name: companyId
+          in: path
+          required: true
+          schema:
+            $ref: '#/components/schemas/Company'
+      responses:
+        '200':
+          description: Data of a specific Company
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Company'
+
+components:
+  schemas:
+    NewUser:
+      type: object
+      required:
+        - name
+        - email
+      properties:
+        name:
+          type: string
+        email:
+          type: string
+    User:
+      type: object
+      properties:
+        userId:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+    NewAccount:
+      type: object
+      required:
+        - accountType
+        - role
+        - status
+      properties:
+        accountType:
+          type: integer
+        role:
+          type: string
+        status:
+          type: string
+        accountName:
+          type: string
+    Account:
+      type: object
+      required:
+        - role
+        - status
+      properties:
+        accountId:
+          type: string
+        userId:
+          type: string
+        accountType:
+          type: integer
+        role:
+          type: string
+        status:
+          type: string
+        accountName:
+          type: string
+        cashBalance:
+          type: number
+    NewOrder:
+      type: object
+      required:
+        - accountId
+      properties:
+        accountId:
+          type: string
+    Order:
+      type: object
+      properties:
+        orderId:
+          type: string
+        accountId:
+          type: string
+        instrumentId:
+          type: string
+        side:
+          type: string
+        quantity:
+          type: integer
+        status:
+          type: string
+        idempotencyKey:
+          type: string
+    OrderEvent:
+      type: object
+      properties:
+        orderEventId:
+          type: string
+        orderId:
+          type: string
+        tradeDate:
+          type: string
+        settlementDate:
+          type: string
+        status:
+          type: string
+    NewSettlement:
+      type: object
+      required:
+        - orderId
+      properties:
+        orderId:
+          type: string
+    Settlement:
+      type: object
+      properties:
+        settlementId:
+          type: string
+        orderId:
+          type: string
+    NewCashMovement:
+      type: object
+      required:
+        - accountId
+        - movementType
+        - amount
+      properties:
+        accountId:
+          type: string
+        movementType:
+          type: string
+        amount:
+          type: number
+        orderId:
+          type: string
+    CashMovement:
+      type: object
+      properties:
+        movementId:
+          type: string
+        accountId:
+          type: string
+        movementType:
+          type: string
+        amount:
+          type: number
+        orderId:
+          type: string
+    NewHolding:
+      type: object
+      required:
+        - accountId
+        - instrument
+        - quantity
+      properties:
+        accountId:
+          type: string
+        instrumentId:
+          type: string
+        quantity:
+          type: integer
+        averageCost:
+          type: number
+    Holding:
+      type: object
+      required:
+        - accountId
+      properties:
+        holdingId:
+          type: string
+        accountId:
+          type: string
+        instrumentId:
+          type: string
+        quantity:
+          type: integer
+    Market:
+      type: object
+      properties:
+        marketId:
+          type: string
+        instrumentsTableId:
+          type: string
+        companyTableId:
+          type: string
+    StockExchange:
+      type: object
+      properties:
+        exchangeId:
+          type: string
+        marketId:
+          type: string
+        name:
+          type: string
+        region:
+          type: string
+        currency:
+          type: string
+    Instrument:
+      type: object
+      required:
+        - symbol
+        - marketId
+      properties:
+        symbol:
+          type: string
+        marketId:
+          type: string
+        assetClass:
+          type: string
+        currency:
+          type: string
+        companyId:
+          type: string
+        tradable:
+          type: boolean
+    Company:
+      type: object
+      properties:
+        companyId:
+          type: string
+        name:
+          type: string
