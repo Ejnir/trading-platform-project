@@ -633,8 +633,6 @@ components:
           type: integer
         status:
           type: string
-        idempotencyKey:
-          type: string
     OrderEvent:
       type: object
       properties:

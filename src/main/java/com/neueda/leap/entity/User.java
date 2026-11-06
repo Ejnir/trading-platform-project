@@ -17,7 +17,6 @@ import java.util.UUID;
 @Entity
 @Table(name = "users")
 public class User {
-    @Setter
     @Getter
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
