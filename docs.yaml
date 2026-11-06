@@ -742,8 +742,10 @@ components:
           type: string
     Instrument:
       type: object
+      required:
+        - marketId
       properties:
-        instrumentId:
+        symbol:
           type: string
         marketId:
           type: string
