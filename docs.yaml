@@ -646,6 +646,8 @@ components:
           type: string
         status:
           type: string
+        price:
+          type: number
     NewSettlement:
       type: object
       required:
