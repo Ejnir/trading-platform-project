@@ -18,6 +18,7 @@ public class Holding {
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID holdingId;
+    private UUID instrumentId;
     private UUID accountId;
     private int quantity;
     private BigDecimal averageCost;

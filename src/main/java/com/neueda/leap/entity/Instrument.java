@@ -6,6 +6,7 @@ import com.neueda.leap.enums.AssetClass;
 import com.neueda.leap.enums.Currency;
 
 public class Instrument {
+    private UUID instrumentId;
     private String symbol;
     private AssetClass assetClass;
     private UUID companyId;
