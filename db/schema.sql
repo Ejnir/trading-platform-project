@@ -32,19 +32,19 @@ CREATE TABLE instruments (
 	asset_class VARCHAR CHECK (asset_class IN ('EQUITY', 'ETF', 'BOND', 'CRYPTO')), 
 	currency VARCHAR NOT NULL CHECK (currency IN ('USD', 'GBP', 'INR')), 
 	company_id UUID REFERENCES companies(company_id) NOT NULL,
-	tradable BOOLEAN NOT NULL,
+	tradable BOOLEAN NOT NULL
 );
  
 CREATE TABLE holdings (
+	holding_id UUID PRIMARY KEY,
 	account_id UUID REFERENCES accounts(account_id), 
-	instrument_id VARCHAR REFERENCES instruments(instrument_id), 
+	instrument_id UUID REFERENCES instruments(instrument_id), 
 	quantity INT NOT NULL, 
-	average_cost NUMERIC NOT NULL,
-	PRIMARY KEY (account_id, instrument_id)
+	average_cost NUMERIC NOT NULL
 );
 
 CREATE TABLE market_prices (
-	instrument_id VARCHAR REFERENCES instruments(instrument_id), 
+	instrument_id UUID REFERENCES instruments(instrument_id), 
 	price_date TIMESTAMPTZ NOT NULL, 
 	close_price NUMERIC,
 	PRIMARY KEY (instrument_id, price_date)
@@ -53,10 +53,10 @@ CREATE TABLE market_prices (
 CREATE TABLE orders (
 	order_id UUID DEFAULT gen_random_uuid() PRIMARY KEY, 
 	account_id UUID REFERENCES accounts(account_id) NOT NULL, 
-	instrument_id VARCHAR REFERENCES instruments(instrument_id) NOT NULL, 
+	instrument_id UUID REFERENCES instruments(instrument_id) NOT NULL, 
 	side VARCHAR CHECK (side IN ('BUY', 'SELL', 'UNKNOWN')) NOT NULL, 
 	quantity INT NOT NULL,
-	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL, 
+	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL
 );
 
 CREATE TABLE cash_movements (
@@ -73,7 +73,7 @@ CREATE TABLE order_events(
 	trade_date TIMESTAMPTZ NOT NULL,
 	settlement_date TIMESTAMPTZ,
 	amount NUMERIC NOT NULL,
-	instrument_id VARCHAR REFERENCES instruments(instrument_id),
+	instrument_id UUID REFERENCES instruments(instrument_id),
 	quantity INT NOT NULL, 
 	side VARCHAR CHECK (side IN ('BUY', 'SELL', 'UNKNOWN')) NOT NULL, 
 	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL

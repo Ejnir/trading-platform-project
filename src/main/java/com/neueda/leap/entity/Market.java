@@ -5,7 +5,7 @@ import java.util.UUID;
 
 public class Market {
     private UUID marketId;
-    private String symbol;
+    private String marketSymbol;
     private UUID companyId;
     private List<StockExchange> stockExchanges;
 }

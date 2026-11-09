@@ -20,12 +20,12 @@ public class Order {
     @Getter
     private UUID accountId;
     @Getter
-    private String symbol;
-    @Getter
     @Enumerated(EnumType.STRING)
     private Side side;
     @Getter
     private int quantity;
+    @Getter 
+    private UUID instrumentId;
     @Enumerated(EnumType.STRING)
     @Getter
     @Setter
