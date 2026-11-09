@@ -5,6 +5,7 @@ import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.neueda.leap.enums.AccountStatus;
 import com.neueda.leap.enums.Role;
 import jakarta.persistence.*;
+import jakarta.validation.constraints.NotNull;
 import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
@@ -27,6 +28,7 @@ public abstract class Account {
     private UUID accountId;
     @Getter
     @Setter
+    @NotNull(message = "userId is required")
     private UUID userId;
     @Getter
     @Setter
