@@ -171,12 +171,12 @@ paths:
     get:
       summary: View a specific Order for a specific Account
       parameters:
-        - name: accountId
+        - name: orderId
           in: path
           required: true
           schema:
             $ref: '#/components/schemas/Order'
-        - name: orderId
+        - name: accountId
           in: path
           required: true
           schema:
@@ -191,12 +191,12 @@ paths:
     put:
       summary: Update a specific Order for a specific Account
       parameters:
-        - name: accountId
+        - name: orderId
           in: path
           required: true
           schema:
             $ref: '#/components/schemas/Order'
-        - name: orderId
+        - name: accountId
           in: path
           required: true
           schema:
@@ -210,12 +210,12 @@ paths:
     delete:
       summary: Delete a specific Order of a specific Account
       parameters:
-        - name: accountId
+        - name: orderId
           in: path
           required: true
           schema:
             $ref: '#/components/schemas/Order'
-        - name: orderId
+        - name: accountId
           in: path
           required: true
           schema:
@@ -516,7 +516,7 @@ paths:
           required: true
           schema:
             $ref: '#/components/schemas/Instrument'
-        - name: symbol
+        - name: instrumentId
           in: path
           required: true
           schema:
@@ -633,20 +633,26 @@ components:
           type: integer
         status:
           type: string
-        idempotencyKey:
-          type: string
     OrderEvent:
       type: object
       properties:
         orderEventId:
           type: string
-        orderId:
+        accountId:
           type: string
+        instrumentId:
+          type: string
+        side:
+          type: string
+        quantity:
+          type: integer
+        status:
+          type: string
+        price:
+          type: number
         tradeDate:
           type: string
         settlementDate:
-          type: string
-        status:
           type: string
     NewSettlement:
       type: object
@@ -694,7 +700,7 @@ components:
       type: object
       required:
         - accountId
-        - instrument
+        - instrumentId
         - quantity
       properties:
         accountId:
@@ -742,10 +748,9 @@ components:
           type: string
     Instrument:
       type: object
-      required:
-        - symbol
-        - marketId
       properties:
+        instrumentId:
+          type: string
         symbol:
           type: string
         marketId:
