@@ -6,7 +6,7 @@ import java.util.UUID;
 
 public class Holding {
     private UUID accountId;
-    private Holding holding;
+    private String symbol;
     private int quantity;
     private BigDecimal averageCost;
 }
