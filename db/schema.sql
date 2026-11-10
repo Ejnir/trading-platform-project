@@ -1,3 +1,10 @@
+
+CREATE TABLE users ( 
+	user_id UUID PRIMARY KEY, 
+	username VARCHAR NOT NULL,
+	email VARCHAR NOT NULL,
+	hashed_password VARCHAR NOT NULL
+);
 CREATE TABLE accounts ( 
 	account_id UUID UNIQUE PRIMARY KEY, 
 	user_id UUID REFERENCES users(user_id),
@@ -5,13 +12,6 @@ CREATE TABLE accounts (
     role VARCHAR CHECK (role IN ('INVESTOR', 'ANALYST', 'TRADING_HEAD', 'ADMIN')) NOT NULL,
 	status VARCHAR CHECK (status IN ('ACTIVE', 'FROZEN', 'CLOSED')) NOT NULL, 
     cash_balance NUMERIC
-);
-
-CREATE TABLE users ( 
-	user_id UUID PRIMARY KEY, 
-	username VARCHAR NOT NULL,
-	email VARCHAR NOT NULL,
-	hashed_password VARCHAR NOT NULL
 );
 
 CREATE TABLE companies (
