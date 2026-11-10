@@ -7,7 +7,7 @@ CREATE TABLE users (
 );
 CREATE TABLE accounts ( 
 	account_id UUID UNIQUE PRIMARY KEY, 
-	user_id UUID REFERENCES users(user_id),
+	user_id UUID REFERENCES users(user_id) NOT NULL,
 	account_name VARCHAR NOT NULL,
     role VARCHAR CHECK (role IN ('INVESTOR', 'ANALYST', 'TRADING_HEAD', 'ADMIN')) NOT NULL,
 	status VARCHAR CHECK (status IN ('ACTIVE', 'FROZEN', 'CLOSED')) NOT NULL, 
@@ -16,13 +16,13 @@ CREATE TABLE accounts (
 
 CREATE TABLE companies (
 	company_id UUID PRIMARY KEY,
-	name VARCHAR NOT NULL
+	name VARCHAR NOT NULL,
+	market_id UUID REFERENCES markets(market_id) NOT NULL
 );
 
 CREATE TABLE markets (
 	market_id UUID PRIMARY KEY, 
-	market_symbol VARCHAR, -- Make enum with markets in US, UK, IN
-	company_id UUID REFERENCES companies(company_id) NOT NULL
+	market_symbol VARCHAR NOT NULL -- Make enum with markets in US, UK, IN
 );
 
 CREATE TABLE instruments (
@@ -31,14 +31,14 @@ CREATE TABLE instruments (
 	symbol VARCHAR NOT NULL,
 	asset_class VARCHAR CHECK (asset_class IN ('EQUITY', 'ETF', 'BOND', 'CRYPTO')), 
 	currency VARCHAR NOT NULL CHECK (currency IN ('USD', 'GBP', 'INR')), 
-	company_id UUID REFERENCES companies(company_id) NOT NULL,
+	company_id UUID REFERENCES companies(company_id),
 	tradable BOOLEAN NOT NULL
 );
  
 CREATE TABLE holdings (
 	holding_id UUID PRIMARY KEY,
-	account_id UUID REFERENCES accounts(account_id), 
-	instrument_id UUID REFERENCES instruments(instrument_id), 
+	account_id UUID REFERENCES accounts(account_id) NOT NULL, 
+	instrument_id UUID REFERENCES instruments(instrument_id) NOT NULL, 
 	quantity INT NOT NULL, 
 	average_cost NUMERIC NOT NULL
 );
@@ -56,7 +56,9 @@ CREATE TABLE orders (
 	instrument_id UUID REFERENCES instruments(instrument_id) NOT NULL, 
 	side VARCHAR CHECK (side IN ('BUY', 'SELL', 'UNKNOWN')) NOT NULL, 
 	quantity INT NOT NULL,
-	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL
+	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL,
+	trade_date TIMESTAMPTZ NOT NULL
+
 );
 
 CREATE TABLE cash_movements (
@@ -64,16 +66,16 @@ CREATE TABLE cash_movements (
 	account_id UUID REFERENCES accounts(account_id) NOT NULL,
 	movement_type VARCHAR NOT NULL, 
     amount NUMERIC NOT NULL,
-	order_id UUID REFERENCES orders(order_id) NOT NULL
+	order_id UUID REFERENCES orders(order_id) UNIQUE NOT NULL
 );
 
 CREATE TABLE order_events(
 	event_id UUID PRIMARY KEY NOT NULL, 
-	order_id UUID REFERENCES orders(order_id) NOT NULL,
+	order_id UUID REFERENCES orders(order_id) UNIQUE NOT NULL,
 	trade_date TIMESTAMPTZ NOT NULL,
 	settlement_date TIMESTAMPTZ,
 	amount NUMERIC NOT NULL,
-	instrument_id UUID REFERENCES instruments(instrument_id),
+	instrument_id UUID REFERENCES instruments(instrument_id) NOT NULL,
 	quantity INT NOT NULL, 
 	side VARCHAR CHECK (side IN ('BUY', 'SELL', 'UNKNOWN')) NOT NULL, 
 	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL
@@ -82,9 +84,9 @@ CREATE TABLE order_events(
 CREATE TABLE stock_exchanges(
 	exchange_id UUID PRIMARY KEY, 
 	name VARCHAR NOT NULL, 
-	market_id UUID REFERENCES markets(market_id),
+	market_id UUID REFERENCES markets(market_id) NOT NULL,
 	region VARCHAR CHECK (region IN ('US', 'UK', 'IN')) NOT NULL,
-	currency VARCHAR CHECK (currency IN ('USD', 'GBP','INR'))
+	currency VARCHAR CHECK (currency IN ('USD', 'GBP','INR')) NOT NULL
 );
 
 

@@ -14,14 +14,17 @@ import java.util.Objects;
 
 @Data
 @Entity
+@DiscriminatorValue("INVESTOR")
 public class Investor extends Account {
     @Getter
     @Setter
     @OneToMany
     private List<Holding> holdings = new ArrayList<Holding>();
+
     @Getter
     @Setter
     private BigDecimal cashBalance = BigDecimal.ZERO;
+    
     @Getter
     @Setter
     private AccountStatus status = AccountStatus.ACTIVE;
