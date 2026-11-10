@@ -7,27 +7,51 @@ import lombok.Data;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.time.Instant;
 import java.util.UUID;
 
 @Data
 @Entity
+@Getter 
 @Table(name = "orders")
 public class Order {
     @Id
-    @Getter
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID orderId;
-    @Getter
-    private UUID accountId;
-    @Getter
+
+    @Setter 
+    @ManyToOne 
+    @JoinColumn(name = "account_id", nullable = false)
+    private Account account;
+
+    @Setter
+    @Column(nullable = false)
     @Enumerated(EnumType.STRING)
     private Side side;
-    @Getter
-    private int quantity;
-    @Getter 
-    private UUID instrumentId;
-    @Enumerated(EnumType.STRING)
-    @Getter
+
     @Setter
+    @Column(nullable = false)
+    private int quantity;
+
+    @Setter
+    @ManyToOne 
+    @JoinColumn(name = "instrument_id", nullable = false)
+    private Instrument instrument;
+
+    @Setter
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
     private OrderStatus status = OrderStatus.SUBMITTED;
+
+    @Setter 
+    @OneToOne(mappedBy = "order")
+    private OrderEvent orderEvent;
+
+    @Setter 
+    @OneToOne(mappedBy = "order") 
+    private CashMovement cashMovement ;
+
+    @Setter 
+    @Column(nullable = false)
+    private Instant tradeDate;
 }

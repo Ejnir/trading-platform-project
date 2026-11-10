@@ -1,11 +1,14 @@
 package com.neueda.leap.entity;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import jakarta.validation.constraints.Email;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import lombok.Data;
@@ -13,27 +16,35 @@ import lombok.NoArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
 
+import java.util.List;
 import java.util.UUID;
 
-@Data
-@NoArgsConstructor
 @Entity
+@Getter 
+@NoArgsConstructor
 @Table(name = "users")
 public class User {
-    @Getter
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID userId;
-    @Getter
+
     @Setter
+    @Column(nullable = false)
     @Size(min=8, max=20)
     private String username;
+
     @Setter
+    @Column(nullable = false)
     private String hashedPassword;
+
     @Setter
-    @Getter
+    @Column(nullable = false)
     @Email
     private String email;
+
+    @Setter 
+    @OneToMany(mappedBy = "user")
+    private List<Account> accounts; 
 
     public User(UUID userId, String username, String hashedPassword, String email) {
         this.userId = userId;
