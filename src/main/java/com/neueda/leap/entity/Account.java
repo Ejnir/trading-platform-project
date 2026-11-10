@@ -32,8 +32,10 @@ public abstract class Account {
     private UUID userId;
     @Getter
     @Setter
+    @NotNull(message = "accountName is required")
     private String accountName;
     @Getter
     @Setter
+    @NotNull(message = "role is required")
     private Role role;
 }
