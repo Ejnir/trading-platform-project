@@ -1,0 +1,1 @@
+// Need to create a composite key for the MarketPrices entity based on relevant fields

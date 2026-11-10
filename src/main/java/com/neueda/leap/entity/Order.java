@@ -12,25 +12,46 @@ import java.util.UUID;
 
 @Data
 @Entity
+@Getter
 @Table(name = "orders")
 public class Order {
     @Id
-    @Getter
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID orderId;
-    @Getter
-    private UUID accountId;
-    @Getter
+
+    @Setter
+    @ManyToOne
+    @JoinColumn(name = "account_id", nullable = false)
+    private Account account;
+
+    @Setter
+    @Column(nullable = false)
     @Enumerated(EnumType.STRING)
     private Side side;
-    @Getter
+
+    @Setter
+    @Column(nullable = false)
     private int quantity;
-    @Getter 
-    private UUID instrumentId = new UUID(6, 7); // TODO: get the actual instrument id
+
+    @Setter
+    @ManyToOne
+    @JoinColumn(name = "instrument_id", nullable = false)
+    private Instrument instrument;
+
+    @Setter
     @Enumerated(EnumType.STRING)
-    @Getter
-    @Setter
+    @Column(nullable = false)
     private OrderStatus status = OrderStatus.SUBMITTED;
+
     @Setter
-    private Instant TradeDate = Instant.now();
+    @OneToOne(mappedBy = "order")
+    private OrderEvent orderEvent;
+
+    @Setter
+    @OneToOne(mappedBy = "order")
+    private CashMovement cashMovement ;
+
+    @Setter
+    @Column(nullable = false)
+    private Instant tradeDate;
 }
