@@ -1,7 +1,7 @@
 package com.neueda.leap.rest;
 
 import com.neueda.leap.entity.OrderEvent;
-import com.neueda.leap.repo.OrderEventRepo;
+import com.neueda.leap.repo.OrderEventsRepo;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -12,9 +12,9 @@ import java.util.List;
 @RequestMapping("/order-events")
 public class OrderEventController {
 
-    private final OrderEventRepo orderEventRepo;
+    private final OrderEventsRepo orderEventRepo;
 
-    public OrderEventController(OrderEventRepo orderEventRepo) {
+    public OrderEventController(OrderEventsRepo orderEventRepo) {
         this.orderEventRepo = orderEventRepo;
     }
 

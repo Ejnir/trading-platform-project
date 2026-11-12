@@ -18,9 +18,9 @@ import java.util.UUID;
 @Service
 public class OrderService {
     private final OrderRepo orderRepo;
-    private final OrderEventRepo orderEventRepo;
     private final InstrumentsRepo instrumentsRepo;
     private final AccountRepo accountRepo;
+    private final OrderEventRepo orderEventRepo;
 
     public OrderService(OrderRepo orderRepo, OrderEventRepo orderEventRepo,
                         InstrumentsRepo instrumentsRepo, AccountRepo accountRepo) {
