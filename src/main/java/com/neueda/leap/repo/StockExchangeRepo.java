@@ -6,5 +6,5 @@ import java.util.UUID;
 import com.neueda.leap.entity.StockExchange;
 
 public interface StockExchangeRepo extends JpaRepository<StockExchange, UUID> {
-    List<StockExchange> findByMarketId(UUID marketId);
+    List<StockExchange> findByMarketMarketId(UUID marketId);
 }

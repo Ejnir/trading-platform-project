@@ -7,5 +7,5 @@ import java.util.List;
 import java.util.UUID;
 
 public interface OrderRepo extends JpaRepository<Order, UUID>{
-    List<Order> findByAccountId(UUID accountId);
+    List<Order> findByAccountAccountId(UUID accountId);
 }

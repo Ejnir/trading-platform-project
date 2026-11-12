@@ -1,5 +1,6 @@
 package com.neueda.leap.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import com.neueda.leap.enums.AccountStatus;
@@ -7,9 +8,6 @@ import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
 
-import java.math.BigDecimal;
-
-import java.util.List;
 import java.util.UUID;
 
 @Entity
@@ -29,9 +27,10 @@ public abstract class Account {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID accountId;
 
-    @Setter
-    @ManyToOne
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)
+    @JsonIgnore
+    @Setter
     private User user;
 
     @Setter
@@ -41,16 +40,5 @@ public abstract class Account {
     @Setter
     @Enumerated(EnumType.STRING)
     @Column(name = "status", nullable = false)
-    private AccountStatus accountStatus;
-
-    @Setter
-    private BigDecimal cashBalance;
-
-    @Setter
-    @OneToMany(mappedBy = "account")
-    private List<Holding> holdings;
-
-    @Setter
-    @OneToMany(mappedBy = "account")
-    private List<CashMovement> cashMovements;
+    private AccountStatus accountStatus = AccountStatus.ACTIVE;
 }
