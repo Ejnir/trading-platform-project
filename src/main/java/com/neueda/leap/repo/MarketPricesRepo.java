@@ -1,1 +1,4 @@
-// Need to create a composite key for the MarketPrices entity based on relevant fields
+// instrument id
+// price date
+//close_price
+//primary key ( instrument id , price date)

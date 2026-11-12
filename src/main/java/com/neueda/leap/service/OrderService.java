@@ -3,7 +3,7 @@ package com.neueda.leap.service;
 import com.neueda.leap.entity.Order;
 import com.neueda.leap.entity.OrderEvent;
 import com.neueda.leap.enums.OrderStatus;
-import com.neueda.leap.repo.OrderEventRepo;
+import com.neueda.leap.repo.OrderEventsRepo;
 import com.neueda.leap.repo.OrderRepo;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -14,9 +14,9 @@ import java.util.UUID;
 @Service
 public class OrderService {
     private final OrderRepo orderRepo;
-    private final OrderEventRepo orderEventRepo;
+    private final OrderEventsRepo orderEventRepo;
 
-    public OrderService(OrderRepo orderRepo, OrderEventRepo orderEventRepo) {
+    public OrderService(OrderRepo orderRepo, OrderEventsRepo orderEventRepo) {
         this.orderRepo = orderRepo;
         this.orderEventRepo = orderEventRepo;
     }
