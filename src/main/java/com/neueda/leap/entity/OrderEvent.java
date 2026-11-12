@@ -35,11 +35,6 @@ public class OrderEvent {
     private UUID eventId;
 
     @Setter
-    @OneToOne
-    @JoinColumn(name = "order_id", nullable = false)
-    private Order order;
-
-    @Setter
     @Column(nullable = false)
     private Instant tradeDate;
 
@@ -69,8 +64,11 @@ public class OrderEvent {
     @JoinColumn(name = "instrument_id", nullable = false)
     private Instrument instrument;
 
-    public OrderEvent(UUID orderId, Instant tradeDate, OrderStatus status, Side side, int quantity, Instrument instrument) {
-        this.orderId = orderId;
+    @Setter
+    @OneToOne(mappedBy = "orderEvent")
+    private CashMovement cashMovement;
+
+    public OrderEvent(Instant tradeDate, OrderStatus status, Side side, int quantity, Instrument instrument) {
         this.tradeDate = tradeDate;
         this.settlementDate = Instant.now();
         this.status = status;

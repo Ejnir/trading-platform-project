@@ -56,7 +56,7 @@ public class Instrument {
     @Column(nullable = false)
     private boolean tradable;
 
-    @Setter 
+    @Setter
     @OneToMany(mappedBy = "instrument") 
     private List<Holding> holdings;
 

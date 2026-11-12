@@ -1,8 +1,10 @@
 package com.neueda.leap.rest;
 
+import com.neueda.leap.DTOs.OrderCreateRequest;
+import com.neueda.leap.DTOs.OrderResponse;
 import com.neueda.leap.entity.Order;
 import com.neueda.leap.entity.OrderEvent;
-import com.neueda.leap.enums.OrderStatus;
+import jakarta.validation.Valid;
 import com.neueda.leap.repo.OrderRepo;
 import com.neueda.leap.service.OrderService;
 import org.springframework.http.HttpStatus;
@@ -10,8 +12,8 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.time.Instant;
 import java.util.List;
-import java.util.Optional;
 import java.util.UUID;
 
 @RestController
@@ -28,16 +30,27 @@ public class OrderController {
     }
 
     @GetMapping
-    public List<Order> getOrdersByAccountId(@PathVariable("accountId") UUID accountId) {
-        return orderRepo.findByAccountId(accountId);
+    public List<OrderResponse> getOrdersByAccountId(@PathVariable("accountId") UUID accountId) {
+        return orderRepo.findByAccountAccountId(accountId).stream()
+                .map(OrderResponse::from)
+                .toList();
     }
 
     @GetMapping("/{orderId}")
-    public Optional<Order> getOrderById(@PathVariable("orderId") UUID id) { return orderRepo.findById(id); }
+    public OrderResponse getOrderById(@PathVariable("orderId") UUID id) {
+        Order order = orderRepo.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found: " + id));
+        return OrderResponse.from(order);
+    }
 
     @PostMapping
-    public Order placeOrder(@RequestBody Order order) {
-        return orderService.placeOrder(order);
+    public OrderResponse placeOrder(@PathVariable("accountId") UUID accountId,
+                                    @Valid @RequestBody OrderCreateRequest request) {
+        Order order = new Order();
+        order.setSide(request.side());
+        order.setQuantity(request.quantity());
+        order.setTradeDate(Instant.now());
+        return OrderResponse.from(orderService.placeOrder(accountId, request.instrumentId(), order));
     }
 
     @DeleteMapping("/{orderId}")

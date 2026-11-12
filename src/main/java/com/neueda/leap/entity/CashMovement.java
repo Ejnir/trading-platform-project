@@ -38,6 +38,6 @@ public class CashMovement {
 
     @Setter 
     @OneToOne 
-    @JoinColumn(name = "order_id", nullable = false, unique = true)
-    private Order order;
+    @JoinColumn(name = "order_event_id", nullable = false, unique = true)
+    private OrderEvent orderEvent;
 }

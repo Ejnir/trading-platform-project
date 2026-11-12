@@ -24,20 +24,20 @@ public class Investor extends Account {
     @Getter
     @Setter
     private BigDecimal cashBalance = BigDecimal.ZERO;
-    
+
     @Getter
-    @Setter
-    private AccountStatus status = AccountStatus.ACTIVE;
+    @OneToMany(mappedBy = "account")
+    private List<CashMovement> cashMovements = new ArrayList<CashMovement>();
 
     @Override
     public boolean equals(Object o) {
         if (!(o instanceof Investor investor)) return false;
         if (!super.equals(o)) return false;
-        return Objects.equals(getHoldings(), investor.getHoldings()) && Objects.equals(getCashBalance(), investor.getCashBalance()) && getStatus() == investor.getStatus();
+        return Objects.equals(getHoldings(), investor.getHoldings()) && Objects.equals(getCashBalance(), investor.getCashBalance());
     }
 
     @Override
     public int hashCode() {
-        return Objects.hash(super.hashCode(), getHoldings(), getCashBalance(), getStatus());
+        return Objects.hash(super.hashCode(), getHoldings(), getCashBalance());
     }
 }

@@ -6,6 +6,6 @@ import java.util.UUID;
 import com.neueda.leap.entity.CashMovement;
 
 public interface CashMovementRepo extends JpaRepository<CashMovement, UUID> {
-    List<CashMovement> findByAccountId(UUID accountId);
-    List<CashMovement> findByOrderId(UUID orderId);
+    List<CashMovement> findByAccountAccountId(UUID accountId);
+    List<CashMovement> findByOrderEventEventId(UUID orderId);
 }
