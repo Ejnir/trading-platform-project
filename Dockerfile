@@ -1,7 +1,7 @@
 FROM maven:3.9-eclipse-temurin-21 AS build
 WORKDIR /src
 COPY pom.xml .
-COPY src ./src
+COPY nasduqBackend/src ./src
 RUN mvn -B clean package -DskipTests
 
 FROM eclipse-temurin:21-jre-alpine
@@ -11,7 +11,7 @@ RUN addgroup -S app && adduser -S app -G app \
     && mkdir -p /app/logs \
     && chown -R app:app /app
 
-COPY --from=build /src/target/rmrf-trader-app.jar app.jar
+COPY --from=build /nasduqBackend/src/target/rmrf-trader-app.jar app.jar
 
 ENV GREETING_NAME="rm rf"
 VOLUME /app/logs

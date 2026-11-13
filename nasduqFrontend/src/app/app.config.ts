@@ -1,0 +1,22 @@
+import {
+  ApplicationConfig,
+  provideBrowserGlobalErrorListeners,
+  importProvidersFrom,
+} from '@angular/core';
+import { provideRouter } from '@angular/router';
+
+import { routes } from './app.routes';
+import { NgbModule } from '@ng-bootstrap/ng-bootstrap';
+import { provideNgIconsConfig } from '@ng-icons/core';
+
+export const appConfig: ApplicationConfig = {
+  providers: [
+    provideBrowserGlobalErrorListeners(),
+    provideRouter(routes),
+    importProvidersFrom(NgbModule),
+    provideNgIconsConfig({
+      size: '3em',
+      color: 'white',
+    })
+  ],
+};
