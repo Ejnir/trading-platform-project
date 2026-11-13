@@ -5,9 +5,9 @@ import org.springframework.stereotype.Service;
 
 @Service
 public class AccountService {
-    private final AccountRepo accountRepo;
+    private final AccountRepo AccountRepo;
 
-    public AccountService(AccountRepo accountRepo) {
-        this.accountRepo = accountRepo;
+    public AccountService(AccountRepo AccountRepo) {
+        this.AccountRepo = AccountRepo;
     }
 }
