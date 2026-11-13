@@ -3,6 +3,7 @@ package com.neueda.leap.entity;
 import java.util.List;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
@@ -29,10 +30,12 @@ public class Company {
 
     @Setter
     @OneToMany(mappedBy = "company")
+    @JsonIgnore
     private List<Instrument> instruments;
 
     @Setter
     @ManyToOne
     @JoinColumn(name = "market_id", nullable = false)
+    @JsonIgnore
     private Market market;
 }

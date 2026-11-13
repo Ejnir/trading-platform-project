@@ -1,5 +1,6 @@
 package com.neueda.leap.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.neueda.leap.enums.OrderStatus;
 import com.neueda.leap.enums.Side;
 
@@ -62,10 +63,12 @@ public class OrderEvent {
     @Setter
     @ManyToOne
     @JoinColumn(name = "instrument_id", nullable = false)
+    @JsonIgnore
     private Instrument instrument;
 
     @Setter
     @OneToOne(mappedBy = "orderEvent")
+    @JsonIgnore
     private CashMovement cashMovement;
 
     public OrderEvent(Instant tradeDate, OrderStatus status, Side side, int quantity, Instrument instrument) {
