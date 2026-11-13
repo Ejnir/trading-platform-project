@@ -13,6 +13,8 @@ import {
   bootstrapPerson,
   bootstrapPeople,
   bootstrapBoxArrowRight,
+  bootstrapNewspaper,
+  bootstrapLightbulbFill,
 } from '@ng-icons/bootstrap-icons'
 
 @Component({
@@ -29,6 +31,8 @@ import {
       bootstrapPerson,
       bootstrapPeople,
       bootstrapBoxArrowRight,
+      bootstrapNewspaper,
+      bootstrapLightbulbFill,
     }),
   ],
   selector: 'app-header',
@@ -39,11 +43,13 @@ export class Header {
   private offcanvas = inject(NgbOffcanvas);
 
   menuLinks = [
-    { label: 'Home', icon: 'bootstrapHouse' },
-    { label: 'Markets', icon: 'bootstrapGraphUp' },
+    { label: 'Dashboard', icon: 'bootstrapHouse' },
+    { label: 'Accounts', icon: 'bootstrapPeople' },
     { label: 'Portfolio', icon: 'bootstrapWallet2' },
     { label: 'Order History', icon: 'bootstrapClockHistory' },
-    { label: 'Settings', icon: 'bootstrapGear' },
+    { label: 'Insights', icon: 'bootstrapLightbulbFill' },
+    { label: 'Markets', icon: 'bootstrapGraphUp' },
+    { label: 'News', icon: 'bootstrapNewspaper'},
   ];
 
   profileMenuLinks = [
