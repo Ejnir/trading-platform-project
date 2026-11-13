@@ -1,4 +1,4 @@
-package com.neueda.leap.data.api;
+package com.neueda.leap.api;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
