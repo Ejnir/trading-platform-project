@@ -1,9 +1,0 @@
-package com.neueda.leap.repo;
-
-import org.springframework.data.jpa.repository.JpaRepository;
-import java.util.List;
-import java.util.UUID;
-import com.neueda.leap.entity.OrderEvent;
-
-public interface OrderEventsRepo extends JpaRepository<OrderEvent, UUID> {
-}

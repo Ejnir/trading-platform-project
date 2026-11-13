@@ -1,5 +1,6 @@
 package com.neueda.leap.service;
 
+import com.neueda.leap.DTOs.OrderResponse;
 import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.entity.Order;
@@ -13,7 +14,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Stream;
 
 @Service
 public class OrderService {
@@ -28,6 +31,15 @@ public class OrderService {
         this.orderEventRepo = orderEventRepo;
         this.instrumentsRepo = instrumentsRepo;
         this.accountRepo = accountRepo;
+    }
+
+    public Stream<Order> findByAccountAccountId(UUID accountId) {
+        return orderRepo.findByAccountAccountId(accountId).stream();
+    }
+
+    public Order getOrderById(UUID id) {
+        return orderRepo.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found: " + id));
     }
 
     public Order placeOrder(UUID accountId, UUID instrumentId, Order order) {
@@ -55,7 +67,10 @@ public class OrderService {
         return saved;
     }
 
-    public OrderEvent userCancelOrder(Order order) {
+    public OrderEvent userCancelOrder(UUID orderId) {
+        Order order = orderRepo.findById(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
+
         OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.USER_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument());
 
         OrderEvent saved = orderEventRepo.save(event);

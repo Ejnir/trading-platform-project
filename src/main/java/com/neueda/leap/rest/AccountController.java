@@ -10,8 +10,10 @@ import com.neueda.leap.entity.User;
 import com.neueda.leap.enums.AccountType;
 import com.neueda.leap.repo.AccountRepo;
 import com.neueda.leap.repo.UserRepo;
+import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
 import jakarta.validation.Valid;
+import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
@@ -21,44 +23,31 @@ import java.util.UUID;
 
 @RestController
 @RequestMapping("/accounts")
+@AllArgsConstructor
 public class AccountController {
-    
-    private final AccountRepo accountRepo;
-    
-    private final UserRepo userRepo;
-    private final CurrentUserProvider currentUserProvider;
 
-    public AccountController(AccountRepo accountRepo, UserRepo userRepo, CurrentUserProvider currentUserProvider) {
-        this.accountRepo = accountRepo;
-        this.userRepo = userRepo;
-        this.currentUserProvider = currentUserProvider;
-    }
+    private final AccountService accountService;
+
+    private final CurrentUserProvider currentUserProvider;
     
     @GetMapping
     public List<AccountResponse> getAllAccounts() {
-        return accountRepo.findAll().stream()
+        return accountService.getAllAccounts()
                 .map(AccountResponse::from)
                 .toList();
     }
     
     @GetMapping("/{accountId}")
     public AccountResponse getAccountById(@PathVariable("accountId") UUID id) {
-        Account account = accountRepo.findById(id)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,
-                        "Account not found: " + id));
-        return AccountResponse.from(account);
+        return AccountResponse.from(accountService.getAccountById(id));
     }
     
     @PostMapping
     public AccountResponse addAccount(@Valid @RequestBody AccountCreateRequest request) {
         UUID currentUserId = currentUserProvider.getCurrentUserId();
-        User user = userRepo.findById(currentUserId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.UNAUTHORIZED,
-                        "Current user not found: " + currentUserId));
         Account account = createAccount(request.role());
         account.setAccountName(request.accountName());
-        account.setUser(user);
-        return AccountResponse.from(accountRepo.save(account));
+        return AccountResponse.from(accountService.addAccount(account, currentUserId));
     }
 
     private Account createAccount(AccountType role) {

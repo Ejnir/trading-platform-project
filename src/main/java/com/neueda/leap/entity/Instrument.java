@@ -3,6 +3,7 @@ package com.neueda.leap.entity;
 import java.util.List;
 import java.util.UUID;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.neueda.leap.enums.AssetClass;
 import com.neueda.leap.enums.Currency;
 
@@ -40,6 +41,7 @@ public class Instrument {
     @Setter 
     @ManyToOne
     @JoinColumn(name = "company_id")
+    @JsonIgnore
     private Company company;
 
     @Setter 
