@@ -1,12 +1,18 @@
 package com.neueda.leap.service;
 
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.ExecutionException;
 
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import com.neueda.leap.api.DataRetrievalService;
+import com.neueda.leap.enums.AssetClass;
+import com.neueda.leap.enums.Currency;
+import com.neueda.leap.enums.Region;
 
 import glide.api.GlideClient;
 import glide.api.models.commands.SetOptions;
@@ -28,12 +34,43 @@ public class PriceService {
         this.ttlSeconds = ttlSeconds;
     }
 
+    public String[] reformatSymbols(String[] symbols, Region region, AssetClass assetClass, Currency currency) { 
+        List<String> symbolsCopy = new ArrayList<>();
+        if (assetClass == AssetClass.EQUITY) {
+            if (region == Region.US) return symbols;
+            else if (region == Region.IN) {
+                for (String symbol : symbols) {
+                    symbolsCopy.add(String.format("{%s}.NS", symbol));
+                    symbolsCopy.add(String.format("{%s}.BO", symbol)); 
+                }
+            } else {
+                throw new IllegalArgumentException("Invalid Region for requested data. Must be 'US' or 'INR'");
+            }
+        } else if (assetClass == AssetClass.CRYPTO) {
+            for (String symbol : symbols) {
+                symbolsCopy.add(String.format("X:{%s}-{%s}", symbol, currency));
+            }
+        } else if (assetClass == AssetClass.FX) {
+            for (String symbol : symbols) {
+                symbolsCopy.add(String.format("FX:{%s}", symbol));
+            }
+        } else {
+            throw new IllegalArgumentException("Invalid AssetClass for requested data. Must be 'EQUITY', 'CRYPTO', or 'FX'");
+        }
+        return symbolsCopy.toArray(String[]::new);
+    }
+
     // Cache-aside: Valkey's TTL guarantees anything returned is younger than ttlSeconds.
-    public String getQuotes(String[] symbols) {
+    public String getStockInfo(String[] symbols, Region region, AssetClass assetClass, Currency currency) {
         String[] sorted = symbols.clone();
         Arrays.sort(sorted);
-        String key = "quotes:" + String.join(",", sorted);
+        String[] reformatted_symbols = reformatSymbols(sorted, region, assetClass, currency);
+        String key = String.join(",", reformatted_symbols);
         try {
+            List<Map<String, Quote>> quotes = new HashMap<>();
+            for (String symbol : sorted) { 
+
+            }
             String cached = valkey.get(key).get();
             if (cached != null) {
                 return cached;
