@@ -1,39 +1,32 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.OrderResponse;
-import com.neueda.leap.entity.Account;
-import com.neueda.leap.entity.Instrument;
-import com.neueda.leap.entity.Order;
+import com.neueda.leap.entity.*;
 import com.neueda.leap.repo.AccountRepo;
-import com.neueda.leap.repo.InstrumentsRepo;
-import com.neueda.leap.entity.OrderEvent;
+import com.neueda.leap.repo.InstrumentRepo;
 import com.neueda.leap.enums.OrderStatus;
 import com.neueda.leap.repo.OrderEventRepo;
 import com.neueda.leap.repo.OrderRepo;
+import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.util.List;
+import java.math.BigDecimal;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+@AllArgsConstructor
 @Service
 public class OrderService {
     private final OrderRepo orderRepo;
-    private final InstrumentsRepo instrumentsRepo;
+    private final InstrumentRepo instrumentRepo;
     private final AccountRepo accountRepo;
     private final OrderEventRepo orderEventRepo;
-
-    public OrderService(OrderRepo orderRepo, OrderEventRepo orderEventRepo,
-                        InstrumentsRepo instrumentsRepo, AccountRepo accountRepo) {
-        this.orderRepo = orderRepo;
-        this.orderEventRepo = orderEventRepo;
-        this.instrumentsRepo = instrumentsRepo;
-        this.accountRepo = accountRepo;
-    }
+    private final HoldingService holdingService;
 
     public Stream<Order> findByAccountAccountId(UUID accountId) {
+        verifyInvestorAccount(accountId);
         return orderRepo.findByAccountAccountId(accountId).stream();
     }
 
@@ -43,15 +36,15 @@ public class OrderService {
     }
 
     public Order placeOrder(UUID accountId, UUID instrumentId, Order order) {
-        Account account = accountRepo.findById(accountId)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found: " + accountId));
-        Instrument instrument = instrumentsRepo.findById(instrumentId)
+        Account account = verifyInvestorAccount(accountId);
+        Instrument instrument = instrumentRepo.findById(instrumentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Instrument not found: " + instrumentId));
         order.setAccount(account);
         order.setInstrument(instrument);
         return placeOrder(order);
     }
 
+    @Transactional
     public Order placeOrder(Order order) {
         Order finishedOrder = orderRepo.save(order);
         // Automatically execute the order since it has been validated (not how this works irl)
@@ -60,8 +53,30 @@ public class OrderService {
     }
 
     public OrderEvent executeOrder(Order order) {
-        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), order.getInstrument());
+        Investor account = verifyInvestorAccount(order.getAccount().getAccountId());
+        // TODO: Make this work for sell orders as well, uncomment return
+//        BigDecimal marketPrice = order.getInstrument().getMarketPrices().getFirst().getClosePrice();
+        BigDecimal marketPrice = BigDecimal.valueOf(67);
+//        BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
+        BigDecimal orderTotal = BigDecimal.valueOf(67); // TODO: Fix market price calculation
+        if (orderTotal.compareTo(account.getCashBalance()) > 0) {
+//            return systemCancelOrder(order.getOrderId());
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not enough money");
+        }
+        account.setCashBalance(account.getCashBalance().subtract(orderTotal));
 
+        Holding holding = new Holding();
+        holding.setInstrument(order.getInstrument());
+        holding.setAccount(account);
+        holding.setQuantity(order.getQuantity());
+        holding.setAverageCost(marketPrice);
+
+        holdingService.addHolding(account.getAccountId(), holding);
+        account = (Investor) accountRepo.getReferenceById(account.getAccountId());
+        // TODO: Better way of saving the account
+        accountRepo.save(account);
+
+        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), order.getInstrument());
         OrderEvent saved = orderEventRepo.save(event);
         orderRepo.delete(order);
         return saved;
@@ -70,11 +85,27 @@ public class OrderService {
     public OrderEvent userCancelOrder(UUID orderId) {
         Order order = orderRepo.findById(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
-
         OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.USER_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument());
-
         OrderEvent saved = orderEventRepo.save(event);
         orderRepo.delete(order);
         return saved;
+    }
+
+    public OrderEvent systemCancelOrder(UUID orderId) {
+        Order order = orderRepo.findById(orderId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
+        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.SYSTEM_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument());
+        OrderEvent saved = orderEventRepo.save(event);
+        orderRepo.delete(order);
+        return saved;
+    }
+
+    private Investor verifyInvestorAccount(UUID accountId) {
+        Account account = accountRepo.findById(accountId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found: " + accountId));
+        if (!(account instanceof Investor)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Investor account not found: " + accountId);
+        }
+        return (Investor) account;
     }
 }

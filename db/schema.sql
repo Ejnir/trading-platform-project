@@ -27,7 +27,7 @@ CREATE TABLE markets (
 
 CREATE TABLE instruments (
 	instrument_id UUID PRIMARY KEY,
-	market_id UUID REFERENCES markets(market_id) NOT NULL,
+	exchange_id UUID REFERENCES stock_exchanges(exchange_id) NOT NULL,
 	symbol VARCHAR NOT NULL,
 	asset_class VARCHAR CHECK (asset_class IN ('EQUITY', 'ETF', 'BOND', 'CRYPTO')), 
 	currency VARCHAR NOT NULL CHECK (currency IN ('USD', 'GBP', 'INR')), 

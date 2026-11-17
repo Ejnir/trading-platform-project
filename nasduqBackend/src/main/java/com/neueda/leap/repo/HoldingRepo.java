@@ -7,7 +7,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
-public interface HoldingsRepo extends JpaRepository<Holding, UUID>{
+public interface HoldingRepo extends JpaRepository<Holding, UUID>{
     List<Holding> findByAccountAccountId(UUID accountId);
     List<Holding> findByInstrumentInstrumentId(UUID instrumentId);
     Optional<Holding> findByAccountAccountIdAndInstrumentInstrumentId(UUID accountId, UUID instrumentId);

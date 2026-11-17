@@ -34,8 +34,4 @@ public class Market {
     @Setter 
     @OneToMany(mappedBy = "market")
     private List<StockExchange> stockExchanges;
-
-    @Setter 
-    @OneToMany(mappedBy = "market")
-    private List<Instrument> instruments;
 }
