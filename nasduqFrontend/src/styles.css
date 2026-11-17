@@ -1,1 +1,102 @@
-/* You can add global styles to this file, and also import other style files */
+/* Theme: primary green #368727, secondary gold #DBCA72 (Bootstrap 5.3 CSS variable overrides) */
+:root,
+[data-bs-theme="light"] {
+  --bs-primary: #368727;
+  --bs-primary-rgb: 54, 135, 39;
+  --bs-secondary: #dbca72;
+  --bs-secondary-rgb: 219, 202, 114;
+  --bs-link-color: #2d7121;
+  --bs-link-color-rgb: 45, 113, 33;
+  --bs-link-hover-color: #245a1a;
+  --bs-link-hover-color-rgb: 36, 90, 26;
+  --bs-primary-text-emphasis: #163611;
+  --bs-primary-bg-subtle: #d7e7d4;
+  --bs-primary-border-subtle: #afcfa9;
+  --bs-secondary-text-emphasis: #58512e;
+  --bs-secondary-bg-subtle: #f8f4e3;
+  --bs-secondary-border-subtle: #f1eac7;
+}
+
+[data-bs-theme="dark"] {
+  --bs-primary: #368727;
+  --bs-primary-rgb: 54, 135, 39;
+  --bs-secondary: #dbca72;
+  --bs-secondary-rgb: 219, 202, 114;
+  --bs-link-color: #6fcf5e;
+  --bs-link-color-rgb: 111, 207, 94;
+  --bs-link-hover-color: #8bdb7c;
+  --bs-link-hover-color-rgb: 139, 219, 124;
+  --bs-primary-text-emphasis: #8bc67f;
+  --bs-primary-bg-subtle: #0d2b09;
+  --bs-primary-border-subtle: #205116;
+  --bs-secondary-text-emphasis: #e9dfa9;
+  --bs-secondary-bg-subtle: #2c2810;
+  --bs-secondary-border-subtle: #837a44;
+}
+
+.btn-primary {
+  --bs-btn-color: #fff;
+  --bs-btn-bg: #368727;
+  --bs-btn-border-color: #368727;
+  --bs-btn-hover-color: #fff;
+  --bs-btn-hover-bg: #2d7121;
+  --bs-btn-hover-border-color: #2b6b1f;
+  --bs-btn-focus-shadow-rgb: 84, 153, 71;
+  --bs-btn-active-color: #fff;
+  --bs-btn-active-bg: #2b6b1f;
+  --bs-btn-active-border-color: #28641c;
+  --bs-btn-disabled-color: #fff;
+  --bs-btn-disabled-bg: #368727;
+  --bs-btn-disabled-border-color: #368727;
+}
+
+.btn-secondary {
+  --bs-btn-color: #000;
+  --bs-btn-bg: #dbca72;
+  --bs-btn-border-color: #dbca72;
+  --bs-btn-hover-color: #000;
+  --bs-btn-hover-bg: #e1d48a;
+  --bs-btn-hover-border-color: #e0d082;
+  --bs-btn-focus-shadow-rgb: 186, 172, 97;
+  --bs-btn-active-color: #000;
+  --bs-btn-active-bg: #e2d691;
+  --bs-btn-active-border-color: #e0d082;
+  --bs-btn-disabled-color: #000;
+  --bs-btn-disabled-bg: #dbca72;
+  --bs-btn-disabled-border-color: #dbca72;
+}
+
+.btn-outline-primary {
+  --bs-btn-color: #368727;
+  --bs-btn-border-color: #368727;
+  --bs-btn-hover-bg: #368727;
+  --bs-btn-hover-border-color: #368727;
+  --bs-btn-active-bg: #368727;
+  --bs-btn-active-border-color: #368727;
+  --bs-btn-focus-shadow-rgb: 54, 135, 39;
+}
+
+[data-bs-theme="dark"] .btn-outline-primary {
+  --bs-btn-color: #6fcf5e;
+}
+
+.btn-outline-secondary {
+  --bs-btn-color: #8f7f26;
+  --bs-btn-border-color: #dbca72;
+  --bs-btn-hover-color: #000;
+  --bs-btn-hover-bg: #dbca72;
+  --bs-btn-hover-border-color: #dbca72;
+  --bs-btn-active-color: #000;
+  --bs-btn-active-bg: #dbca72;
+  --bs-btn-active-border-color: #dbca72;
+  --bs-btn-focus-shadow-rgb: 219, 202, 114;
+}
+
+[data-bs-theme="dark"] .btn-outline-secondary {
+  --bs-btn-color: #dbca72;
+}
+
+.bg-secondary,
+.text-bg-secondary {
+  color: #000 !important;
+}
