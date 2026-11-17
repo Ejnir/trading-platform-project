@@ -1,0 +1,74 @@
+package com.neueda.leap.service;
+
+import com.neueda.leap.entity.Account;
+import com.neueda.leap.entity.Holding;
+import com.neueda.leap.entity.Instrument;
+import com.neueda.leap.entity.Investor;
+import com.neueda.leap.enums.Side;
+import com.neueda.leap.repo.AccountRepo;
+import com.neueda.leap.repo.HoldingRepo;
+import com.neueda.leap.repo.InstrumentRepo;
+import lombok.AllArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+@AllArgsConstructor
+@Service
+public class HoldingService {
+    private final HoldingRepo holdingRepo;
+    private final AccountRepo accountRepo;
+    private final InstrumentRepo instrumentRepo;
+
+    public Stream<Holding> getHoldingsByAccountId(UUID accountId) {
+        verifyInvestorAccount(accountId);
+        return holdingRepo.findByAccountAccountId(accountId).stream();
+    }
+
+    @Transactional
+    public Holding addHolding(UUID accountId, Holding holding) {
+        Account account = verifyInvestorAccount(accountId);
+        Instrument instrument = instrumentRepo.findById(holding.getInstrument().getInstrumentId())
+                        .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Instrument not found"));
+        holding.setAccount(account);
+        List<Holding> holdings = ((Investor) account).getHoldings();
+        boolean newHolding = true;
+        Holding existing = null;
+        for (Holding h : holdings) {
+            if (h.getInstrument().getInstrumentId().equals(instrument.getInstrumentId())) {
+                // Add the holding's quantity to the existing holding and calculate a new average price
+                h.setQuantity(h.getQuantity() + holding.getQuantity());
+                h.setAverageCost(calculateAverageCost(holding, h));
+                existing = holdingRepo.save(h);
+                newHolding = false;
+            }
+        }
+        if (newHolding) { // Instrument isn't bought yet
+            // Persist the holding before it is referenced from the account's collection
+            Holding saved = holdingRepo.save(holding);
+            holdings.add(saved);
+            return saved;
+        }
+        return existing;
+    }
+
+    private BigDecimal calculateAverageCost(Holding holding, Holding h) {
+        return BigDecimal.ONE; //TODO: Complete average cost function
+    }
+
+    private Account verifyInvestorAccount(UUID accountId) {
+        Account account = accountRepo.findById(accountId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found: " + accountId));
+        if (!(account instanceof Investor)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Investor account not found: " + accountId);
+        }
+        return account;
+    }
+
+}

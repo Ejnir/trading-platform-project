@@ -5,7 +5,7 @@ import java.util.UUID;
 import java.util.List;
 import java.util.Optional;
 
-public interface MarketsRepo extends JpaRepository<Market, UUID> {
+public interface MarketRepo extends JpaRepository<Market, UUID> {
     List<Market> findByMarketId(UUID marketId);
     Optional<Market> findByMarketSymbol(String marketSymbol);
 

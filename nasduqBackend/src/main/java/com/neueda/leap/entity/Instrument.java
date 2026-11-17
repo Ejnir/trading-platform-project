@@ -46,8 +46,8 @@ public class Instrument {
 
     @Setter 
     @ManyToOne 
-    @JoinColumn(name = "market_id", nullable = false)
-    private Market market;
+    @JoinColumn(name = "exchange_id", nullable = false)
+    private StockExchange exchange;
 
     @Setter 
     @Column(name = "currency", nullable = false)
