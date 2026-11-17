@@ -43,19 +43,19 @@ export class Header {
   private offcanvas = inject(NgbOffcanvas);
 
   menuLinks = [
-    { label: 'Dashboard', icon: 'bootstrapHouse' },
-    { label: 'Accounts', icon: 'bootstrapPeople' },
-    { label: 'Portfolio', icon: 'bootstrapWallet2' },
-    { label: 'Order History', icon: 'bootstrapClockHistory' },
-    { label: 'Insights', icon: 'bootstrapLightbulbFill' },
-    { label: 'Markets', icon: 'bootstrapGraphUp' },
-    { label: 'News', icon: 'bootstrapNewspaper'},
+    { label: 'Dashboard', icon: 'bootstrapHouse', url: '/dashboard' },
+    { label: 'Accounts', icon: 'bootstrapPeople', url: '/accounts' },
+    { label: 'Holdings', icon: 'bootstrapWallet2', url: '/holdings' },
+    { label: 'Order History', icon: 'bootstrapClockHistory', url: '/orders' },
+    { label: 'Insights', icon: 'bootstrapLightbulbFill', url: '/insights' },
+    { label: 'Markets', icon: 'bootstrapGraphUp', url: '/markets' },
+    { label: 'News', icon: 'bootstrapNewspaper', url: '/news'},
   ];
 
   profileMenuLinks = [
-    { label: 'Profile Information', icon: 'bootstrapPerson' },
-    { label: 'Manage Accounts', icon: 'bootstrapPeople' },
-    { label: 'Settings', icon: 'bootstrapGear' },
+    { label: 'Profile Information', icon: 'bootstrapPerson', url: 'profile' },
+    { label: 'Manage Accounts', icon: 'bootstrapPeople', url: 'accounts' },
+    { label: 'Settings', icon: 'bootstrapGear', url: 'settings' },
   ];
 
   openMenu(content: TemplateRef<unknown>, position: 'start' | 'end' = 'start') {
