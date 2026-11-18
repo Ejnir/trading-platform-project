@@ -39,6 +39,7 @@ import {
   styleUrl: './header.css',
   templateUrl: './header.html',
 })
+
 export class Header {
   private offcanvas = inject(NgbOffcanvas);
 

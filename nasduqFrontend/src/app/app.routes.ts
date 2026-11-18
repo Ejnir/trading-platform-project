@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { Dashboard } from './dashboard/dashboard';
+import { Home } from './Home/home';
 
 export const routes: Routes = [
     {
@@ -8,7 +8,7 @@ export const routes: Routes = [
     },
     {
         path: "dashboard",
-        component: Dashboard
+        component: Home
     },
     {
         path: "login",
