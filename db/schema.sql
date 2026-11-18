@@ -14,15 +14,15 @@ CREATE TABLE accounts (
     cash_balance NUMERIC
 );
 
+CREATE TABLE markets (
+	market_id UUID PRIMARY KEY, 
+	market_symbol VARCHAR NOT NULL -- Make enum with markets in US, UK, IN
+);
+
 CREATE TABLE companies (
 	company_id UUID PRIMARY KEY,
 	name VARCHAR NOT NULL,
 	market_id UUID REFERENCES markets(market_id) NOT NULL
-);
-
-CREATE TABLE markets (
-	market_id UUID PRIMARY KEY, 
-	market_symbol VARCHAR NOT NULL -- Make enum with markets in US, UK, IN
 );
 
 CREATE TABLE instruments (

@@ -1,10 +1,11 @@
 package com.neueda.leap.service;
 
+import java.time.Duration;
+import java.time.Instant;
 import java.util.*;
 import java.util.concurrent.ExecutionException;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonMappingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neueda.leap.DTOs.data.Quote;
 import com.neueda.leap.DTOs.data.QuoteResponse;
@@ -26,13 +27,14 @@ public class PriceService {
 
     private final GlideClient valkey;
     private final DataRetrievalService dataRetrievalService;
-    private final long ttlSeconds;
     private final ObjectMapper objectMapper;
+    private final long ttlSeconds;
+    private static final long CACHE_FRESHNESS = 270;
 
     public PriceService(
             GlideClient valkey,
             DataRetrievalService dataRetrievalService,
-            @Value("${valkey.cache.ttl-seconds:300}") long ttlSeconds,
+            @Value("${valkey.cache.ttl-seconds:300}") long ttlSeconds, 
             ObjectMapper objectMapper) {
         this.valkey = valkey;
         this.dataRetrievalService = dataRetrievalService;
@@ -41,71 +43,116 @@ public class PriceService {
     }
 
     public List<String> reformatSymbols(List<String> symbols, Region region, AssetClass assetClass, Currency currency) {
-        List<String> symbolsCopy = new ArrayList<>();
+        List<String> reformattedSymbols = new ArrayList<>();
         if (assetClass == AssetClass.EQUITY) {
-            if (region == Region.US) return symbolsCopy;
-            else if (region == Region.IN) {
+            if (region == Region.US) {
+                reformattedSymbols.addAll(symbols);
+            } else if (region == Region.IN) {
                 for (String symbol : symbols) {
-                    symbolsCopy.add(String.format("{%s}.NS", symbol));
-                    symbolsCopy.add(String.format("{%s}.BO", symbol)); 
+                    reformattedSymbols.add(String.format("%s.NS", symbol));
+                    reformattedSymbols.add(String.format("%s.BO", symbol));
                 }
             } else {
-                throw new IllegalArgumentException("Invalid Region for requested data. Must be 'US' or 'INR'");
+                throw new IllegalArgumentException("Invalid Region for requested data. Must be 'US' or 'IN'");
             }
         } else if (assetClass == AssetClass.CRYPTO) {
             for (String symbol : symbols) {
-                symbolsCopy.add(String.format("X:{%s}-{%s}", symbol, currency));
+                reformattedSymbols.add(String.format("X:%s-%s", symbol, currency));
             }
         } else if (assetClass == AssetClass.FX) {
             for (String symbol : symbols) {
-                symbolsCopy.add(String.format("FX:{%s}", symbol));
+                reformattedSymbols.add(String.format("FX:%s", symbol));
             }
         } else {
             throw new IllegalArgumentException("Invalid AssetClass for requested data. Must be 'EQUITY', 'CRYPTO', or 'FX'");
         }
-        return symbolsCopy;
+        return reformattedSymbols;
     }
 
-    // Cache-aside: Valkey's TTL guarantees anything returned is younger than ttlSeconds.
-    public List<Map<String, Quote>> getStockInfo(String[] symbols, Region region, AssetClass assetClass, Currency currency) {
+    private boolean isCacheFresh(Quote quote) {
+        if (quote == null || quote.getAsOf() == null) {
+            return false;
+        }
+        Instant currentTime;
+        long timeDifference;
+        currentTime = Instant.now();
+        timeDifference = Duration.between(quote.getAsOf(), currentTime).toSeconds();
+        return timeDifference <= CACHE_FRESHNESS && timeDifference >= 0;
+    }
+
+    // Cache entries are keyed by API symbol; Indian equities use separate .NS and .BO entries.
+    /*
+    - Requires an AssetClass, Region, Currency, and a String[] of stock symbols 
+		- Region + Currency MUST match unless requesting a CRYPTO AssetClass
+	- Does not support multiple AssetClasse within the same request
+	- Foreign Exchanges rates must be in a format of <3 letter from currency symbol><3 letter to currency symbol> (e.g. EURUSD)
+	- Returns a map of Quote objects, with the key being the symbol of the security requested, formatted as follows:
+		- U.S. Equities: <symbol> (e.g. AAPL)
+		- Indian Equities: <symbol>.<market> (e.g. INR.NS or INR.BO (both are returned for a request for INR))
+		- Crypto: X:<symbol>-<currency> (e.g. X:BTC-USD (currency can be changed, so X:BTC-INR is also valid))
+		- Foreign Exchange: FX:<3 letter from currency><3 letter to currency> (e.g. FX:EURUSD)
+    */
+    public Map<String, Quote> getStockInfo(String[] symbols, Region region, AssetClass assetClass, Currency currency) {
+        if (symbols.length == 0) {
+            throw new IllegalArgumentException("Symbols is empty");
+        }
         String[] sorted = symbols.clone();
         Arrays.sort(sorted);
-        List<Map<String, Quote>> quotes = new ArrayList<>();
-        List<String> oldUncachedSymbols = new ArrayList<>();
+        Map<String, Quote> quotes = new HashMap<>();
+        List<String> apiSymbols = reformatSymbols(Arrays.asList(sorted), region, assetClass, currency);
+        List<String> uncachedApiSymbols = new ArrayList<>();
         try {
-            for (String symbol : sorted) {
-                String cachedJson = valkey.get(symbol).get();
-                if (cachedJson != null) {
-                    Quote cachedQuote = objectMapper.readValue(cachedJson, Quote.class);
-                    quotes.add(new HashMap<>(Map.of(symbol, cachedQuote)));
+            for (String apiSymbol : apiSymbols) {
+                String cachedJson = valkey.get(apiSymbol).get();
+                System.out.println(apiSymbol + " cached=" + (cachedJson != null));
+                if (cachedJson == null) {
+                    uncachedApiSymbols.add(apiSymbol);
+                    continue;
+                }
+                Quote cachedQuote = objectMapper.readValue(cachedJson, Quote.class);
+                if (isCacheFresh(cachedQuote)) {
+                    quotes.put(apiSymbol, cachedQuote);
                 } else {
-                    oldUncachedSymbols.add(symbol);
+                    uncachedApiSymbols.add(apiSymbol);
                 }
             }
-            List<String> reformatted_symbols = reformatSymbols(oldUncachedSymbols, region, assetClass, currency);
-            String data = dataRetrievalService.getItems(reformatted_symbols.toArray(String[]::new));
+            if (uncachedApiSymbols.isEmpty()) {
+                return quotes;
+            }
 
-            // Match data output from API to quote DTOs
+            String data = dataRetrievalService.getItems(uncachedApiSymbols.toArray(String[]::new));
+
             QuoteResponse response = objectMapper.readValue(data, QuoteResponse.class);
-            for (QuoteResult result : response.getData().getQuotes()) {
-                if (result.getQuote() != null) {
-                    // Correctly put new data into cache
-                    Quote quote = result.getQuote();
-                    valkey.set(quote.getSymbol(), objectMapper.writeValueAsString(quote));
-                    quotes.add(new HashMap<>(Map.of(quote.getSymbol(),, quote)));
-                } else {
-                    valkey.set(result.getQuote().getSymbol(), objectMapper.writeValueAsString(result.getQuote()));
-                    quotes.add(new HashMap<>(Map.of(result.getQuote().getSymbol(), result.getQuote())));
-                }
+            if (response == null || response.getData() == null || response.getData().getQuotes() == null) {
+                throw new IllegalStateException("Quote API returned an incomplete response");
             }
 
+            for (QuoteResult result : response.getData().getQuotes()) {
+                if (result == null) {
+                    continue;
+                }
+                Quote quote = result.getQuote();
+                if (quote == null) {
+                    continue;
+                }
 
+                String cacheKey = quote.getSymbol();
+                if (cacheKey == null || !uncachedApiSymbols.contains(cacheKey)) {
+                    cacheKey = result.getSymbol();
+                }
+                if (cacheKey == null || !uncachedApiSymbols.contains(cacheKey)) {
+                    continue;
+                }
 
-//            String fresh = dataRetrievalService.getItems(sorted);
-//            if (fresh != null) {
-//                valkey.set(key, fresh, SetOptions.builder().expiry(Expiry.Seconds(ttlSeconds)).build()).get();
-//            }
-//            return fresh;
+                String quoteJson = objectMapper.writeValueAsString(quote);
+                valkey.set(
+                        cacheKey,
+                        quoteJson,
+                        SetOptions.builder().expiry(Expiry.Seconds(ttlSeconds)).build()
+                ).get();
+                quotes.put(cacheKey, quote);
+            }
+
         } catch (ExecutionException e) {
             throw new IllegalStateException("Valkey request failed: ", e);
         } catch (InterruptedException e) {

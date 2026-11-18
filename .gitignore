@@ -1,10 +1,12 @@
 HELP.md
-nasduqBackend/target/
+target/
+nasduqBackend/target
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 node_modules/*
 .env
+.vscode/*
 
 ### STS ###
 .apt_generated
