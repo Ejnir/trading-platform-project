@@ -1,10 +1,11 @@
 import { Routes } from '@angular/router';
 import { Home } from './Home/home';
+import { Login } from './auth/login/login';
 
 export const routes: Routes = [
     {
         path: "",
-        redirectTo: 'dashboard', pathMatch: 'full'
+        redirectTo: 'login', pathMatch: 'full'
     },
     {
         path: "dashboard",
@@ -12,7 +13,7 @@ export const routes: Routes = [
     },
     {
         path: "login",
-        loadComponent: () => import('./login/login').then((m) => m.Login)
+        loadComponent: () => import('./auth/login/login').then((m) => m.Login)
     },
     {
         path: "orders",

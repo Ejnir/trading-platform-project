@@ -1,9 +1,14 @@
 import { Component } from '@angular/core';
+import { CommonModule } from '@angular/common';
 
 @Component({
-  imports: [],
+  imports: [CommonModule],
+  standalone: true,
   selector: 'app-home',
-  styleUrls: ['./app.home.css'],
-  templateUrl: '',
+  styleUrls: ['./home.css'],
+  templateUrl: './home.html',
 })
-export class Home {}
+export class Home {
+
+
+}
