@@ -6,6 +6,7 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 import lombok.Data;
 
+import java.math.BigDecimal;
 import java.time.Instant;
 
 @Getter
@@ -15,7 +16,7 @@ import java.time.Instant;
 @Data
 public class Quote {
     private String symbol;
-    private Double price;
+    private BigDecimal price;
     private String currency;
     private Double change;
     private Double changePercent;

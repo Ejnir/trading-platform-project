@@ -1,6 +1,10 @@
 package com.neueda.leap.service;
 
+import com.neueda.leap.DTOs.data.Quote;
 import com.neueda.leap.entity.*;
+import com.neueda.leap.enums.AssetClass;
+import com.neueda.leap.enums.Currency;
+import com.neueda.leap.enums.Region;
 import com.neueda.leap.repo.AccountRepo;
 import com.neueda.leap.repo.InstrumentRepo;
 import com.neueda.leap.enums.OrderStatus;
@@ -13,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -24,6 +29,7 @@ public class OrderService {
     private final AccountRepo accountRepo;
     private final OrderEventRepo orderEventRepo;
     private final HoldingService holdingService;
+    private final PriceService priceService;
 
     public Stream<Order> findByAccountAccountId(UUID accountId) {
         verifyInvestorAccount(accountId);
@@ -54,8 +60,17 @@ public class OrderService {
 
     public OrderEvent executeOrder(Order order) {
         Investor account = verifyInvestorAccount(order.getAccount().getAccountId());
+
         // TODO: Make this work for sell orders as well, uncomment return
-       BigDecimal marketPrice = order.getInstrument().getMarketPrices().getFirst().getClosePrice();
+        Instrument instrument = order.getInstrument();
+        String symbol = instrument.getSymbol();
+        String[] symbolAsArray = {symbol};
+        Region region = instrument.getExchange().getRegion();
+        Currency currency = instrument.getCurrency();
+        AssetClass assetClass = instrument.getAssetClass();
+
+        Map<String, Quote> stockInfo= priceService.getStockInfo(symbolAsArray, region, assetClass, currency);
+        BigDecimal marketPrice = stockInfo.get(symbol).getPrice();
         // BigDecimal marketPrice = BigDecimal.valueOf(67);
        BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
         // BigDecimal orderTotal = BigDecimal.valueOf(67); // TODO: Fix market price calculation
