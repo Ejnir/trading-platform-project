@@ -3,7 +3,7 @@ import { Component } from '@angular/core';
 @Component({
   imports: [],
   selector: 'app-home',
-  styleUrls: ['./app.home.css'],
-  templateUrl: '',
+  styleUrls: ['./home.css'],
+  templateUrl: './home.html',
 })
 export class Home {}
