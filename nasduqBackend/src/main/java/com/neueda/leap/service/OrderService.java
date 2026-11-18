@@ -55,10 +55,10 @@ public class OrderService {
     public OrderEvent executeOrder(Order order) {
         Investor account = verifyInvestorAccount(order.getAccount().getAccountId());
         // TODO: Make this work for sell orders as well, uncomment return
-//        BigDecimal marketPrice = order.getInstrument().getMarketPrices().getFirst().getClosePrice();
-        BigDecimal marketPrice = BigDecimal.valueOf(67);
-//        BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
-        BigDecimal orderTotal = BigDecimal.valueOf(67); // TODO: Fix market price calculation
+       BigDecimal marketPrice = order.getInstrument().getMarketPrices().getFirst().getClosePrice();
+        // BigDecimal marketPrice = BigDecimal.valueOf(67);
+       BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
+        // BigDecimal orderTotal = BigDecimal.valueOf(67); // TODO: Fix market price calculation
         if (orderTotal.compareTo(account.getCashBalance()) > 0) {
 //            return systemCancelOrder(order.getOrderId());
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not enough money");
