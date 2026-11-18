@@ -5,6 +5,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import java.util.UUID;
 import java.util.List;
 
-public interface CompaniesRepo extends JpaRepository<Company, UUID> {
+public interface CompanyRepo extends JpaRepository<Company, UUID> {
     List<Company> findByCompanyId(UUID companyId);
 }

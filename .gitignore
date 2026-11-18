@@ -1,11 +1,13 @@
 HELP.md
 target/
 nasduqBackend/target
+.env
+logs/
+nasduqBackend/target/
 .mvn/wrapper/maven-wrapper.jar
 !**/src/main/**/target/
 !**/src/test/**/target/
 node_modules/*
-.env
 .vscode/*
 
 ### STS ###

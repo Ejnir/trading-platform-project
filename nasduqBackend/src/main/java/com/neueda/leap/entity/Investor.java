@@ -18,7 +18,7 @@ import java.util.Objects;
 public class Investor extends Account {
     @Getter
     @Setter
-    @OneToMany
+    @OneToMany(mappedBy = "account")
     private List<Holding> holdings = new ArrayList<Holding>();
 
     @Getter
