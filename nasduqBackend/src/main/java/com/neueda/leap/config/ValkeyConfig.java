@@ -1,0 +1,25 @@
+package com.neueda.leap.config;
+
+import java.util.concurrent.ExecutionException;
+
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+
+import glide.api.GlideClient;
+import glide.api.models.configuration.GlideClientConfiguration;
+import glide.api.models.configuration.NodeAddress;
+
+@Configuration
+public class ValkeyConfig {
+
+    @Bean(destroyMethod = "close")
+    public GlideClient glideClient(
+            @Value("${valkey.host:localhost}") String host,
+            @Value("${valkey.port:6379}") int port) throws ExecutionException, InterruptedException {
+        GlideClientConfiguration config = GlideClientConfiguration.builder()
+                .address(NodeAddress.builder().host(host).port(port).build())
+                .build();
+        return GlideClient.createClient(config).get();
+    }
+}
