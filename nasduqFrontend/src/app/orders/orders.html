@@ -1,1 +1,178 @@
-<p>orders works!</p>
+<main class="orders-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+	<div class="orders-shell mx-auto">
+		<header class="page-heading mb-4 mb-lg-5">
+			<div>
+				<p class="eyebrow mb-2">TRADING</p>
+				<h2 class="mb-2">Place an order</h2>
+				<p class="heading-copy mb-0">Submit an order to your NasDuq investor account.</p>
+			</div>
+			<div class="market-badge" aria-label="Order entry">
+				<span class="market-badge-dot"></span>
+				Order entry
+			</div>
+		</header>
+
+		@if (errorMessage) {
+			<div class="alert alert-danger d-flex align-items-start gap-2" role="alert">
+				<span class="alert-symbol" aria-hidden="true">!</span>
+				<span>{{ errorMessage }}</span>
+			</div>
+		}
+
+		@if (placedOrder; as order) {
+			<section class="success-card mb-4" role="status" aria-live="polite">
+				<div class="success-icon" aria-hidden="true">✓</div>
+				<div class="flex-grow-1">
+					<h3 class="h5 mb-1">Order submitted</h3>
+					<p class="mb-2">The backend returned status <strong>{{ order.status }}</strong>.</p>
+					<div class="order-reference">Order ID: {{ order.orderId }}</div>
+				</div>
+			</section>
+		}
+
+		<div class="row g-4 align-items-start">
+			<section class="col-12 col-lg-7" aria-labelledby="order-form-title">
+				<div class="order-card">
+					<div class="card-heading">
+						<div>
+							<h3 id="order-form-title" class="h5 mb-1">Order details</h3>
+							<p class="muted-copy mb-0">Choose an account, instrument, side, and quantity.</p>
+						</div>
+						<span class="step-number" aria-hidden="true">01</span>
+					</div>
+
+					<form (ngSubmit)="placeOrder()" #orderForm="ngForm" novalidate>
+						<div class="mb-4">
+							<label for="accountId" class="form-label">Investor account</label>
+							<input
+								id="accountId"
+								class="form-control form-control-lg"
+								type="text"
+								name="accountId"
+								[(ngModel)]="accountId"
+								[attr.list]="accounts.length ? 'investor-accounts' : null"
+								placeholder="Paste an investor account UUID"
+								autocomplete="off"
+								required
+								maxlength="36"
+								aria-describedby="account-help"
+							>
+							@if (accounts.length) {
+								<datalist id="investor-accounts">
+									@for (account of accounts; track account.accountId) {
+										<option [value]="account.accountId" [label]="account.accountName"></option>
+									}
+								</datalist>
+							}
+							<div id="account-help" class="form-text">
+								@if (accountsLoading) {
+									Loading investor accounts…
+								} @else if (accountsUnavailable) {
+									Account lookup is unavailable. You can still enter the account UUID manually.
+								} @else if (accounts.length) {
+									Select a loaded account or enter its UUID manually.
+								} @else {
+									No active investor accounts were returned. Enter an account UUID manually.
+								}
+							</div>
+						</div>
+
+						<div class="mb-4">
+							<label for="instrumentId" class="form-label">Instrument ID</label>
+							<input
+								id="instrumentId"
+								class="form-control form-control-lg"
+								type="text"
+								name="instrumentId"
+								[(ngModel)]="instrumentId"
+								placeholder="Paste the instrument UUID"
+								autocomplete="off"
+								required
+								maxlength="36"
+								aria-describedby="instrument-help"
+							>
+							<div id="instrument-help" class="form-text">Use the instrument UUID from your market data source.</div>
+						</div>
+
+						<fieldset class="mb-4">
+							<legend class="form-label">Side</legend>
+							<div class="side-picker" role="group" aria-label="Order side">
+								<button
+									type="button"
+									class="side-option buy-option"
+									[class.selected]="side === 'BUY'"
+									[attr.aria-pressed]="side === 'BUY'"
+									(click)="side = 'BUY'"
+								>
+									<span class="side-mark" aria-hidden="true">↗</span>
+									<span><strong>Buy</strong><small>Purchase units</small></span>
+								</button>
+								<button
+									type="button"
+									class="side-option sell-option"
+									[class.selected]="side === 'SELL'"
+									[attr.aria-pressed]="side === 'SELL'"
+									(click)="side = 'SELL'"
+								>
+									<span class="side-mark" aria-hidden="true">↘</span>
+									<span><strong>Sell</strong><small>Sell units</small></span>
+								</button>
+							</div>
+							@if (side === 'SELL') {
+								<div class="form-text sell-notice">Sell orders are accepted by the API contract, but sell execution is not yet implemented by the backend.</div>
+							}
+						</fieldset>
+
+						<div class="mb-4">
+							<label for="quantity" class="form-label">Quantity</label>
+							<input
+								id="quantity"
+								class="form-control form-control-lg quantity-input"
+								type="number"
+								name="quantity"
+								[(ngModel)]="quantity"
+								min="1"
+								step="1"
+								required
+							>
+							<div class="form-text">Enter a whole number of units.</div>
+						</div>
+
+						<button
+							class="btn btn-primary btn-lg submit-button w-100"
+							type="submit"
+							[disabled]="placingOrder || !orderForm.valid"
+						>
+							@if (placingOrder) {
+								<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
+								Submitting order…
+							} @else {
+								Submit {{ side.toLowerCase() }} order
+								<span class="button-arrow" aria-hidden="true">→</span>
+							}
+						</button>
+					</form>
+				</div>
+			</section>
+
+			<aside class="col-12 col-lg-5" aria-label="Order information">
+				<div class="info-card">
+					<div class="info-icon" aria-hidden="true">i</div>
+					<h3 class="h5 mb-2">Before you submit</h3>
+					<p class="muted-copy mb-4">Your order is sent directly to the trading API using the account and instrument IDs above.</p>
+					<ul class="guidance-list">
+						<li><span class="guidance-check" aria-hidden="true">✓</span><span>Only active investor accounts can place orders.</span></li>
+						<li><span class="guidance-check" aria-hidden="true">✓</span><span>Account and instrument IDs must be valid UUIDs.</span></li>
+						<li><span class="guidance-check" aria-hidden="true">✓</span><span>The backend validates instrument availability and funds.</span></li>
+					</ul>
+					<div class="api-note">
+						<span class="api-note-label">Request sent</span>
+						<code>POST /accounts/&#123;accountId&#125;/orders</code>
+						<span class="api-payload">instrumentId · side · quantity</span>
+					</div>
+				</div>
+				<p class="disclaimer mt-3 mb-0">Execution, pricing, and sell-order behavior depend on the current backend implementation.</p>
+			</aside>
+		</div>
+	</div>
+</main>

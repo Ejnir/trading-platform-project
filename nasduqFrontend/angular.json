@@ -58,7 +58,8 @@
               "buildTarget": "NasDuqFrontend:build:production"
             },
             "development": {
-              "buildTarget": "NasDuqFrontend:build:development"
+              "buildTarget": "NasDuqFrontend:build:development",
+              "proxyConfig": "proxy.conf.json"
             }
           },
           "defaultConfiguration": "development"
