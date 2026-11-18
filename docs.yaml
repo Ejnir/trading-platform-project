@@ -437,7 +437,9 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Market'
+                type: array
+                items:
+                  $ref: '#/components/schemas/Market'
   /markets/{marketId}:
     get:
       summary: View a specific Market
@@ -446,7 +448,8 @@ paths:
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Market'
+            type: string
+            format: uuid
       responses:
         '200':
           description: Data of a specific Market
@@ -493,20 +496,23 @@ paths:
                 $ref: '#/components/schemas/StockExchange'
   /markets/{marketId}/instruments:
     get:
-      summary: View all Instruments in a specific Market
+      summary: View tradable Instruments in a specific Market
       parameters:
         - name: marketId
           in: path
           required: true
           schema:
-            $ref: '#/components/schemas/Instrument'
+            type: string
+            format: uuid
       responses:
         '200':
-          description: Data of all Instruments in a specific Market
+          description: Tradable instruments in the market, including the latest available price
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/Instrument'
+                type: array
+                items:
+                  $ref: '#/components/schemas/InstrumentResponse'
   /markets/{marketId}/instruments/{instrumentId}:
     get:
       summary: View a specific Instrument in a specific Market
@@ -726,12 +732,14 @@ components:
           type: integer
     Market:
       type: object
+      required:
+        - marketId
+        - marketSymbol
       properties:
         marketId:
           type: string
-        instrumentsTableId:
-          type: string
-        companyTableId:
+          format: uuid
+        marketSymbol:
           type: string
     StockExchange:
       type: object
@@ -763,6 +771,30 @@ components:
           type: string
         tradable:
           type: boolean
+    InstrumentResponse:
+      type: object
+      required:
+        - instrumentId
+        - symbol
+        - exchangeName
+        - assetClass
+        - currency
+      properties:
+        instrumentId:
+          type: string
+          format: uuid
+        symbol:
+          type: string
+        exchangeName:
+          type: string
+        assetClass:
+          type: string
+          enum: [EQUITY, ETF, BOND, CRYPTO]
+        currency:
+          type: string
+          enum: [USD, GBP, INR]
+        latestPrice:
+          type: [number, "null"]
     Company:
       type: object
       properties:

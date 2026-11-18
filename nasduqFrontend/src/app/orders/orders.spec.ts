@@ -9,6 +9,7 @@ describe('Orders', () => {
   let httpTesting: HttpTestingController;
   const accountId = 'c0a80123-4567-489a-8abc-1234567890ab';
   const instrumentId = 'd0a80123-4567-489a-8abc-1234567890ab';
+  const marketId = 'a0a80123-4567-489a-8abc-1234567890ab';
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -24,6 +25,7 @@ describe('Orders', () => {
       { accountId, accountName: 'Demo Investor', accountStatus: 'ACTIVE', role: 'INVESTOR' },
       { accountId: instrumentId, accountName: 'Analyst', accountStatus: 'ACTIVE', role: 'ANALYST' },
     ]);
+    httpTesting.expectOne('/markets').flush([{ marketId, marketSymbol: 'US' }]);
     await fixture.whenStable();
   });
 
@@ -35,7 +37,7 @@ describe('Orders', () => {
   });
 
   it('sends the order-create contract to the selected account', () => {
-    component.instrumentId = instrumentId;
+    component.onInstrumentSelected(instrumentId);
     component.side = 'BUY';
     component.quantity = 3;
 

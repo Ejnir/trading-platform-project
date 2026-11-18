@@ -78,20 +78,7 @@
 						</div>
 
 						<div class="mb-4">
-							<label for="instrumentId" class="form-label">Instrument ID</label>
-							<input
-								id="instrumentId"
-								class="form-control form-control-lg"
-								type="text"
-								name="instrumentId"
-								[(ngModel)]="instrumentId"
-								placeholder="Paste the instrument UUID"
-								autocomplete="off"
-								required
-								maxlength="36"
-								aria-describedby="instrument-help"
-							>
-							<div id="instrument-help" class="form-text">Use the instrument UUID from your market data source.</div>
+							<app-instrument-picker (instrumentSelected)="onInstrumentSelected($event)" />
 						</div>
 
 						<fieldset class="mb-4">
@@ -141,7 +128,7 @@
 						<button
 							class="btn btn-primary btn-lg submit-button w-100"
 							type="submit"
-							[disabled]="placingOrder || !orderForm.valid"
+							[disabled]="placingOrder || !orderForm.valid || !instrumentId"
 						>
 							@if (placingOrder) {
 								<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>

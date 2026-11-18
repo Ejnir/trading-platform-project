@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { timeout } from 'rxjs';
+import { InstrumentPicker } from '../instrument-picker/instrument-picker';
 
 interface AccountOption {
   accountId: string;
@@ -23,7 +24,7 @@ interface OrderResponse {
 }
 
 @Component({
-  imports: [FormsModule],
+  imports: [FormsModule, InstrumentPicker],
   selector: 'app-orders',
   styleUrl: './orders.css',
   templateUrl: './orders.html',
@@ -95,6 +96,10 @@ export class Orders implements OnInit {
           this.placingOrder = false;
         },
       });
+  }
+
+  onInstrumentSelected(instrumentId: string): void {
+    this.instrumentId = instrumentId;
   }
 
   private getErrorMessage(error: HttpErrorResponse): string {

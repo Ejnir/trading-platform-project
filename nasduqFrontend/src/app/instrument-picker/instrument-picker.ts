@@ -1,0 +1,115 @@
+import { CurrencyPipe } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { Component, OnInit, inject, output } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { timeout } from 'rxjs';
+
+export interface TradableInstrument {
+  instrumentId: string;
+  symbol: string;
+  exchangeName: string;
+  assetClass: string;
+  currency: string;
+  latestPrice: number | null;
+}
+
+interface MarketOption {
+  marketId: string;
+  marketSymbol: string;
+}
+
+@Component({
+  selector: 'app-instrument-picker',
+  imports: [CurrencyPipe, FormsModule],
+  templateUrl: './instrument-picker.html',
+  styleUrl: './instrument-picker.css',
+})
+export class InstrumentPicker implements OnInit {
+  private readonly http = inject(HttpClient);
+
+  readonly instrumentSelected = output<string>();
+  markets: MarketOption[] = [];
+  instruments: TradableInstrument[] = [];
+  selectedInstrument: TradableInstrument | null = null;
+  selectedMarketId = '';
+  searchTerm = '';
+  marketsLoading = true;
+  instrumentsLoading = false;
+  marketsUnavailable = false;
+  instrumentsUnavailable = false;
+  private instrumentRequestId = 0;
+
+  get filteredInstruments(): TradableInstrument[] {
+    const query = this.searchTerm.trim().toLocaleLowerCase();
+    if (!query) {
+      return [];
+    }
+
+    return this.instruments.filter((instrument) =>
+      `${instrument.symbol} ${instrument.exchangeName} ${instrument.assetClass}`
+        .toLocaleLowerCase()
+        .includes(query),
+    );
+  }
+
+  ngOnInit(): void {
+    this.http.get<MarketOption[]>('/markets').pipe(timeout({ first: 8000 })).subscribe({
+      next: (markets) => {
+        this.markets = markets;
+        this.marketsLoading = false;
+      },
+      error: () => {
+        this.marketsLoading = false;
+        this.marketsUnavailable = true;
+      },
+    });
+  }
+
+  selectMarket(marketId: string): void {
+    this.selectedMarketId = marketId;
+    this.searchTerm = '';
+    this.selectedInstrument = null;
+    this.instrumentSelected.emit('');
+    this.instruments = [];
+    this.instrumentsUnavailable = false;
+    this.instrumentsLoading = false;
+
+    const requestId = ++this.instrumentRequestId;
+    if (!marketId) {
+      return;
+    }
+
+    this.instrumentsLoading = true;
+    this.http
+      .get<TradableInstrument[]>(`/markets/${encodeURIComponent(marketId)}/instruments`)
+      .pipe(timeout({ first: 8000 }))
+      .subscribe({
+        next: (instruments) => {
+          if (requestId !== this.instrumentRequestId) {
+            return;
+          }
+          this.instruments = instruments;
+          this.instrumentsLoading = false;
+        },
+        error: () => {
+          if (requestId !== this.instrumentRequestId) {
+            return;
+          }
+          this.instrumentsLoading = false;
+          this.instrumentsUnavailable = true;
+        },
+      });
+  }
+
+  selectInstrument(instrument: TradableInstrument): void {
+    this.selectedInstrument = instrument;
+    this.searchTerm = '';
+    this.instrumentSelected.emit(instrument.instrumentId);
+  }
+
+  changeInstrument(): void {
+    this.selectedInstrument = null;
+    this.searchTerm = '';
+    this.instrumentSelected.emit('');
+  }
+}

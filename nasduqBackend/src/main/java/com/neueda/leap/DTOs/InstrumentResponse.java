@@ -1,0 +1,17 @@
+package com.neueda.leap.DTOs;
+
+import com.neueda.leap.enums.AssetClass;
+import com.neueda.leap.enums.Currency;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+public record InstrumentResponse(
+        UUID instrumentId,
+        String symbol,
+        String exchangeName,
+        AssetClass assetClass,
+        Currency currency,
+        BigDecimal latestPrice
+) {
+}
