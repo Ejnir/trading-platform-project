@@ -7,14 +7,16 @@ h1, h2, h3, h4, h5, h6, p, label, input, button, div, a {
     justify-content: center;
     align-items: center;
     min-height: 100vh;
-    background: #f4f6f8;
+    background: var(--bs-tertiary-bg);
+    color: var(--bs-body-color);
 }
 
 .login-card {
     width: 100%;
     max-width: 360px;
     padding: 32px;
-    background: #fff;
+    background: var(--bs-body-bg);
+    border: 1px solid var(--bs-border-color);
     border-radius: 8px;
     box-shadow: 0 2px 12px rgba(0, 0, 0, 0.15);
 }
@@ -37,14 +39,17 @@ h1, h2, h3, h4, h5, h6, p, label, input, button, div, a {
 
 .form-group input {
     padding: 10px;
-    border: 1px solid #ccc;
+    border: 1px solid var(--bs-border-color);
     border-radius: 4px;
     font-size: 14px;
+    background: var(--bs-body-bg);
+    color: var(--bs-body-color);
 }
 
-.form-group input:focus {
-    outline: none;
-    border-color: #0066cc;
+.form-group input:focus-visible {
+    outline: 3px solid rgba(var(--bs-primary-rgb), 0.45);
+    outline-offset: 1px;
+    border-color: var(--bs-primary);
 }
 
 button[type="submit"] {
@@ -52,12 +57,17 @@ button[type="submit"] {
     padding: 10px;
     border: none;
     border-radius: 4px;
-    background: #0066cc;
     color: #fff;
+    background: #2d7121;
     font-size: 16px;
     cursor: pointer;
 }
 
 button[type="submit"]:hover {
-    background: #0052a3;
+    background: #245a1a;
+}
+
+button[type="submit"]:focus-visible {
+    outline: 3px solid var(--bs-body-color);
+    outline-offset: 2px;
 }

@@ -1,4 +1,4 @@
-.orders-page {
+﻿.orders-page {
 	min-height: calc(100vh - 74px);
 	background:
 		radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.13), transparent 28rem),
@@ -22,7 +22,7 @@
 }
 
 .eyebrow {
-	color: #368727;
+	color: #2d6a20;
 	font-size: 0.72rem;
 	font-weight: 800;
 	letter-spacing: 0.16em;
@@ -37,7 +37,7 @@
 
 .heading-copy,
 .muted-copy {
-	color: #69756b;
+	color: #566259;
 	line-height: 1.6;
 }
 
@@ -115,11 +115,11 @@
 }
 
 .form-control::placeholder {
-	color: #9aa49a;
+	color: #6b756c;
 }
 
 .form-text {
-	color: #7b867d;
+	color: #5f6a61;
 	font-size: 0.8rem;
 }
 
@@ -188,12 +188,12 @@
 
 .side-option small {
 	margin-top: 0.15rem;
-	color: #78837a;
+	color: #5c675e;
 	font-size: 0.75rem;
 }
 
 .sell-notice {
-	color: #98502f;
+	color: #8a4526;
 }
 
 .quantity-input {
@@ -273,7 +273,7 @@
 
 .api-note-label,
 .api-payload {
-	color: #748075;
+	color: #5c675e;
 	font-size: 0.72rem;
 }
 
@@ -290,7 +290,7 @@
 }
 
 .disclaimer {
-	color: #7b867d;
+	color: #5f6a61;
 	font-size: 0.77rem;
 	line-height: 1.55;
 }
@@ -360,4 +360,129 @@
 		padding: 0.55rem 0.7rem;
 		font-size: 0.72rem;
 	}
+}
+
+.side-option:focus-visible,
+.submit-button:focus-visible {
+outline: 3px solid var(--bs-body-color);
+outline-offset: 2px;
+}
+
+:host-context([data-bs-theme="dark"]) .orders-page {
+background:
+radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.08), transparent 28rem),
+var(--bs-body-bg);
+}
+
+:host-context([data-bs-theme="dark"]) .eyebrow,
+:host-context([data-bs-theme="dark"]) .step-number,
+:host-context([data-bs-theme="dark"]) .info-icon,
+:host-context([data-bs-theme="dark"]) .guidance-check,
+:host-context([data-bs-theme="dark"]) .api-note code {
+color: #8bdb7c;
+}
+
+:host-context([data-bs-theme="dark"]) .page-heading h2,
+:host-context([data-bs-theme="dark"]) .card-heading h3,
+:host-context([data-bs-theme="dark"]) .info-card h3,
+:host-context([data-bs-theme="dark"]) .form-label,
+:host-context([data-bs-theme="dark"]) .side-option strong {
+color: var(--bs-body-color);
+}
+
+:host-context([data-bs-theme="dark"]) .heading-copy,
+:host-context([data-bs-theme="dark"]) .muted-copy,
+:host-context([data-bs-theme="dark"]) .form-text,
+:host-context([data-bs-theme="dark"]) .side-option small,
+:host-context([data-bs-theme="dark"]) .api-note-label,
+:host-context([data-bs-theme="dark"]) .api-payload,
+:host-context([data-bs-theme="dark"]) .disclaimer,
+:host-context([data-bs-theme="dark"]) .guidance-list {
+color: var(--bs-secondary-color);
+}
+
+:host-context([data-bs-theme="dark"]) .market-badge {
+color: #a9e49d;
+background: #12300d;
+border-color: #205116;
+}
+
+:host-context([data-bs-theme="dark"]) .order-card,
+:host-context([data-bs-theme="dark"]) .info-card {
+background: var(--bs-tertiary-bg);
+border-color: var(--bs-border-color);
+box-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+}
+
+:host-context([data-bs-theme="dark"]) .info-card {
+background: linear-gradient(145deg, var(--bs-tertiary-bg) 45%, var(--bs-body-bg));
+}
+
+:host-context([data-bs-theme="dark"]) .step-number,
+:host-context([data-bs-theme="dark"]) .info-icon,
+:host-context([data-bs-theme="dark"]) .guidance-check,
+:host-context([data-bs-theme="dark"]) .side-mark {
+background: #12300d;
+}
+
+:host-context([data-bs-theme="dark"]) .form-control {
+background: var(--bs-body-bg);
+border-color: var(--bs-border-color);
+color: var(--bs-body-color);
+}
+
+:host-context([data-bs-theme="dark"]) .form-control::placeholder {
+color: var(--bs-secondary-color);
+}
+
+:host-context([data-bs-theme="dark"]) .side-option {
+background: var(--bs-body-bg);
+border-color: var(--bs-border-color);
+}
+
+:host-context([data-bs-theme="dark"]) .side-option:hover {
+border-color: #6fa565;
+}
+
+:host-context([data-bs-theme="dark"]) .side-option.selected.buy-option {
+background: #12300d;
+border-color: #6fcf5e;
+}
+
+:host-context([data-bs-theme="dark"]) .side-option.selected.sell-option {
+background: #3a1f12;
+border-color: #e09a78;
+}
+
+:host-context([data-bs-theme="dark"]) .side-mark {
+color: #8bdb7c;
+}
+
+:host-context([data-bs-theme="dark"]) .sell-option .side-mark {
+color: #f0a888;
+background: #3a1f12;
+}
+
+:host-context([data-bs-theme="dark"]) .sell-notice {
+color: #f0a888;
+}
+
+:host-context([data-bs-theme="dark"]) .api-note {
+background: var(--bs-body-bg);
+border-color: var(--bs-border-color);
+}
+
+:host-context([data-bs-theme="dark"]) .success-card {
+background: #12300d;
+border-color: #205116;
+}
+
+:host-context([data-bs-theme="dark"]) .success-card,
+:host-context([data-bs-theme="dark"]) .success-card h3 {
+color: #d4f1cd;
+}
+
+:host-context([data-bs-theme="dark"]) .success-card p,
+:host-context([data-bs-theme="dark"]) .order-reference {
+color: #b5dcab;
 }
