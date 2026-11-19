@@ -10,6 +10,7 @@ public record InstrumentResponse(
         UUID instrumentId,
         String symbol,
         String exchangeName,
+        String companyName,
         AssetClass assetClass,
         Currency currency,
         BigDecimal latestPrice

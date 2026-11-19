@@ -8,6 +8,7 @@ export interface TradableInstrument {
   instrumentId: string;
   symbol: string;
   exchangeName: string;
+  companyName: string | null;
   assetClass: string;
   currency: string;
   latestPrice: number | null;
@@ -48,7 +49,7 @@ export class InstrumentPicker implements OnInit {
     }
 
     return this.instruments.filter((instrument) =>
-      `${instrument.symbol} ${instrument.exchangeName} ${instrument.assetClass}`
+      `${instrument.symbol} ${instrument.companyName ?? ''} ${instrument.exchangeName} ${instrument.assetClass}`
         .toLocaleLowerCase()
         .includes(query),
     );

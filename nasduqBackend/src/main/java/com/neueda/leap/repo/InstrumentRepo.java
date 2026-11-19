@@ -8,6 +8,6 @@ import java.util.UUID;
 public interface InstrumentRepo extends JpaRepository<Instrument, UUID> {
     Instrument findByInstrumentId(UUID instrumentId);
 
-    @EntityGraph(attributePaths = {"exchange", "marketPrices"})
+    @EntityGraph(attributePaths = {"exchange", "company", "marketPrices"})
     List<Instrument> findByTradableTrueAndExchange_Market_MarketIdOrderBySymbolAsc(UUID marketId);
 }

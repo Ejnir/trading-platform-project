@@ -42,6 +42,7 @@ public class InstrumentService {
                 instrument.getInstrumentId(),
                 instrument.getSymbol(),
                 instrument.getExchange().getName(),
+                instrument.getCompany() == null ? null : instrument.getCompany().getName(),
                 instrument.getAssetClass(),
                 instrument.getCurrency(),
                 latestPrice == null ? null : latestPrice.getClosePrice()

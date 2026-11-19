@@ -14,6 +14,7 @@ describe('InstrumentPicker', () => {
       instrumentId: 'c0a80123-4567-489a-8abc-1234567890ab',
       symbol: 'NQDX',
       exchangeName: 'NasDuq Exchange',
+      companyName: 'Acme Holdings',
       assetClass: 'EQUITY',
       currency: 'USD',
       latestPrice: 67,
@@ -22,6 +23,7 @@ describe('InstrumentPicker', () => {
       instrumentId: 'd0a80123-4567-489a-8abc-1234567890ab',
       symbol: 'NQDX',
       exchangeName: 'City Bond Market',
+      companyName: 'Acme Holdings',
       assetClass: 'EQUITY',
       currency: 'GBP',
       latestPrice: null,
@@ -30,6 +32,7 @@ describe('InstrumentPicker', () => {
       instrumentId: 'e0a80123-4567-489a-8abc-1234567890ab',
       symbol: 'BOND1',
       exchangeName: 'City Bond Market',
+      companyName: null,
       assetClass: 'BOND',
       currency: 'GBP',
       latestPrice: 42,
@@ -60,6 +63,9 @@ describe('InstrumentPicker', () => {
     expect(component.filteredInstruments.map((instrument) => instrument.exchangeName)).toEqual(['NasDuq Exchange']);
 
     component.searchTerm = 'nqdx';
+    expect(component.filteredInstruments).toHaveLength(2);
+
+    component.searchTerm = 'acme';
     expect(component.filteredInstruments).toHaveLength(2);
 
     component.searchTerm = 'bond';

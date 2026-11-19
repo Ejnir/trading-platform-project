@@ -787,6 +787,8 @@ components:
           type: string
         exchangeName:
           type: string
+        companyName:
+          type: [string, "null"]
         assetClass:
           type: string
           enum: [EQUITY, ETF, BOND, CRYPTO]
