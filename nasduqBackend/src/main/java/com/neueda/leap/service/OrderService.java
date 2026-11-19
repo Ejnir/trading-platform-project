@@ -71,11 +71,11 @@ public class OrderService {
 
         Map<String, Quote> stockInfo= priceService.getStockInfo(symbolAsArray, region, assetClass, currency);
         BigDecimal marketPrice = stockInfo.get(symbol).getPrice();
-        // BigDecimal marketPrice = BigDecimal.valueOf(67);
        BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
         // BigDecimal orderTotal = BigDecimal.valueOf(67); // TODO: Fix market price calculation
         if (orderTotal.compareTo(account.getCashBalance()) > 0) {
-//            return systemCancelOrder(order.getOrderId());
+//            return systemCancelOrder(order.getOrderId()); // TODO: Cancel order if user has not enough money
+
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not enough money");
         }
         account.setCashBalance(account.getCashBalance().subtract(orderTotal));
