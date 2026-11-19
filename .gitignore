@@ -1,4 +1,6 @@
 HELP.md
+target/
+nasduqBackend/target
 .env
 logs/
 nasduqBackend/target/
@@ -6,6 +8,7 @@ nasduqBackend/target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 node_modules/*
+.vscode/*
 
 ### STS ###
 .apt_generated

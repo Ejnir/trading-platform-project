@@ -18,7 +18,22 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
-
+  valkey:
+    image: valkey/valkey:9.0
+    container_name: valkey
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    volumes:
+      - valkey-data:/data
+      - ./valkey.conf:/etc/valkey/valkey.conf
+    command: valkey-server /etc/valkey/valkey.conf
+    mem_limit: 2.5g
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
   rmrf-trader-app:
     build:
       context: .
@@ -45,3 +60,5 @@ networks:
 
 volumes:
   pgdata:
+  valkey-data:
+    driver: local
