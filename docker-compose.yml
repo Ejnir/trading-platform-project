@@ -29,6 +29,8 @@ services:
       - ./valkey.conf:/etc/valkey/valkey.conf
     command: valkey-server /etc/valkey/valkey.conf
     mem_limit: 2.5g
+    networks:
+      - rmrf-net
     healthcheck:
       test: ["CMD", "valkey-cli", "ping"]
       interval: 10s
@@ -45,6 +47,8 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-nasduqdb}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      VALKEY_HOST: valkey
+      VALKEY_PORT: 6379
     volumes:
       - ./logs:/app/logs
     networks:
@@ -52,6 +56,24 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      valkey:
+        condition: service_healthy
+    restart: unless-stopped
+  rmrf-frontend:
+    image: node:22-alpine
+    container_name: rmrf-frontend
+    working_dir: /app
+    # Bind to 0.0.0.0 and allow any Host header so it is reachable from outside the VM
+    command: sh -c "npm install && npm start -- --host 0.0.0.0 --port 8090 --allowed-hosts true --proxy-config proxy.conf.docker.json"
+    ports:
+      - "8090:8090"
+    volumes:
+      - ./nasduqFrontend:/app
+      - frontend-node-modules:/app/node_modules
+    networks:
+      - rmrf-net
+    depends_on:
+      - rmrf-trader-app
     restart: unless-stopped
 
 networks:
@@ -60,5 +82,6 @@ networks:
 
 volumes:
   pgdata:
+  frontend-node-modules:
   valkey-data:
     driver: local
