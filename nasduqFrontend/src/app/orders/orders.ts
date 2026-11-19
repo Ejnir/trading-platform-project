@@ -1,7 +1,7 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { timeout } from 'rxjs';
+import { TimeoutError, timeout } from 'rxjs';
 import { InstrumentPicker } from '../instrument-picker/instrument-picker';
 
 interface AccountOption {
@@ -31,6 +31,8 @@ interface OrderResponse {
 })
 export class Orders implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly requestTimeoutMs = 30000;
   private readonly uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
   accounts: AccountOption[] = [];
@@ -45,7 +47,7 @@ export class Orders implements OnInit {
   placedOrder: OrderResponse | null = null;
 
   ngOnInit(): void {
-    this.http.get<AccountOption[]>('/accounts').pipe(timeout({ first: 8000 })).subscribe({
+    this.http.get<AccountOption[]>('/accounts').pipe(timeout({ first: this.requestTimeoutMs })).subscribe({
       next: (accounts) => {
         this.accounts = accounts.filter(
           (account) => account.role === 'INVESTOR' && account.accountStatus === 'ACTIVE',
@@ -54,10 +56,12 @@ export class Orders implements OnInit {
         if (!this.accountId && this.accounts.length > 0) {
           this.accountId = this.accounts[0].accountId;
         }
+        this.cdr.markForCheck();
       },
       error: () => {
         this.accountsLoading = false;
         this.accountsUnavailable = true;
+        this.cdr.markForCheck();
       },
     });
   }
@@ -86,14 +90,20 @@ export class Orders implements OnInit {
         side: this.side,
         quantity: this.quantity,
       })
+      .pipe(timeout({ first: this.requestTimeoutMs }))
       .subscribe({
         next: (order) => {
           this.placedOrder = order;
           this.placingOrder = false;
+          this.cdr.markForCheck();
         },
-        error: (error: HttpErrorResponse) => {
-          this.errorMessage = this.getErrorMessage(error);
+        error: (error: HttpErrorResponse | TimeoutError) => {
+          this.errorMessage =
+            error instanceof TimeoutError
+              ? 'The trading service took too long to respond. Check your orders before trying again.'
+              : this.getErrorMessage(error);
           this.placingOrder = false;
+          this.cdr.markForCheck();
         },
       });
   }

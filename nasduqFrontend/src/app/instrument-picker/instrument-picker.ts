@@ -1,6 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { Component, OnInit, inject, output } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { timeout } from 'rxjs';
 
@@ -26,6 +26,8 @@ interface MarketOption {
 })
 export class InstrumentPicker implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly cdr = inject(ChangeDetectorRef);
+  private readonly requestTimeoutMs = 8000;
 
   readonly instrumentSelected = output<string>();
   markets: MarketOption[] = [];
@@ -53,14 +55,16 @@ export class InstrumentPicker implements OnInit {
   }
 
   ngOnInit(): void {
-    this.http.get<MarketOption[]>('/markets').pipe(timeout({ first: 8000 })).subscribe({
+    this.http.get<MarketOption[]>('/markets').pipe(timeout({ first: this.requestTimeoutMs })).subscribe({
       next: (markets) => {
         this.markets = markets;
         this.marketsLoading = false;
+        this.cdr.markForCheck();
       },
       error: () => {
         this.marketsLoading = false;
         this.marketsUnavailable = true;
+        this.cdr.markForCheck();
       },
     });
   }
@@ -82,7 +86,7 @@ export class InstrumentPicker implements OnInit {
     this.instrumentsLoading = true;
     this.http
       .get<TradableInstrument[]>(`/markets/${encodeURIComponent(marketId)}/instruments`)
-      .pipe(timeout({ first: 8000 }))
+      .pipe(timeout({ first: this.requestTimeoutMs }))
       .subscribe({
         next: (instruments) => {
           if (requestId !== this.instrumentRequestId) {
@@ -90,6 +94,7 @@ export class InstrumentPicker implements OnInit {
           }
           this.instruments = instruments;
           this.instrumentsLoading = false;
+          this.cdr.markForCheck();
         },
         error: () => {
           if (requestId !== this.instrumentRequestId) {
@@ -97,6 +102,7 @@ export class InstrumentPicker implements OnInit {
           }
           this.instrumentsLoading = false;
           this.instrumentsUnavailable = true;
+          this.cdr.markForCheck();
         },
       });
   }
