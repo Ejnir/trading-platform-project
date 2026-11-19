@@ -16,4 +16,8 @@ public class OrderEventService {
     public List<OrderEvent> getAllOrderEvents() {
         return orderEventRepo.findAll();
     }
+
+    public List<OrderEvent> getOrderEventsByAccountId(java.util.UUID accountId) {
+        return orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(accountId);
+    }
 }

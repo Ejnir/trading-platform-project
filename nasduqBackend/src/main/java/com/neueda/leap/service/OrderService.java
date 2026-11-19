@@ -91,7 +91,7 @@ public class OrderService {
         // TODO: Better way of saving the account
         accountRepo.save(account);
 
-        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), order.getInstrument());
+        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
         OrderEvent saved = orderEventRepo.save(event);
         orderRepo.delete(order);
         return saved;
@@ -100,7 +100,7 @@ public class OrderService {
     public OrderEvent userCancelOrder(UUID orderId) {
         Order order = orderRepo.findById(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
-        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.USER_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument());
+        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.USER_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
         OrderEvent saved = orderEventRepo.save(event);
         orderRepo.delete(order);
         return saved;
@@ -109,7 +109,7 @@ public class OrderService {
     public OrderEvent systemCancelOrder(UUID orderId) {
         Order order = orderRepo.findById(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
-        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.SYSTEM_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument());
+        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.SYSTEM_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
         OrderEvent saved = orderEventRepo.save(event);
         orderRepo.delete(order);
         return saved;

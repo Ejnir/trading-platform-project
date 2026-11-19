@@ -80,6 +80,7 @@ CREATE TABLE cash_movements (
 CREATE TABLE order_events(
 	event_id UUID PRIMARY KEY NOT NULL, 
 	order_id UUID,
+	account_id UUID REFERENCES accounts(account_id),
 	trade_date TIMESTAMPTZ NOT NULL,
 	settlement_date TIMESTAMPTZ,
 	amount NUMERIC NOT NULL,

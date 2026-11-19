@@ -71,7 +71,15 @@ public class OrderEvent {
     @JsonIgnore
     private CashMovement cashMovement;
 
-    public OrderEvent(Instant tradeDate, OrderStatus status, Side side, int quantity, Instrument instrument) {
+    // Nullable so events created before accounts were tracked still load
+    @Setter
+    @ManyToOne
+    @JoinColumn(name = "account_id")
+    @JsonIgnore
+    private Account account;
+
+    public OrderEvent(Instant tradeDate, OrderStatus status, Side side, int quantity, Instrument instrument, Account account) {
+        this.account = account;
         this.tradeDate = tradeDate;
         this.settlementDate = Instant.now();
         this.status = status;

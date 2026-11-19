@@ -47,7 +47,7 @@ export class Header {
     { label: 'Dashboard', icon: 'bootstrapHouse', url: '/dashboard' },
     { label: 'Accounts', icon: 'bootstrapPeople', url: '/accounts' },
     { label: 'Holdings', icon: 'bootstrapWallet2', url: '/holdings' },
-    { label: 'Place Order', icon: 'bootstrapClockHistory', url: '/orders' },
+    { label: 'Orders', icon: 'bootstrapClockHistory', url: '/orders' },
     { label: 'Insights', icon: 'bootstrapLightbulbFill', url: '/insights' },
     { label: 'Markets', icon: 'bootstrapGraphUp', url: '/markets' },
     { label: 'News', icon: 'bootstrapNewspaper', url: '/news'},
