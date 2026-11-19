@@ -2,6 +2,8 @@ import { CurrencyPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { bootstrapSearch } from '@ng-icons/bootstrap-icons';
+import { NgIcon, provideIcons } from '@ng-icons/core';
 import { timeout } from 'rxjs';
 
 export interface TradableInstrument {
@@ -21,7 +23,12 @@ interface MarketOption {
 
 @Component({
   selector: 'app-instrument-picker',
-  imports: [CurrencyPipe, FormsModule],
+  imports: [CurrencyPipe, FormsModule, NgIcon],
+  providers: [
+    provideIcons({
+      bootstrapSearch
+    }),
+  ],
   templateUrl: './instrument-picker.html',
   styleUrl: './instrument-picker.css',
 })

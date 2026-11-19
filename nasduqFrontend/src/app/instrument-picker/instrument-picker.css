@@ -19,9 +19,7 @@
   top: 50%;
   left: 1rem;
   color: #5c675e;
-  font-size: 1.65rem;
-  line-height: 1;
-  transform: translateY(-55%) rotate(-20deg);
+  transform: translateY(-50%);
   pointer-events: none;
 }
 
