@@ -8,5 +8,6 @@ import java.util.Optional;
 public interface MarketRepo extends JpaRepository<Market, UUID> {
     List<Market> findByMarketId(UUID marketId);
     Optional<Market> findByMarketSymbol(String marketSymbol);
+    List<Market> findAllByOrderByMarketSymbolAsc();
 
 }

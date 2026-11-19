@@ -25,6 +25,14 @@ CREATE TABLE companies (
 	market_id UUID REFERENCES markets(market_id) NOT NULL
 );
 
+CREATE TABLE stock_exchanges(
+	exchange_id UUID PRIMARY KEY, 
+	name VARCHAR NOT NULL, 
+	market_id UUID REFERENCES markets(market_id) NOT NULL,
+	region VARCHAR CHECK (region IN ('US', 'UK', 'IN')) NOT NULL,
+	currency VARCHAR CHECK (currency IN ('USD', 'GBP','INR')) NOT NULL
+);
+
 CREATE TABLE instruments (
 	instrument_id UUID PRIMARY KEY,
 	exchange_id UUID REFERENCES stock_exchanges(exchange_id) NOT NULL,
@@ -79,14 +87,6 @@ CREATE TABLE order_events(
 	quantity INT NOT NULL, 
 	side VARCHAR CHECK (side IN ('BUY', 'SELL', 'UNKNOWN')) NOT NULL, 
 	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL
-);
-
-CREATE TABLE stock_exchanges(
-	exchange_id UUID PRIMARY KEY, 
-	name VARCHAR NOT NULL, 
-	market_id UUID REFERENCES markets(market_id) NOT NULL,
-	region VARCHAR CHECK (region IN ('US', 'UK', 'IN')) NOT NULL,
-	currency VARCHAR CHECK (currency IN ('USD', 'GBP','INR')) NOT NULL
 );
 
 
