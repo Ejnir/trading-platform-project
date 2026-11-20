@@ -17,6 +17,7 @@ import com.neueda.leap.api.DataRetrievalService;
 import com.neueda.leap.enums.AssetClass;
 import com.neueda.leap.enums.Currency;
 import com.neueda.leap.enums.Region;
+import com.neueda.leap.entity.Instrument;
 
 import glide.api.GlideClient;
 import glide.api.models.commands.SetOptions;
@@ -162,5 +163,29 @@ public class PriceService {
             throw new RuntimeException("Symbol does not exist in Valkey cache: ", e);
         }
         return quotes;
+    }
+
+    public Quote getInstrumentQuote(Instrument instrument) {
+        String symbol = instrument.getSymbol();
+        Region region = instrument.getExchange().getRegion();
+        Map<String, Quote> quotes = getStockInfo(
+                new String[] {symbol}, region, instrument.getAssetClass(), instrument.getCurrency());
+
+        List<String> apiSymbols = reformatSymbols(
+                List.of(symbol), region, instrument.getAssetClass(), instrument.getCurrency());
+        if (region == Region.IN && instrument.getAssetClass() == AssetClass.EQUITY) {
+            String exchangeName = instrument.getExchange().getName().toUpperCase(Locale.ROOT);
+            String preferredSuffix = exchangeName.contains("BSE") ? ".BO"
+                    : exchangeName.contains("NSE") ? ".NS" : null;
+            if (preferredSuffix != null) {
+                apiSymbols.sort(Comparator.comparing(apiSymbol -> !apiSymbol.endsWith(preferredSuffix)));
+            }
+        }
+
+        return apiSymbols.stream()
+                .map(quotes::get)
+                .filter(Objects::nonNull)
+                .findFirst()
+                .orElse(null);
     }
 }

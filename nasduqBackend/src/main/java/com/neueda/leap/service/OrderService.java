@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -92,10 +91,11 @@ public class OrderService {
     }
 
     private BigDecimal fetchUnitPrice(Instrument instrument) {
-        String symbol = instrument.getSymbol();
-        Map<String, Quote> stockInfo = priceService.getStockInfo(new String[] {symbol},
-                instrument.getExchange().getRegion(), instrument.getAssetClass(), instrument.getCurrency());
-        return stockInfo.get(symbol).getPrice();
+        Quote quote = priceService.getInstrumentQuote(instrument);
+        if (quote == null || quote.getPrice() == null) {
+            throw new IllegalStateException("Price is unavailable for " + instrument.getSymbol());
+        }
+        return quote.getPrice();
     }
 
     // Null when the price feed is unavailable so listing orders doesn't fail

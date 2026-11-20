@@ -1,3 +1,4 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -18,8 +19,14 @@ interface OrderResponse {
   tradeDate: string;
 }
 
+interface InstrumentPriceResponse {
+  price: number;
+  currency: string;
+  asOf: string | null;
+}
+
 @Component({
-  imports: [FormsModule, InstrumentPicker, RouterLink],
+  imports: [CurrencyPipe, DatePipe, FormsModule, InstrumentPicker, RouterLink],
   selector: 'app-orders',
   styleUrl: './orders.css',
   templateUrl: './orders.html',
@@ -45,6 +52,11 @@ export class Orders {
   placingOrder = false;
   errorMessage = '';
   placedOrder: OrderResponse | null = null;
+  instrumentPrice: InstrumentPriceResponse | null = null;
+  loadingInstrumentPrice = false;
+  instrumentPriceError = '';
+  disclaimerOpen = false;
+  private priceRequestId = 0;
 
   placeOrder(): void {
     this.errorMessage = '';
@@ -90,6 +102,43 @@ export class Orders {
 
   onInstrumentSelected(instrumentId: string): void {
     this.instrumentId = instrumentId;
+    this.instrumentPrice = null;
+    this.instrumentPriceError = '';
+    this.loadingInstrumentPrice = false;
+    const requestId = ++this.priceRequestId;
+
+    if (!instrumentId) {
+      return;
+    }
+
+    this.loadingInstrumentPrice = true;
+    this.http
+      .get<InstrumentPriceResponse>(`/instruments/${encodeURIComponent(instrumentId)}/price`)
+      .pipe(timeout({ first: this.requestTimeoutMs }))
+      .subscribe({
+        next: (price) => {
+          if (requestId !== this.priceRequestId) {
+            return;
+          }
+          this.instrumentPrice = price;
+          this.loadingInstrumentPrice = false;
+          this.cdr.markForCheck();
+        },
+        error: (error: HttpErrorResponse | TimeoutError) => {
+          if (requestId !== this.priceRequestId) {
+            return;
+          }
+          this.instrumentPriceError = error instanceof TimeoutError
+            ? 'The price service took too long to respond.'
+            : error.status === 503
+              ? 'The live price is temporarily unavailable. The backend will check again when you submit.'
+              : error.status === 200
+                ? 'The price service returned an unreadable response. Check that the backend and API proxy are up to date.'
+              : `Could not load the live price${error.status ? ` (HTTP ${error.status})` : ''}.`;
+          this.loadingInstrumentPrice = false;
+          this.cdr.markForCheck();
+        },
+      });
   }
 
   private getErrorMessage(error: HttpErrorResponse): string {
