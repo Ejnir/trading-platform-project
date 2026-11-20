@@ -40,26 +40,31 @@
 					<p class="muted-copy mb-0">There are no active orders for this account.</p>
 				} @else {
 					<div class="table-responsive">
-						<table class="table align-middle mb-0">
+						<table class="table align-middle mb-0 aligned-table">
+							<colgroup>
+								<col class="col-date" /><col class="col-date" /><col class="col-id" /><col class="col-symbol" /><col class="col-side" /><col class="col-num" /><col class="col-num" />
+							</colgroup>
 							<thead>
 								<tr>
 									<th scope="col">Date</th>
+									<th scope="col">Status</th>
 									<th scope="col">Order ID</th>
 									<th scope="col">Instrument</th>
 									<th scope="col">Side</th>
 									<th scope="col" class="text-end">Quantity</th>
-									<th scope="col">Status</th>
+									<th scope="col" class="text-end">Price</th>
 								</tr>
 							</thead>
 							<tbody>
 								@for (order of orders; track order.orderId) {
 									<tr>
-										<td>{{ order.tradeDate | date: 'medium' }}</td>
+										<td><span class="d-block">{{ order.tradeDate | date: 'mediumDate' }}</span><span class="d-block">{{ order.tradeDate | date: 'mediumTime' }}</span></td>
+										<td>{{ order.status }}</td>
 										<td><code>{{ order.orderId }}</code></td>
-										<td><code>{{ order.instrumentId }}</code></td>
+										<td>{{ order.instrumentSymbol }}</td>
 										<td>{{ order.side }}</td>
 										<td class="text-end">{{ order.quantity }}</td>
-										<td>{{ order.status }}</td>
+										<td class="text-end">{{ order.price ?? '—' }}</td>
 									</tr>
 								}
 							</tbody>
@@ -74,26 +79,35 @@
 					<p class="muted-copy mb-0">This account has no previous order history.</p>
 				} @else {
 					<div class="table-responsive">
-						<table class="table align-middle mb-0">
+						<table class="table align-middle mb-0 aligned-table">
+							<colgroup>
+								<col class="col-date" /><col class="col-date" /><col class="col-id" /><col class="col-symbol" /><col class="col-side" /><col class="col-num" /><col class="col-num" />
+							</colgroup>
 							<thead>
 								<tr>
-									<th scope="col">Trade date</th>
+									<th scope="col">Date</th>
 									<th scope="col">Settled</th>
+									<th scope="col">Order event ID</th>
+									<th scope="col">Instrument</th>
 									<th scope="col">Side</th>
 									<th scope="col" class="text-end">Quantity</th>
-									<th scope="col" class="text-end">Amount</th>
-									<th scope="col">Status</th>
+									<th scope="col" class="text-end">Price</th>
 								</tr>
 							</thead>
 							<tbody>
 								@for (event of events; track event.eventId) {
 									<tr>
-										<td>{{ event.tradeDate | date: 'medium' }}</td>
-										<td>{{ event.settlementDate ? (event.settlementDate | date: 'medium') : '—' }}</td>
+										<td><span class="d-block">{{ event.tradeDate | date: 'mediumDate' }}</span><span class="d-block">{{ event.tradeDate | date: 'mediumTime' }}</span></td>
+										@if (event.settlementDate) {
+											<td><span class="d-block">{{ event.settlementDate | date: 'mediumDate' }}</span><span class="d-block">{{ event.settlementDate | date: 'mediumTime' }}</span></td>
+										} @else {
+											<td>—</td>
+										}
+										<td><code>{{ event.eventId }}</code></td>
+										<td>{{ event.instrumentSymbol }}</td>
 										<td>{{ event.side }}</td>
 										<td class="text-end">{{ event.quantity }}</td>
 										<td class="text-end">{{ event.amount }}</td>
-										<td>{{ event.status }}</td>
 									</tr>
 								}
 							</tbody>

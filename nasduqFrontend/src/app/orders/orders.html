@@ -1,5 +1,7 @@
 <main class="orders-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
 	<div class="orders-shell mx-auto">
+		<a routerLink="/orders" class="back-link d-inline-block mb-3">&larr; Back to orders</a>
+
 		<header class="page-heading mb-4 mb-lg-5">
 			<div>
 				<p class="eyebrow mb-2">TRADING</p>
@@ -13,19 +15,20 @@
 		</header>
 
 		@if (errorMessage) {
-			<div class="alert alert-danger d-flex align-items-start gap-2" role="alert">
+			<div class="alert alert-danger d-flex align-items-start gap-2 floating-message" role="alert">
 				<span class="alert-symbol" aria-hidden="true">!</span>
 				<span>{{ errorMessage }}</span>
 			</div>
 		}
 
 		@if (placedOrder; as order) {
-			<section class="success-card mb-4" role="status" aria-live="polite">
+			<section class="success-card floating-message" role="status" aria-live="polite">
 				<div class="success-icon" aria-hidden="true">✓</div>
 				<div class="flex-grow-1">
 					<h3 class="h5 mb-1">Order submitted</h3>
 					<p class="mb-2">The backend returned status <strong>{{ order.status }}</strong>.</p>
 					<div class="order-reference">Order ID: {{ order.orderId }}</div>
+					<a routerLink="/orders" class="success-link">View orders</a>
 				</div>
 			</section>
 		}

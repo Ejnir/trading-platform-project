@@ -9,14 +9,17 @@ interface OrderRow {
   orderId: string;
   accountId: string;
   instrumentId: string;
+  instrumentSymbol: string;
   side: 'BUY' | 'SELL';
   quantity: number;
   status: string;
   tradeDate: string;
+  price: number | null;
 }
 
 interface OrderEventRow {
   eventId: string;
+  instrumentSymbol: string;
   tradeDate: string;
   settlementDate: string | null;
   status: string;

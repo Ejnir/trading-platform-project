@@ -90,7 +90,7 @@ export class LoginService {
       [user] = await this.db
         .select({ username: users.username, passwordHash: users.passwordHash })
         .from(users)
-        .where(eq(users.username, username));
+        .where(or(eq(users.username, username), eq(users.email, username)));
     } catch (err) {
       throw this.translateError(err);
     }

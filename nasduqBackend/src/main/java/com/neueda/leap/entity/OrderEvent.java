@@ -1,6 +1,7 @@
 package com.neueda.leap.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import com.neueda.leap.enums.OrderStatus;
 import com.neueda.leap.enums.Side;
 
@@ -77,6 +78,11 @@ public class OrderEvent {
     @JoinColumn(name = "account_id")
     @JsonIgnore
     private Account account;
+
+    @JsonProperty("instrumentSymbol")
+    public String getInstrumentSymbol() {
+        return instrument == null ? null : instrument.getSymbol();
+    }
 
     public OrderEvent(Instant tradeDate, OrderStatus status, Side side, int quantity, Instrument instrument, Account account) {
         this.account = account;

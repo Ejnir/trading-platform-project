@@ -31,7 +31,9 @@ public class OrderController {
     @GetMapping
     public List<OrderResponse> getOrdersByAccountId(@PathVariable("accountId") UUID accountId) {
         requireOwnedAccount(accountId);
-        return orderService.findByAccountAccountId(accountId).map(OrderResponse::from).toList();
+        return orderService.findByAccountAccountId(accountId)
+                .map(order -> OrderResponse.from(order, orderService.getUnitPrice(order.getInstrument())))
+                .toList();
     }
 
     @GetMapping("/{orderId}")

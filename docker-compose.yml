@@ -72,6 +72,8 @@ services:
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
       VALKEY_HOST: valkey
       VALKEY_PORT: 6379
+      API_URL: ${API_URL}
+      API_KEY: ${API_KEY}
     volumes:
       - ./logs:/app/logs
     networks:

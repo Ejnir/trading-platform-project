@@ -63,14 +63,7 @@ public class OrderService {
 
         // TODO: Make this work for sell orders as well, uncomment return
         Instrument instrument = order.getInstrument();
-        String symbol = instrument.getSymbol();
-        String[] symbolAsArray = {symbol};
-        Region region = instrument.getExchange().getRegion();
-        Currency currency = instrument.getCurrency();
-        AssetClass assetClass = instrument.getAssetClass();
-
-        Map<String, Quote> stockInfo= priceService.getStockInfo(symbolAsArray, region, assetClass, currency);
-        BigDecimal marketPrice = stockInfo.get(symbol).getPrice();
+        BigDecimal marketPrice = fetchUnitPrice(instrument);
        BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
         // BigDecimal orderTotal = BigDecimal.valueOf(67); // TODO: Fix market price calculation
         if (orderTotal.compareTo(account.getCashBalance()) > 0) {
@@ -92,9 +85,26 @@ public class OrderService {
         accountRepo.save(account);
 
         OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
+        event.setAmount(marketPrice);
         OrderEvent saved = orderEventRepo.save(event);
         orderRepo.delete(order);
         return saved;
+    }
+
+    private BigDecimal fetchUnitPrice(Instrument instrument) {
+        String symbol = instrument.getSymbol();
+        Map<String, Quote> stockInfo = priceService.getStockInfo(new String[] {symbol},
+                instrument.getExchange().getRegion(), instrument.getAssetClass(), instrument.getCurrency());
+        return stockInfo.get(symbol).getPrice();
+    }
+
+    // Null when the price feed is unavailable so listing orders doesn't fail
+    public BigDecimal getUnitPrice(Instrument instrument) {
+        try {
+            return fetchUnitPrice(instrument);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     public OrderEvent userCancelOrder(UUID orderId) {

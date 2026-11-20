@@ -3,6 +3,7 @@ import { ChangeDetectorRef, Component, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TimeoutError, timeout } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
+import { RouterLink } from '@angular/router';
 import { InstrumentPicker } from '../instrument-picker/instrument-picker';
 
 type OrderSide = 'BUY' | 'SELL';
@@ -18,7 +19,7 @@ interface OrderResponse {
 }
 
 @Component({
-  imports: [FormsModule, InstrumentPicker],
+  imports: [FormsModule, InstrumentPicker, RouterLink],
   selector: 'app-orders',
   styleUrl: './orders.css',
   templateUrl: './orders.html',
