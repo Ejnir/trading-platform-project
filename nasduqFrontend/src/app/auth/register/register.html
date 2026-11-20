@@ -28,11 +28,11 @@
                 }
             </div>
 
-            @if (error) {
-                <p class="error" role="alert">{{ error }}</p>
+            @if (error()) {
+                <p class="error" role="alert">{{ error() }}</p>
             }
 
-            <button type="submit" [disabled]="submitting">Register</button>
+            <button type="submit" [disabled]="submitting()">Register</button>
         </form>
         <p class="switch-link">Already registered? <a routerLink="/login">Log in</a></p>
     </div>

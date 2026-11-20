@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { AuthService } from '../auth.service';
@@ -16,8 +16,8 @@ export class Register {
   private auth = inject(AuthService);
 
   data = { username: '', email: '', password: '' };
-  error = '';
-  submitting = false;
+  error = signal('');
+  submitting = signal(false);
 
   // Rules mirror RegisterDto in nasduqAuth; empty fields show no warning.
   get usernameWarning(): string {
@@ -42,17 +42,17 @@ export class Register {
   }
   onSubmit(): void {
     if (this.usernameWarning || this.emailWarning || this.passwordWarning || !this.data.username || !this.data.email || !this.data.password) {
-      this.error = 'Please fix the highlighted fields.';
+      this.error.set('Please fix the highlighted fields.');
       return;
     }
 
-    this.error = '';
-    this.submitting = true;
+    this.error.set('');
+    this.submitting.set(true);
     this.auth.register(this.data).subscribe({
       next: () => this.router.navigate(['/create-account']),
       error: (err: HttpErrorResponse) => {
-        this.submitting = false;
-        this.error = authErrorMessage(err, 'register');
+        this.submitting.set(false);
+        this.error.set(authErrorMessage(err, 'register'));
       },
     });
   }

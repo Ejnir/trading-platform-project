@@ -1,9 +1,9 @@
 import { DatePipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
-import { ChangeDetectorRef, Component, inject } from '@angular/core';
-import { FormsModule } from '@angular/forms';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectorRef, Component, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin, timeout } from 'rxjs';
+import { forkJoin, TimeoutError, timeout } from 'rxjs';
+import { AuthService, UserAccount } from '../auth/auth.service';
 
 interface OrderRow {
   orderId: string;
@@ -26,7 +26,7 @@ interface OrderEventRow {
 }
 
 @Component({
-  imports: [RouterLink, DatePipe, FormsModule],
+  imports: [RouterLink, DatePipe],
   selector: 'app-order-list',
   styleUrl: './orders.css',
   templateUrl: './order-list.html',
@@ -34,24 +34,44 @@ interface OrderEventRow {
 export class OrderList {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly auth = inject(AuthService);
   private readonly uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-  accountId = '';
+  get selectedAccount(): UserAccount | undefined {
+    return this.auth.accounts().find((account) => account.accountId === this.auth.selectedAccountId());
+  }
+
   orders: OrderRow[] = [];
   events: OrderEventRow[] = [];
   loaded = false;
   loading = false;
   errorMessage = '';
 
-  loadOrders(): void {
-    const id = this.accountId.trim();
+  constructor() {
+    effect(() => {
+      const accountId = this.selectedAccount?.accountId;
+      if (accountId) {
+        this.loadOrders(accountId);
+      } else {
+        this.orders = [];
+        this.events = [];
+        this.loaded = false;
+        this.loading = false;
+        this.errorMessage = '';
+      }
+    });
+  }
+
+  private loadOrders(accountId: string): void {
+    const id = accountId.trim();
     this.errorMessage = '';
     if (!this.uuidPattern.test(id)) {
-      this.errorMessage = 'Enter a valid account ID.';
+      this.errorMessage = 'The selected account ID is invalid.';
       return;
     }
 
     this.loading = true;
+    this.loaded = false;
     forkJoin({
       orders: this.http.get<OrderRow[]>(`/accounts/${id}/orders`),
       events: this.http.get<OrderEventRow[]>('/order-events', { params: { accountId: id } }),
@@ -59,14 +79,25 @@ export class OrderList {
       .pipe(timeout({ first: 30000 }))
       .subscribe({
         next: ({ orders, events }) => {
+          if (this.auth.selectedAccountId() !== id) {
+            return;
+          }
           this.orders = orders;
           this.events = events;
           this.loaded = true;
           this.loading = false;
           this.cdr.markForCheck();
         },
-        error: () => {
-          this.errorMessage = 'Could not load orders for that account. Check the ID and that the backend is running.';
+        error: (error: HttpErrorResponse | TimeoutError) => {
+          if (this.auth.selectedAccountId() !== id) {
+            return;
+          }
+          this.errorMessage =
+            error instanceof TimeoutError
+              ? 'The backend did not respond in time. Please try again.'
+              : error.status === 0
+                ? 'Unable to connect to the backend. Please check your connection and try again.'
+                : 'Unable to load orders for the selected account. Please try again.';
           this.loaded = false;
           this.loading = false;
           this.cdr.markForCheck();

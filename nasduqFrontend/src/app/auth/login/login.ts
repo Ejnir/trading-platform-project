@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Router, RouterLink } from '@angular/router';
 import { FormsModule } from '@angular/forms';
@@ -20,7 +20,7 @@ export class Login {
     username: '',
     password: '',
   };
-  error = '';
+  error = signal('');
 
   constructor() {
     if (this.auth.isLoggedIn()) {
@@ -33,10 +33,10 @@ export class Login {
       return;
     }
 
-    this.error = '';
+    this.error.set('');
     this.auth.login(this.loginData).subscribe({
       next: () => this.router.navigate(['/dashboard']),
-      error: (err: HttpErrorResponse) => (this.error = authErrorMessage(err, 'login')),
+      error: (err: HttpErrorResponse) => this.error.set(authErrorMessage(err, 'login')),
     });
   }
 }

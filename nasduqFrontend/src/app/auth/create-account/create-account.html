@@ -12,11 +12,11 @@
                 }
             </div>
 
-            @if (error) {
-                <p class="error" role="alert">{{ error }}</p>
+            @if (error()) {
+                <p class="error" role="alert">{{ error() }}</p>
             }
 
-            <button type="submit" [disabled]="submitting">Create account</button>
+            <button type="submit" [disabled]="submitting()">Create account</button>
         </form>
     </div>
 </main>

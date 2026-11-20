@@ -1,6 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { AuthService } from '../auth/auth.service';
 import { Orders } from './orders';
 
 describe('Orders', () => {
@@ -18,13 +19,15 @@ describe('Orders', () => {
     }).compileComponents();
 
     httpTesting = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+    auth.accounts.set([
+      { accountId, accountName: 'Demo Investor', role: 'INVESTOR', status: 'ACTIVE' },
+      { accountId: instrumentId, accountName: 'Analyst', role: 'ANALYST', status: 'ACTIVE' },
+    ]);
+    auth.selectedAccountId.set(accountId);
     fixture = TestBed.createComponent(Orders);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    httpTesting.expectOne('/accounts').flush([
-      { accountId, accountName: 'Demo Investor', accountStatus: 'ACTIVE', role: 'INVESTOR' },
-      { accountId: instrumentId, accountName: 'Analyst', accountStatus: 'ACTIVE', role: 'ANALYST' },
-    ]);
     httpTesting.expectOne('/markets').flush([{ marketId, marketSymbol: 'US' }]);
     await fixture.whenStable();
   });
@@ -34,6 +37,7 @@ describe('Orders', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
     expect(component.accountId).toBe(accountId);
+    expect(component.selectedAccount?.accountName).toBe('Demo Investor');
   });
 
   it('sends the order-create contract to the selected account', () => {

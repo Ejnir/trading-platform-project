@@ -4,7 +4,7 @@
 			<div>
 				<p class="eyebrow mb-2">TRADING</p>
 				<h2 class="mb-2">Orders</h2>
-				<p class="heading-copy mb-0">Place a new order or review an account's orders.</p>
+				<p class="heading-copy mb-0">Place a new order or review your selected account's orders.</p>
 			</div>
 		</header>
 
@@ -16,33 +16,28 @@
 			<a class="btn btn-primary btn-lg" routerLink="/orders/new">Place a new order</a>
 		</section>
 
-		<section class="order-card mb-4" aria-labelledby="account-lookup-title">
-			<h3 id="account-lookup-title" class="h5 mb-3">Account</h3>
-			<form class="d-flex flex-wrap gap-2" (ngSubmit)="loadOrders()" novalidate>
-				<input
-					class="form-control flex-grow-1"
-					type="text"
-					name="accountId"
-					[(ngModel)]="accountId"
-					placeholder="Paste an account UUID"
-					aria-label="Account UUID"
-					autocomplete="off"
-					maxlength="36"
-				>
-				<button class="btn btn-primary" type="submit" [disabled]="loading || !accountId.trim()">
-					{{ loading ? 'Loading…' : 'Load orders' }}
-				</button>
-			</form>
+		<section class="order-card mb-4" aria-labelledby="selected-account-title">
+			<h3 id="selected-account-title" class="h5 mb-2">Selected account</h3>
+			@if (selectedAccount; as account) {
+				<p class="mb-1"><strong>{{ account.accountName }}</strong> <span class="text-body-secondary"> - ({{ account.role }} · {{ account.status }})</span></p>
+				<p class="form-text mb-0">Change the account from the menu in the header.</p>
+			} @else {
+				<p class="muted-copy mb-0">No account is selected. Choose an account from the header menu to view its orders.</p>
+			}
 			@if (errorMessage) {
 				<div class="alert alert-danger mt-3 mb-0" role="alert">{{ errorMessage }}</div>
 			}
 		</section>
 
+		@if (loading) {
+			<div class="order-card mb-4" role="status" aria-live="polite">Loading orders for the selected account…</div>
+		}
+
 		@if (loaded) {
 			<section class="order-card mb-4" aria-labelledby="current-orders-title">
 				<h3 id="current-orders-title" class="h5 mb-3">Current orders</h3>
 				@if (!orders.length) {
-					<p class="muted-copy mb-0">This account has no current orders.</p>
+					<p class="muted-copy mb-0">There are no active orders for this account.</p>
 				} @else {
 					<div class="table-responsive">
 						<table class="table align-middle mb-0">

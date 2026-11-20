@@ -14,8 +14,8 @@
                 <input id="password" type="password" autocomplete="current-password" [(ngModel)]="loginData.password" name="password" required />
             </div>
 
-            @if (error) {
-                <p class="error" role="alert">{{ error }}</p>
+            @if (error()) {
+                <p class="error" role="alert">{{ error() }}</p>
             }
 
             <button type="submit">Log in</button>

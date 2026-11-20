@@ -1,5 +1,5 @@
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
 import { AuthService } from '../auth.service';
@@ -15,8 +15,8 @@ export class CreateAccount {
   private auth = inject(AuthService);
 
   accountName = '';
-  error = '';
-  submitting = false;
+  error = signal('');
+  submitting = signal(false);
 
   get nameWarning(): string {
     if (!this.accountName) return '';
@@ -27,20 +27,21 @@ export class CreateAccount {
 
   onSubmit(): void {
     if (!this.accountName || this.nameWarning) {
-      this.error = 'Please enter a valid account name.';
+      this.error.set('Please enter a valid account name.');
       return;
     }
 
-    this.error = '';
-    this.submitting = true;
+    this.error.set('');
+    this.submitting.set(true);
     this.auth.createAccount(this.accountName.trim()).subscribe({
       next: () => this.router.navigate(['/dashboard']),
       error: (err: HttpErrorResponse) => {
-        this.submitting = false;
-        this.error =
+        this.submitting.set(false);
+        this.error.set(
           err.status === 0 || err.status >= 500
             ? 'We are unable to reach the service right now. Please try again later.'
-            : 'Could not create the account. Please try again.';
+            : 'Could not create the account. Please try again.',
+        );
       },
     });
   }
