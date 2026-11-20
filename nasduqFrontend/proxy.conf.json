@@ -1,4 +1,9 @@
 {
+  "/auth": {
+    "target": "http://localhost:3000",
+    "secure": false,
+    "changeOrigin": true
+  },
   "/accounts": {
     "target": "http://localhost:8081",
     "secure": false,

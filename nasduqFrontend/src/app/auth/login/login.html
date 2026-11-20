@@ -1,35 +1,25 @@
-<div class="login-container">
+<main class="login-container">
     <div class="login-card">
-        <h2>Login</h2>
+        <p class="eyebrow">NASDUQ</p>
+        <h2>Log in</h2>
+        <p class="subtitle">Sign in to your investor account.</p>
         <form (ngSubmit)="onSubmit()">
             <div class="form-group">
                 <label for="username">Username</label>
-                <input
+                <input id="username" type="text" autocomplete="username" [(ngModel)]="loginData.username" name="username" required />
+            </div>
 
-                id="username"
-                type="text"
-                autocomplete="username"
-                [(ngModel)] = "loginData.username"
-                name="username"
-                required
-                />
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input id="password" type="password" autocomplete="current-password" [(ngModel)]="loginData.password" name="password" required />
+            </div>
 
-                </div>
+            @if (error) {
+                <p class="error" role="alert">{{ error }}</p>
+            }
 
-                <div class="form-group">
-                    <label for="password">Password</label>
-                    <input
-                    id="password"
-                    type="password"
-                    autocomplete="current-password"
-                    [(ngModel)] = "loginData.password"
-                    name="password"
-                    required
-                    />
-                </div>
-
-                <button type="submit">Login</button>
+            <button type="submit">Log in</button>
         </form>
-        
+        <p class="switch-link">No account yet? <a routerLink="/register">Register</a></p>
     </div>
-</div>
+</main>

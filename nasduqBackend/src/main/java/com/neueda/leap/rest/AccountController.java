@@ -32,14 +32,14 @@ public class AccountController {
     
     @GetMapping
     public List<AccountResponse> getAllAccounts() {
-        return accountService.getAllAccounts()
+        return accountService.getAccountsForUser(currentUserProvider.getCurrentUserId())
                 .map(AccountResponse::from)
                 .toList();
     }
     
     @GetMapping("/{accountId}")
     public AccountResponse getAccountById(@PathVariable("accountId") UUID id) {
-        return AccountResponse.from(accountService.getAccountById(id));
+        return AccountResponse.from(accountService.getOwnedAccount(id, currentUserProvider.getCurrentUserId()));
     }
     
     @PostMapping

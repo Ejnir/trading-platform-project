@@ -19,13 +19,22 @@ public class AccountService {
 
     private final UserRepo userRepo;
 
-    public Stream<Account> getAllAccounts() {
-        return accountRepo.findAll().stream();
+    public Stream<Account> getAccountsForUser(UUID userId) {
+        return accountRepo.findByUserUserId(userId).stream();
     }
 
     public Account getAccountById(UUID id) {
         return accountRepo.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found: " + id));
+    }
+
+    public Account getOwnedAccount(UUID accountId, UUID userId) {
+        Account account = getAccountById(accountId);
+        // 404 rather than 403 so account ids of other users aren't confirmed to exist
+        if (!account.getUser().getUserId().equals(userId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found: " + accountId);
+        }
+        return account;
     }
 
     public Account addAccount(Account account, UUID currentUserId) {

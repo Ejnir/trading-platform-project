@@ -1,6 +1,6 @@
 import { Component, inject, TemplateRef } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap';
+import { Router, RouterLink } from '@angular/router';
+import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle, NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   bootstrapList,
@@ -17,8 +17,10 @@ import {
   bootstrapLightbulbFill,
 } from '@ng-icons/bootstrap-icons'
 
+import { AuthService } from '../auth/auth.service';
+
 @Component({
-  imports: [NgIcon, RouterLink],
+  imports: [NgIcon, RouterLink, NgbDropdown, NgbDropdownToggle, NgbDropdownMenu, NgbDropdownItem],
   providers: [
     provideIcons({
       bootstrapList,
@@ -42,7 +44,18 @@ import {
 
 export class Header {
   private offcanvas = inject(NgbOffcanvas);
+  private router = inject(Router);
+  readonly auth = inject(AuthService);
 
+  get selectedAccount() {
+    return this.auth.accounts().find((a) => a.accountId === this.auth.selectedAccountId());
+  }
+
+  signOut(offcanvas: { dismiss: () => void }) {
+    offcanvas.dismiss();
+    this.auth.logout();
+    this.router.navigate(['/login']);
+  }
   menuLinks = [
     { label: 'Dashboard', icon: 'bootstrapHouse', url: '/dashboard' },
     { label: 'Accounts', icon: 'bootstrapPeople', url: '/accounts' },

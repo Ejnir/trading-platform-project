@@ -1,4 +1,9 @@
 {
+  "/auth": {
+    "target": "http://nasduq-auth:3000",
+    "secure": false,
+    "changeOrigin": true
+  },
   "/accounts": {
     "target": "http://rmrf-trader-app:8081",
     "secure": false,
