@@ -1,0 +1,52 @@
+:host {
+  display: block;
+}
+
+.not-found {
+  position: relative;
+  min-height: calc(100vh - 80px);
+  background: #0d2b09 url('/digiduq_tpose_playblast_compressed.gif') center / contain no-repeat;
+  color: #fff;
+  overflow: hidden;
+}
+
+.not-found-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(90deg, rgba(13, 43, 9, 0.75), rgba(13, 43, 9, 0) 40%, rgba(13, 43, 9, 0) 60%, rgba(13, 43, 9, 0.75));
+}
+
+.not-found-content {
+  position: relative;
+  min-height: calc(100vh - 80px);
+  padding: 2rem 3rem;
+}
+
+.not-found-code {
+  font-size: clamp(6rem, 16vw, 12rem);
+  font-weight: 800;
+  line-height: 1;
+  color: var(--bs-secondary);
+  text-shadow: 0 4px 0 #368727, 0 8px 24px rgba(0, 0, 0, 0.6);
+}
+
+.not-found-title {
+  font-size: clamp(2rem, 4vw, 3.5rem);
+  font-weight: 700;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+}
+
+.not-found-aside {
+  font-size: clamp(1.5rem, 2.5vw, 2.25rem);
+  font-weight: 600;
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.7);
+}
+
+.not-found-inline {
+  height: 1.6em;
+  width: auto;
+  vertical-align: middle;
+  border-radius: 50%;
+  border: 3px solid var(--bs-secondary);
+  background: #0d2b09;
+}

@@ -2,7 +2,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 
 export function authErrorMessage(err: HttpErrorResponse, action: 'login' | 'register'): string {
   if (err.status === 0 || err.status >= 500) {
-    return 'We are unable to reach the service right now. Please try again later.';
+    return 'We are unable to reach out authentication services right now. Please try again later.';
   }
   if (err.status === 401) {
     return 'Invalid username or password.';

@@ -35,6 +35,10 @@ const protectedRoutes: Routes = [
         path: "news",
         loadComponent: () => import('./news/news').then((m) => m.News)
     },
+    {
+        path: '**',
+        loadComponent: () => import('./page-not-found/page-not-found').then((m) => m.PageNotFound)
+    },
 ];
 
 export const routes: Routes = [
