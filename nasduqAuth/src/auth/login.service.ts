@@ -19,7 +19,7 @@ import { getJwtSecret } from './jwt-secret';
 import type { ChangePasswordDto, UpdateProfileDto, UpdateSettingsDto } from './profile.dto';
 import type { RegisterDto } from './register.dto';
 
-export const TOKEN_TTL_SECONDS = 3600;
+export const TOKEN_TTL_SECONDS = 30;
 
 type TokenResponse = { accessToken: string; tokenType: 'Bearer'; expiresIn: number; username: string };
 
@@ -43,6 +43,15 @@ export class LoginService {
       }
 
       await this.db.insert(users).values({ userId: randomUUID(), username, email, passwordHash });
+    } catch (err) {
+      throw this.translateError(err);
+    }
+    return this.issueToken(username);
+  }
+
+  async refresh(username: string): Promise<TokenResponse> {
+    try {
+      await this.userIdFor(username);
     } catch (err) {
       throw this.translateError(err);
     }

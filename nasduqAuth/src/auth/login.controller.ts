@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { CreateAccountDto } from './create-account.dto';
-import { JwtAuthGuard, type AuthenticatedRequest } from './jwt-auth.guard';
+import { JwtAuthGuard, JwtRefreshGuard, type AuthenticatedRequest } from './jwt-auth.guard';
 import { LoginDto } from './login.dto';
 import { LoginService } from './login.service';
 import { ChangePasswordDto, UpdateProfileDto, UpdateSettingsDto } from './profile.dto';
@@ -19,6 +19,13 @@ export class LoginController {
   @HttpCode(HttpStatus.OK)
   login(@Body() loginDto: LoginDto) {
     return this.loginService.login(loginDto.username, loginDto.password);
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtRefreshGuard)
+  refresh(@Req() request: AuthenticatedRequest) {
+    return this.loginService.refresh(request.username!);
   }
 
   @Get('me')
