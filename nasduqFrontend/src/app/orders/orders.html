@@ -78,7 +78,9 @@
 								</div>
 
 								<div class="mb-4">
-									<app-instrument-picker (instrumentSelected)="onInstrumentSelected($event)" />
+									@if (settingsLoaded) {
+										<app-instrument-picker [defaultMarketId]="defaultMarketId" (instrumentSelected)="onInstrumentSelected($event)" />
+									}
 								</div>
 
 								<div class="price-quote mb-4 mb-lg-0" aria-live="polite">

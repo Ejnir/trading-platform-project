@@ -1,5 +1,7 @@
 import {
+  BadRequestException,
   ConflictException,
+  ForbiddenException,
   HttpException,
   Inject,
   Injectable,
@@ -9,11 +11,12 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { compare, hash, hashSync } from 'bcryptjs';
-import { eq, or } from 'drizzle-orm';
+import { and, eq, ne, or, sql } from 'drizzle-orm';
 import { sign } from 'jsonwebtoken';
 import { DRIZZLE, type Database } from '../db/db.module';
-import { users, accounts } from '../db/schema';
+import { users, accounts, userSettings } from '../db/schema';
 import { getJwtSecret } from './jwt-secret';
+import type { ChangePasswordDto, UpdateProfileDto, UpdateSettingsDto } from './profile.dto';
 import type { RegisterDto } from './register.dto';
 
 export const TOKEN_TTL_SECONDS = 3600;
@@ -44,6 +47,116 @@ export class LoginService {
       throw this.translateError(err);
     }
     return this.issueToken(username);
+  }
+
+  async getProfile(username: string) {
+    try {
+      const [user] = await this.db
+        .select({ username: users.username, email: users.email })
+        .from(users)
+        .where(eq(users.username, username));
+      if (!user) {
+        throw new UnauthorizedException('Invalid or expired access token.');
+      }
+      return user;
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  async updateProfile(currentUsername: string, { username, email, currentPassword }: UpdateProfileDto) {
+    try {
+      const [user] = await this.db
+        .select({ userId: users.userId, passwordHash: users.passwordHash })
+        .from(users)
+        .where(eq(users.username, currentUsername));
+      if (!user) {
+        throw new UnauthorizedException('Invalid or expired access token.');
+      }
+      if (!(await compare(currentPassword, user.passwordHash))) {
+        throw new ForbiddenException('Current password is incorrect.');
+      }
+      const clash = await this.db
+        .select({ userId: users.userId })
+        .from(users)
+        .where(and(ne(users.userId, user.userId), or(eq(users.username, username), eq(users.email, email))));
+      if (clash.length > 0) {
+        throw new ConflictException('An account with that username or email already exists.');
+      }
+      await this.db.update(users).set({ username, email }).where(eq(users.userId, user.userId));
+    } catch (err) {
+      throw this.translateError(err);
+    }
+    // The token subject is the username, so a rename needs a fresh token.
+    return { ...this.issueToken(username), email };
+  }
+
+  async changePassword(username: string, currentPassword: string, newPassword: string): Promise<void> {
+    try {
+      const [user] = await this.db
+        .select({ userId: users.userId, passwordHash: users.passwordHash })
+        .from(users)
+        .where(eq(users.username, username));
+      if (!user) {
+        throw new UnauthorizedException('Invalid or expired access token.');
+      }
+      if (!(await compare(currentPassword, user.passwordHash))) {
+        throw new ForbiddenException('Current password is incorrect.');
+      }
+      if (currentPassword === newPassword) {
+        throw new BadRequestException('New password must be different from the current password.');
+      }
+      const passwordHash = await hash(newPassword, 10);
+      await this.db.update(users).set({ passwordHash }).where(eq(users.userId, user.userId));
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  async getSettings(username: string) {
+    try {
+      const userId = await this.userIdFor(username);
+      await this.ensureSettingsTable();
+      const [row] = await this.db
+        .select({ defaultCurrency: userSettings.defaultCurrency, defaultMarketId: userSettings.defaultMarketId })
+        .from(userSettings)
+        .where(eq(userSettings.userId, userId));
+      return row ?? { defaultCurrency: 'USD', defaultMarketId: null };
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  async updateSettings(username: string, { defaultCurrency, defaultMarketId }: UpdateSettingsDto) {
+    try {
+      const userId = await this.userIdFor(username);
+      await this.ensureSettingsTable();
+      const values = { defaultCurrency, defaultMarketId: defaultMarketId ?? null };
+      await this.db
+        .insert(userSettings)
+        .values({ userId, ...values })
+        .onConflictDoUpdate({ target: userSettings.userId, set: values });
+      return values;
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  private async userIdFor(username: string): Promise<string> {
+    const [user] = await this.db.select({ userId: users.userId }).from(users).where(eq(users.username, username));
+    if (!user) {
+      throw new UnauthorizedException('Invalid or expired access token.');
+    }
+    return user.userId;
+  }
+
+  // Lets databases created before user_settings existed keep working.
+  private async ensureSettingsTable(): Promise<void> {
+    await this.db.execute(sql`CREATE TABLE IF NOT EXISTS user_settings (
+      user_id UUID PRIMARY KEY REFERENCES users(user_id),
+      default_currency VARCHAR NOT NULL CHECK (default_currency IN ('USD', 'GBP', 'INR')),
+      default_market_id UUID
+    )`);
   }
 
   async createInvestorAccount(username: string, accountName: string) {

@@ -1,9 +1,112 @@
-import { Component } from '@angular/core';
+import { HttpClient, HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
+import { AuthService, UserSettings } from '../auth/auth.service';
+
+interface MarketOption {
+  marketId: string;
+  marketSymbol: string;
+}
 
 @Component({
-  imports: [],
+  imports: [FormsModule],
   selector: 'app-settings',
-  styleUrl: './settings.css',
+  styleUrl: '../profile/profile.css',
   templateUrl: './settings.html',
 })
-export class Settings {}
+export class Settings implements OnInit {
+  private readonly auth = inject(AuthService);
+  private readonly http = inject(HttpClient);
+  private readonly cdr = inject(ChangeDetectorRef);
+
+  readonly currencies = ['USD', 'GBP', 'INR'];
+  markets: MarketOption[] = [];
+  saved: UserSettings = { defaultCurrency: 'USD', defaultMarketId: null };
+  draft = { defaultCurrency: 'USD', defaultMarketId: '' };
+  loading = true;
+  saving = false;
+  confirming = false;
+  errorMessage = '';
+  successMessage = '';
+
+  get dirty(): boolean {
+    return (
+      this.draft.defaultCurrency !== this.saved.defaultCurrency ||
+      this.draft.defaultMarketId !== (this.saved.defaultMarketId ?? '')
+    );
+  }
+
+  get marketName(): string {
+    return this.markets.find((m) => m.marketId === this.draft.defaultMarketId)?.marketSymbol ?? 'None';
+  }
+
+  ngOnInit(): void {
+    this.http.get<MarketOption[]>('/markets').subscribe({
+      next: (markets) => {
+        this.markets = markets;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        // Market choice is simply unavailable; currency can still be edited.
+      },
+    });
+    this.auth.getSettings().subscribe({
+      next: (settings) => {
+        this.saved = settings;
+        this.draft = { defaultCurrency: settings.defaultCurrency, defaultMarketId: settings.defaultMarketId ?? '' };
+        this.loading = false;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.errorMessage = 'Could not load your settings. Please try again later.';
+        this.loading = false;
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  requestSave(): void {
+    this.errorMessage = '';
+    this.successMessage = '';
+    this.confirming = true;
+  }
+
+  cancelConfirm(): void {
+    this.confirming = false;
+  }
+
+  discard(): void {
+    this.draft = { defaultCurrency: this.saved.defaultCurrency, defaultMarketId: this.saved.defaultMarketId ?? '' };
+    this.confirming = false;
+    this.errorMessage = '';
+  }
+
+  confirmSave(): void {
+    this.saving = true;
+    this.auth
+      .updateSettings({
+        defaultCurrency: this.draft.defaultCurrency,
+        defaultMarketId: this.draft.defaultMarketId || null,
+      })
+      .subscribe({
+        next: (settings) => {
+          this.saved = settings;
+          this.saving = false;
+          this.confirming = false;
+          this.successMessage = 'Your settings have been saved.';
+          this.cdr.markForCheck();
+        },
+        error: (error: HttpErrorResponse) => {
+          const message = (error.error as { message?: unknown } | null)?.message;
+          this.errorMessage = Array.isArray(message)
+            ? message.join(' ')
+            : typeof message === 'string'
+              ? message
+              : 'Your settings could not be saved.';
+          this.saving = false;
+          this.confirming = false;
+          this.cdr.markForCheck();
+        },
+      });
+  }
+}

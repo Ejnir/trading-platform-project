@@ -7,6 +7,12 @@ export const users = pgTable('users', {
   passwordHash: varchar('hashed_password').notNull(),
 });
 
+export const userSettings = pgTable('user_settings', {
+  userId: uuid('user_id').primaryKey(),
+  defaultCurrency: varchar('default_currency').notNull(),
+  defaultMarketId: uuid('default_market_id'),
+});
+
 export const accounts = pgTable('accounts', {
   accountId: uuid('account_id').primaryKey(),
   userId: uuid('user_id').notNull(),

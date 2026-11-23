@@ -1,6 +1,6 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TimeoutError, timeout } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
@@ -31,7 +31,7 @@ interface InstrumentPriceResponse {
   styleUrl: './orders.css',
   templateUrl: './orders.html',
 })
-export class Orders {
+export class Orders implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
@@ -56,7 +56,23 @@ export class Orders {
   loadingInstrumentPrice = false;
   instrumentPriceError = '';
   disclaimerOpen = false;
+  defaultMarketId = '';
+  settingsLoaded = false;
   private priceRequestId = 0;
+
+  ngOnInit(): void {
+    this.auth.getSettings().subscribe({
+      next: (settings) => {
+        this.defaultMarketId = settings.defaultMarketId ?? '';
+        this.settingsLoaded = true;
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.settingsLoaded = true;
+        this.cdr.markForCheck();
+      },
+    });
+  }
 
   placeOrder(): void {
     this.errorMessage = '';

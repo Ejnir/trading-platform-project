@@ -67,9 +67,9 @@ export class Header {
   ];
 
   profileMenuLinks = [
-    { label: 'Profile Information', icon: 'bootstrapPerson', url: 'profile' },
-    { label: 'Manage Accounts', icon: 'bootstrapPeople', url: 'accounts' },
-    { label: 'Settings', icon: 'bootstrapGear', url: 'settings' },
+    { label: 'Profile Information', icon: 'bootstrapPerson', url: '/profile' },
+    { label: 'Manage Accounts', icon: 'bootstrapPeople', url: '/accounts' },
+    { label: 'Settings', icon: 'bootstrapGear', url: '/settings' },
   ];
 
   openMenu(content: TemplateRef<unknown>, position: 'start' | 'end' = 'start') {

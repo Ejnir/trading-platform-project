@@ -36,6 +36,14 @@ const protectedRoutes: Routes = [
         loadComponent: () => import('./news/news').then((m) => m.News)
     },
     {
+        path: "profile",
+        loadComponent: () => import('./profile/profile').then((m) => m.Profile)
+    },
+    {
+        path: "settings",
+        loadComponent: () => import('./settings/settings').then((m) => m.Settings)
+    },
+    {
         path: '**',
         loadComponent: () => import('./page-not-found/page-not-found').then((m) => m.PageNotFound)
     },

@@ -1,9 +1,91 @@
-import { Component } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
+import { HttpClient } from '@angular/common/http';
+import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
+import { AuthService, UserAccount } from '../auth/auth.service';
+
+interface HoldingRow {
+  instrumentId: string;
+  quantity: number;
+}
+
+interface PriceRow {
+  price: number;
+  currency: string;
+}
+
+interface CurrencyTotal {
+  currency: string;
+  total: number;
+}
+
+interface AccountValue {
+  state: 'loading' | 'ready' | 'error';
+  totals: CurrencyTotal[];
+}
 
 @Component({
-  imports: [],
+  imports: [CurrencyPipe, RouterLink],
   selector: 'app-accounts',
   styleUrl: './accounts.css',
   templateUrl: './accounts.html',
 })
-export class Accounts {}
+export class Accounts implements OnInit {
+  private readonly http = inject(HttpClient);
+  private readonly cdr = inject(ChangeDetectorRef);
+  readonly auth = inject(AuthService);
+
+  loading = true;
+  loadError = false;
+  values: Record<string, AccountValue> = {};
+
+  ngOnInit(): void {
+    this.auth.fetchAccounts().subscribe({
+      next: (accounts) => {
+        this.loading = false;
+        accounts.filter((a) => a.role === 'INVESTOR').forEach((a) => this.loadValue(a));
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.loading = false;
+        this.loadError = true;
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  select(account: UserAccount): void {
+    this.auth.selectAccount(account.accountId);
+  }
+
+  private loadValue(account: UserAccount): void {
+    this.values[account.accountId] = { state: 'loading', totals: [] };
+    this.http
+      .get<HoldingRow[]>(`/accounts/${account.accountId}/holdings`)
+      .pipe(
+        switchMap((holdings) => {
+          if (holdings.length === 0) {
+            return of<CurrencyTotal[]>([]);
+          }
+          const ids = [...new Set(holdings.map((h) => h.instrumentId))];
+          return forkJoin(ids.map((id) => this.http.get<PriceRow>(`/instruments/${id}/price`))).pipe(
+            map((prices) => {
+              const byId = new Map(ids.map((id, i) => [id, prices[i]]));
+              const totals = new Map<string, number>();
+              for (const h of holdings) {
+                const p = byId.get(h.instrumentId)!;
+                totals.set(p.currency, (totals.get(p.currency) ?? 0) + p.price * h.quantity);
+              }
+              return [...totals].map(([currency, total]) => ({ currency, total }));
+            }),
+          );
+        }),
+        catchError(() => of(null)),
+      )
+      .subscribe((totals) => {
+        this.values[account.accountId] = totals ? { state: 'ready', totals } : { state: 'error', totals: [] };
+        this.cdr.markForCheck();
+      });
+  }
+}

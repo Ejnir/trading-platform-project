@@ -5,6 +5,11 @@ CREATE TABLE users (
 	email VARCHAR NOT NULL UNIQUE,
 	hashed_password VARCHAR NOT NULL
 );
+CREATE TABLE user_settings (
+	user_id UUID PRIMARY KEY REFERENCES users(user_id),
+	default_currency VARCHAR NOT NULL CHECK (default_currency IN ('USD', 'GBP', 'INR')),
+	default_market_id UUID
+);
 CREATE TABLE accounts ( 
 	account_id UUID UNIQUE PRIMARY KEY, 
 	user_id UUID REFERENCES users(user_id) NOT NULL,

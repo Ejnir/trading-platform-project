@@ -1,6 +1,6 @@
 import { CurrencyPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
-import { ChangeDetectorRef, Component, OnInit, inject, output } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, inject, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { bootstrapSearch } from '@ng-icons/bootstrap-icons';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -38,6 +38,7 @@ export class InstrumentPicker implements OnInit {
   private readonly requestTimeoutMs = 8000;
 
   readonly instrumentSelected = output<string>();
+  readonly defaultMarketId = input('');
   markets: MarketOption[] = [];
   instruments: TradableInstrument[] = [];
   selectedInstrument: TradableInstrument | null = null;
@@ -67,6 +68,10 @@ export class InstrumentPicker implements OnInit {
       next: (markets) => {
         this.markets = markets;
         this.marketsLoading = false;
+        const preferred = this.defaultMarketId();
+        if (preferred && markets.some((m) => m.marketId === preferred)) {
+          this.selectMarket(preferred);
+        }
         this.cdr.markForCheck();
       },
       error: () => {
