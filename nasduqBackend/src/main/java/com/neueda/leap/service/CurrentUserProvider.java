@@ -1,33 +1,84 @@
 package com.neueda.leap.service;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.neueda.leap.repo.UserRepo;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 import org.springframework.web.server.ResponseStatusException;
 
+import javax.crypto.Mac;
+import javax.crypto.spec.SecretKeySpec;
+import java.nio.charset.StandardCharsets;
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.util.Base64;
 import java.util.UUID;
 
 /**
- * Temporary stand-in for real authentication: the "logged in" user is taken from the
- * X-User-Id header. Replace the body of {@link #getCurrentUserId()} when real auth is added.
+ * Resolves the logged-in user from the HS256 bearer JWT issued by the auth service
+ * (shared secret in jwt.secret, subject = username).
  */
 @Component
 public class CurrentUserProvider {
-    public static final String HEADER = "X-User-Id";
+    private static final String BEARER = "Bearer ";
+
+    private final UserRepo userRepo;
+    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final String secret;
+
+    public CurrentUserProvider(UserRepo userRepo, @Value("${jwt.secret:}") String secret) {
+        this.userRepo = userRepo;
+        this.secret = secret;
+    }
 
     public UUID getCurrentUserId() {
         if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs)) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "No current user");
+            throw unauthorized();
         }
-        String value = attrs.getRequest().getHeader(HEADER);
-        if (value == null || value.isBlank()) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, HEADER + " header is required");
+        String header = attrs.getRequest().getHeader("Authorization");
+        if (header == null || !header.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
+            throw unauthorized();
+        }
+        String username = verifyAndGetSubject(header.substring(BEARER.length()).trim());
+        return userRepo.findByUsername(username).stream()
+                .findFirst()
+                .orElseThrow(CurrentUserProvider::unauthorized)
+                .getUserId();
+    }
+
+    private String verifyAndGetSubject(String token) {
+        if (secret.isBlank()) {
+            throw unauthorized();
+        }
+        String[] parts = token.split("\\.");
+        if (parts.length != 3) {
+            throw unauthorized();
         }
         try {
-            return UUID.fromString(value.trim());
-        } catch (IllegalArgumentException e) {
-            throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid " + HEADER + " header");
+            Mac mac = Mac.getInstance("HmacSHA256");
+            mac.init(new SecretKeySpec(secret.getBytes(StandardCharsets.UTF_8), "HmacSHA256"));
+            byte[] expected = mac.doFinal((parts[0] + "." + parts[1]).getBytes(StandardCharsets.US_ASCII));
+            byte[] actual = Base64.getUrlDecoder().decode(parts[2]);
+            JsonNode headerJson = objectMapper.readTree(Base64.getUrlDecoder().decode(parts[0]));
+            if (!"HS256".equals(headerJson.path("alg").asText()) || !MessageDigest.isEqual(expected, actual)) {
+                throw unauthorized();
+            }
+            JsonNode payload = objectMapper.readTree(Base64.getUrlDecoder().decode(parts[1]));
+            if (!payload.hasNonNull("exp") || payload.get("exp").asLong() <= System.currentTimeMillis() / 1000
+                    || !payload.hasNonNull("sub")) {
+                throw unauthorized();
+            }
+            return payload.get("sub").asText();
+        } catch (GeneralSecurityException | IllegalArgumentException | java.io.IOException e) {
+            throw unauthorized();
         }
+    }
+
+    private static ResponseStatusException unauthorized() {
+        return new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Invalid or missing access token");
     }
 }

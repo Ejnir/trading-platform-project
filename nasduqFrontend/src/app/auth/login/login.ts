@@ -1,36 +1,42 @@
-import { Component, inject } from '@angular/core';
-import { Router } from '@angular/router';
-import { CommonModule } from '@angular/common';
-import { FormsModule} from '@angular/forms';
-import {LoginDto} from './login.dto'
-
+import { Component, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { Router, RouterLink } from '@angular/router';
+import { FormsModule } from '@angular/forms';
+import { LoginDto } from './login.dto';
+import { AuthService } from '../auth.service';
+import { authErrorMessage } from '../auth-error';
 
 @Component({
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule, RouterLink],
   selector: 'app-login',
   styleUrl: './login.css',
   templateUrl: './login.html',
 })
 export class Login {
   private router = inject(Router);
+  private auth = inject(AuthService);
 
-  loginData : LoginDto = {
-
+  loginData: LoginDto = {
     username: '',
-    password: ''
+    password: '',
   };
+  error = signal('');
+
+  constructor() {
+    if (this.auth.isLoggedIn()) {
+      this.router.navigate(['/dashboard']);
+    }
+  }
 
   onSubmit(): void {
-
-    console.log ('Login request:', this.loginData)
-
     if (!this.loginData.username || !this.loginData.password) {
       return;
     }
 
-    // we will add an api call here
-    this.router.navigate(['/dashboard']);
+    this.error.set('');
+    this.auth.login(this.loginData).subscribe({
+      next: () => this.router.navigate(['/dashboard']),
+      error: (err: HttpErrorResponse) => this.error.set(authErrorMessage(err, 'login')),
+    });
   }
-
-
 }

@@ -1,0 +1,39 @@
+<main class="login-container">
+    <div class="login-card">
+        <p class="eyebrow">NASDUQ</p>
+        <h2>Create account</h2>
+        <p class="subtitle">Register to start trading.</p>
+        <form (ngSubmit)="onSubmit()">
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input id="username" type="text" autocomplete="username" [(ngModel)]="data.username" name="username" required />
+                @if (usernameWarning) {
+                    <small class="field-warning" role="alert">{{ usernameWarning }}</small>
+                }
+            </div>
+
+            <div class="form-group">
+                <label for="email">Email</label>
+                <input id="email" type="email" autocomplete="email" [(ngModel)]="data.email" name="email" required />
+                @if (emailWarning) {
+                    <small class="field-warning" role="alert">{{ emailWarning }}</small>
+                }
+            </div>
+
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input id="password" type="password" autocomplete="new-password" [(ngModel)]="data.password" name="password" required minlength="8" />
+                @if (passwordWarning) {
+                    <small class="field-warning" role="alert">{{ passwordWarning }}</small>
+                }
+            </div>
+
+            @if (error()) {
+                <p class="error" role="alert">{{ error() }}</p>
+            }
+
+            <button type="submit" [disabled]="submitting()">Register</button>
+        </form>
+        <p class="switch-link">Already registered? <a routerLink="/login">Log in</a></p>
+    </div>
+</main>

@@ -1,15 +1,11 @@
+import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TimeoutError, timeout } from 'rxjs';
+import { AuthService, UserAccount } from '../auth/auth.service';
+import { RouterLink } from '@angular/router';
 import { InstrumentPicker } from '../instrument-picker/instrument-picker';
-
-interface AccountOption {
-  accountId: string;
-  accountName: string;
-  accountStatus: string;
-  role: string;
-}
 
 type OrderSide = 'BUY' | 'SELL';
 
@@ -23,8 +19,14 @@ interface OrderResponse {
   tradeDate: string;
 }
 
+interface InstrumentPriceResponse {
+  price: number;
+  currency: string;
+  asOf: string | null;
+}
+
 @Component({
-  imports: [FormsModule, InstrumentPicker],
+  imports: [CurrencyPipe, DatePipe, FormsModule, InstrumentPicker, RouterLink],
   selector: 'app-orders',
   styleUrl: './orders.css',
   templateUrl: './orders.html',
@@ -32,35 +34,41 @@ interface OrderResponse {
 export class Orders implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly auth = inject(AuthService);
   private readonly requestTimeoutMs = 30000;
   private readonly uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
-  accounts: AccountOption[] = [];
-  accountsLoading = true;
-  accountsUnavailable = false;
-  accountId = '';
+  get selectedAccount(): UserAccount | undefined {
+    return this.auth.accounts().find((account) => account.accountId === this.auth.selectedAccountId());
+  }
+
+  get accountId(): string {
+    return this.selectedAccount?.accountId ?? '';
+  }
+
   instrumentId = '';
   side: OrderSide = 'BUY';
   quantity = 1;
   placingOrder = false;
   errorMessage = '';
   placedOrder: OrderResponse | null = null;
+  instrumentPrice: InstrumentPriceResponse | null = null;
+  loadingInstrumentPrice = false;
+  instrumentPriceError = '';
+  disclaimerOpen = false;
+  defaultMarketId = '';
+  settingsLoaded = false;
+  private priceRequestId = 0;
 
   ngOnInit(): void {
-    this.http.get<AccountOption[]>('/accounts').pipe(timeout({ first: this.requestTimeoutMs })).subscribe({
-      next: (accounts) => {
-        this.accounts = accounts.filter(
-          (account) => account.role === 'INVESTOR' && account.accountStatus === 'ACTIVE',
-        );
-        this.accountsLoading = false;
-        if (!this.accountId && this.accounts.length > 0) {
-          this.accountId = this.accounts[0].accountId;
-        }
+    this.auth.getSettings().subscribe({
+      next: (settings) => {
+        this.defaultMarketId = settings.defaultMarketId ?? '';
+        this.settingsLoaded = true;
         this.cdr.markForCheck();
       },
       error: () => {
-        this.accountsLoading = false;
-        this.accountsUnavailable = true;
+        this.settingsLoaded = true;
         this.cdr.markForCheck();
       },
     });
@@ -70,8 +78,8 @@ export class Orders implements OnInit {
     this.errorMessage = '';
     this.placedOrder = null;
 
-    if (!this.uuidPattern.test(this.accountId.trim())) {
-      this.errorMessage = 'Enter a valid investor account ID.';
+    if (!this.selectedAccount || !this.uuidPattern.test(this.accountId.trim())) {
+      this.errorMessage = 'Select a valid investor account from the account menu.';
       return;
     }
     if (!this.uuidPattern.test(this.instrumentId.trim())) {
@@ -110,6 +118,43 @@ export class Orders implements OnInit {
 
   onInstrumentSelected(instrumentId: string): void {
     this.instrumentId = instrumentId;
+    this.instrumentPrice = null;
+    this.instrumentPriceError = '';
+    this.loadingInstrumentPrice = false;
+    const requestId = ++this.priceRequestId;
+
+    if (!instrumentId) {
+      return;
+    }
+
+    this.loadingInstrumentPrice = true;
+    this.http
+      .get<InstrumentPriceResponse>(`/instruments/${encodeURIComponent(instrumentId)}/price`)
+      .pipe(timeout({ first: this.requestTimeoutMs }))
+      .subscribe({
+        next: (price) => {
+          if (requestId !== this.priceRequestId) {
+            return;
+          }
+          this.instrumentPrice = price;
+          this.loadingInstrumentPrice = false;
+          this.cdr.markForCheck();
+        },
+        error: (error: HttpErrorResponse | TimeoutError) => {
+          if (requestId !== this.priceRequestId) {
+            return;
+          }
+          this.instrumentPriceError = error instanceof TimeoutError
+            ? 'The price service took too long to respond.'
+            : error.status === 503
+              ? 'The live price is temporarily unavailable. The backend will check again when you submit.'
+              : error.status === 200
+                ? 'The price service returned an unreadable response. Check that the backend and API proxy are up to date.'
+              : `Could not load the live price${error.status ? ` (HTTP ${error.status})` : ''}.`;
+          this.loadingInstrumentPrice = false;
+          this.cdr.markForCheck();
+        },
+      });
   }
 
   private getErrorMessage(error: HttpErrorResponse): string {

@@ -1,0 +1,120 @@
+<main class="orders-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+	<div class="orders-shell mx-auto">
+		<header class="page-heading mb-4">
+			<div>
+				<p class="eyebrow mb-2">TRADING</p>
+				<h2 class="mb-2">Orders</h2>
+				<p class="heading-copy mb-0">Place a new order or review your selected account's orders.</p>
+			</div>
+		</header>
+
+		<section class="info-card mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+			<div>
+				<h3 class="h5 mb-1">Ready to trade?</h3>
+				<p class="muted-copy mb-0">Buy or sell units of an instrument in your investor account.</p>
+			</div>
+			<a class="btn btn-primary btn-lg" routerLink="/orders/new">Place a new order</a>
+		</section>
+
+		<section class="order-card mb-4" aria-labelledby="selected-account-title">
+			<h3 id="selected-account-title" class="h5 mb-2">Selected account</h3>
+			@if (selectedAccount; as account) {
+				<p class="mb-1"><strong>{{ account.accountName }}</strong> <span class="text-body-secondary"> - ({{ account.role }} · {{ account.status }})</span></p>
+				<p class="form-text mb-0">Change the account from the menu in the header.</p>
+			} @else {
+				<p class="muted-copy mb-0">No account is selected. Choose an account from the header menu to view its orders.</p>
+			}
+			@if (errorMessage) {
+				<div class="alert alert-danger mt-3 mb-0" role="alert">{{ errorMessage }}</div>
+			}
+		</section>
+
+		@if (loading) {
+			<div class="order-card mb-4" role="status" aria-live="polite">Loading orders for the selected account…</div>
+		}
+
+		@if (loaded) {
+			<section class="order-card mb-4" aria-labelledby="current-orders-title">
+				<h3 id="current-orders-title" class="h5 mb-3">Current orders</h3>
+				@if (!orders.length) {
+					<p class="muted-copy mb-0">There are no active orders for this account.</p>
+				} @else {
+					<div class="table-responsive">
+						<table class="table align-middle mb-0 aligned-table">
+							<colgroup>
+								<col class="col-date" /><col class="col-date" /><col class="col-id" /><col class="col-symbol" /><col class="col-side" /><col class="col-num" /><col class="col-num" />
+							</colgroup>
+							<thead>
+								<tr>
+									<th scope="col">Date</th>
+									<th scope="col">Status</th>
+									<th scope="col">Order ID</th>
+									<th scope="col">Instrument</th>
+									<th scope="col">Side</th>
+									<th scope="col" class="text-end">Quantity</th>
+									<th scope="col" class="text-end">Price</th>
+								</tr>
+							</thead>
+							<tbody>
+								@for (order of orders; track order.orderId) {
+									<tr>
+										<td><span class="d-block">{{ order.tradeDate | date: 'mediumDate' }}</span><span class="d-block">{{ order.tradeDate | date: 'mediumTime' }}</span></td>
+										<td>{{ order.status }}</td>
+										<td><code>{{ order.orderId }}</code></td>
+										<td>{{ order.instrumentSymbol }}</td>
+										<td>{{ order.side }}</td>
+										<td class="text-end">{{ order.quantity }}</td>
+										<td class="text-end">{{ order.price ?? '—' }}</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+			</section>
+
+			<section class="order-card" aria-labelledby="order-history-title">
+				<h3 id="order-history-title" class="h5 mb-3">Previous order history</h3>
+				@if (!events.length) {
+					<p class="muted-copy mb-0">This account has no previous order history.</p>
+				} @else {
+					<div class="table-responsive">
+						<table class="table align-middle mb-0 aligned-table">
+							<colgroup>
+								<col class="col-date" /><col class="col-date" /><col class="col-id" /><col class="col-symbol" /><col class="col-side" /><col class="col-num" /><col class="col-num" />
+							</colgroup>
+							<thead>
+								<tr>
+									<th scope="col">Date</th>
+									<th scope="col">Settled</th>
+									<th scope="col">Order event ID</th>
+									<th scope="col">Instrument</th>
+									<th scope="col">Side</th>
+									<th scope="col" class="text-end">Quantity</th>
+									<th scope="col" class="text-end">Price</th>
+								</tr>
+							</thead>
+							<tbody>
+								@for (event of events; track event.eventId) {
+									<tr>
+										<td><span class="d-block">{{ event.tradeDate | date: 'mediumDate' }}</span><span class="d-block">{{ event.tradeDate | date: 'mediumTime' }}</span></td>
+										@if (event.settlementDate) {
+											<td><span class="d-block">{{ event.settlementDate | date: 'mediumDate' }}</span><span class="d-block">{{ event.settlementDate | date: 'mediumTime' }}</span></td>
+										} @else {
+											<td>—</td>
+										}
+										<td><code>{{ event.eventId }}</code></td>
+										<td>{{ event.instrumentSymbol }}</td>
+										<td>{{ event.side }}</td>
+										<td class="text-end">{{ event.quantity }}</td>
+										<td class="text-end">{{ event.amount }}</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+			</section>
+		}
+	</div>
+</main>

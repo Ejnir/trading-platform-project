@@ -1,0 +1,79 @@
+import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put, Req, UseGuards } from '@nestjs/common';
+import { CreateAccountDto } from './create-account.dto';
+import { JwtAuthGuard, JwtRefreshGuard, type AuthenticatedRequest } from './jwt-auth.guard';
+import { LoginDto } from './login.dto';
+import { LoginService } from './login.service';
+import { ChangePasswordDto, UpdateProfileDto, UpdateSettingsDto } from './profile.dto';
+import { RegisterDto } from './register.dto';
+
+@Controller('auth')
+export class LoginController {
+  constructor(private readonly loginService: LoginService) {}
+
+  @Post('register')
+  register(@Body() registerDto: RegisterDto) {
+    return this.loginService.register(registerDto);
+  }
+
+  @Post('login')
+  @HttpCode(HttpStatus.OK)
+  login(@Body() loginDto: LoginDto) {
+    return this.loginService.login(loginDto.username, loginDto.password);
+  }
+
+  @Post('refresh')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(JwtRefreshGuard)
+  refresh(@Req() request: AuthenticatedRequest) {
+    return this.loginService.refresh(request.username!);
+  }
+
+  @Get('me')
+  @UseGuards(JwtAuthGuard)
+  me(@Req() request: AuthenticatedRequest) {
+    return { username: request.username };
+  }
+
+  @Get('profile')
+  @UseGuards(JwtAuthGuard)
+  profile(@Req() request: AuthenticatedRequest) {
+    return this.loginService.getProfile(request.username!);
+  }
+
+  @Put('profile')
+  @UseGuards(JwtAuthGuard)
+  updateProfile(@Req() request: AuthenticatedRequest, @Body() body: UpdateProfileDto) {
+    return this.loginService.updateProfile(request.username!, body);
+  }
+
+  @Put('password')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @UseGuards(JwtAuthGuard)
+  changePassword(@Req() request: AuthenticatedRequest, @Body() body: ChangePasswordDto) {
+    return this.loginService.changePassword(request.username!, body.currentPassword, body.newPassword);
+  }
+
+  @Get('settings')
+  @UseGuards(JwtAuthGuard)
+  settings(@Req() request: AuthenticatedRequest) {
+    return this.loginService.getSettings(request.username!);
+  }
+
+  @Put('settings')
+  @UseGuards(JwtAuthGuard)
+  updateSettings(@Req() request: AuthenticatedRequest, @Body() body: UpdateSettingsDto) {
+    return this.loginService.updateSettings(request.username!, body);
+  }
+
+  @Get('accounts')
+  @UseGuards(JwtAuthGuard)
+  accounts(@Req() request: AuthenticatedRequest) {
+    return this.loginService.listAccounts(request.username!);
+  }
+
+  @Post('accounts')
+  @UseGuards(JwtAuthGuard)
+  createAccount(@Req() request: AuthenticatedRequest, @Body() body: CreateAccountDto) {
+    return this.loginService.createInvestorAccount(request.username!, body.accountName);
+  }
+}

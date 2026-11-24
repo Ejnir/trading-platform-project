@@ -6,6 +6,8 @@ import com.neueda.leap.entity.Order;
 import com.neueda.leap.entity.OrderEvent;
 import jakarta.validation.Valid;
 import com.neueda.leap.repo.OrderRepo;
+import com.neueda.leap.service.AccountService;
+import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.OrderService;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -23,20 +25,26 @@ import java.util.UUID;
 public class OrderController {
 
     private final OrderService orderService;
+    private final AccountService accountService;
+    private final CurrentUserProvider currentUserProvider;
 
     @GetMapping
     public List<OrderResponse> getOrdersByAccountId(@PathVariable("accountId") UUID accountId) {
-        return orderService.findByAccountAccountId(accountId).map(OrderResponse::from).toList();
+        requireOwnedAccount(accountId);
+        return orderService.findByAccountAccountId(accountId)
+                .map(order -> OrderResponse.from(order, orderService.getUnitPrice(order.getInstrument())))
+                .toList();
     }
 
     @GetMapping("/{orderId}")
-    public OrderResponse getOrderById(@PathVariable("orderId") UUID id) {
-        return OrderResponse.from(orderService.getOrderById(id));
+    public OrderResponse getOrderById(@PathVariable("accountId") UUID accountId, @PathVariable("orderId") UUID id) {
+        return OrderResponse.from(getOwnedOrder(accountId, id));
     }
 
     @PostMapping
     public OrderResponse placeOrder(@PathVariable("accountId") UUID accountId,
                                     @Valid @RequestBody OrderCreateRequest request) {
+        requireOwnedAccount(accountId);
         // We don't know the account and instrument from the given ids exist yet
         // Rather than checking that they exist in the repo here, we use a no-args constructor
         // And set the fields we know for sure, then pass the validation logic to the service
@@ -49,7 +57,21 @@ public class OrderController {
 
     @DeleteMapping("/{orderId}")
     @Transactional
-    public OrderEvent cancelOrder(@PathVariable("orderId") UUID orderId) {
+    public OrderEvent cancelOrder(@PathVariable("accountId") UUID accountId, @PathVariable("orderId") UUID orderId) {
+        getOwnedOrder(accountId, orderId);
         return orderService.userCancelOrder(orderId);
+    }
+
+    private void requireOwnedAccount(UUID accountId) {
+        accountService.getOwnedAccount(accountId, currentUserProvider.getCurrentUserId());
+    }
+
+    private Order getOwnedOrder(UUID accountId, UUID orderId) {
+        requireOwnedAccount(accountId);
+        Order order = orderService.getOrderById(orderId);
+        if (!order.getAccount().getAccountId().equals(accountId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found: " + orderId);
+        }
+        return order;
     }
 }

@@ -1,6 +1,6 @@
 import { Component, inject, TemplateRef } from '@angular/core';
-import { RouterLink } from '@angular/router';
-import { NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap';
+import { Router, RouterLink } from '@angular/router';
+import { NgbDropdown, NgbDropdownItem, NgbDropdownMenu, NgbDropdownToggle, NgbOffcanvas } from '@ng-bootstrap/ng-bootstrap';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import {
   bootstrapList,
@@ -17,8 +17,10 @@ import {
   bootstrapLightbulbFill,
 } from '@ng-icons/bootstrap-icons'
 
+import { AuthService } from '../auth/auth.service';
+
 @Component({
-  imports: [NgIcon, RouterLink],
+  imports: [NgIcon, RouterLink, NgbDropdown, NgbDropdownToggle, NgbDropdownMenu, NgbDropdownItem],
   providers: [
     provideIcons({
       bootstrapList,
@@ -42,21 +44,32 @@ import {
 
 export class Header {
   private offcanvas = inject(NgbOffcanvas);
+  private router = inject(Router);
+  readonly auth = inject(AuthService);
 
+  get selectedAccount() {
+    return this.auth.accounts().find((a) => a.accountId === this.auth.selectedAccountId());
+  }
+
+  signOut(offcanvas: { dismiss: () => void }) {
+    offcanvas.dismiss();
+    this.auth.logout();
+    this.router.navigate(['/login']);
+  }
   menuLinks = [
     { label: 'Dashboard', icon: 'bootstrapHouse', url: '/dashboard' },
     { label: 'Accounts', icon: 'bootstrapPeople', url: '/accounts' },
     { label: 'Holdings', icon: 'bootstrapWallet2', url: '/holdings' },
-    { label: 'Place Order', icon: 'bootstrapClockHistory', url: '/orders' },
+    { label: 'Orders', icon: 'bootstrapClockHistory', url: '/orders' },
     { label: 'Insights', icon: 'bootstrapLightbulbFill', url: '/insights' },
     { label: 'Markets', icon: 'bootstrapGraphUp', url: '/markets' },
     { label: 'News', icon: 'bootstrapNewspaper', url: '/news'},
   ];
 
   profileMenuLinks = [
-    { label: 'Profile Information', icon: 'bootstrapPerson', url: 'profile' },
-    { label: 'Manage Accounts', icon: 'bootstrapPeople', url: 'accounts' },
-    { label: 'Settings', icon: 'bootstrapGear', url: 'settings' },
+    { label: 'Profile Information', icon: 'bootstrapPerson', url: '/profile' },
+    { label: 'Manage Accounts', icon: 'bootstrapPeople', url: '/accounts' },
+    { label: 'Settings', icon: 'bootstrapGear', url: '/settings' },
   ];
 
   openMenu(content: TemplateRef<unknown>, position: 'start' | 'end' = 'start') {

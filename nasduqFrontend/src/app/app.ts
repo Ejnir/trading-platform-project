@@ -1,7 +1,11 @@
-import { Component, signal } from '@angular/core';
-import { RouterOutlet } from '@angular/router';
+import { Component, HostListener, OnDestroy, effect, signal } from '@angular/core';
+import { Router, RouterOutlet } from '@angular/router';
+import { AuthService } from './auth/auth.service';
 import { Header } from './header/header';
 
+const WARN_AFTER_MS = 3 * 60 * 1000;
+const LOGOUT_AFTER_MS = 5 * 60 * 1000;
+const CLICK_REFRESH_AFTER_MS = 5 * 1000;
 
 @Component({
   selector: 'app-root',
@@ -9,6 +13,11 @@ import { Header } from './header/header';
   imports: [RouterOutlet, Header],
   template: `
   <app-header></app-header>
+  @if (secondsLeft() !== null) {
+    <button type="button" class="idle-warning" (click)="stayLoggedIn()">
+      Are you still there? You will be logged out in {{ secondsLeft() }}s for being idle. Click here to stay logged in.
+    </button>
+  }
   <main>
     <section class="content">
       <router-outlet></router-outlet>
@@ -17,6 +26,47 @@ import { Header } from './header/header';
   `,
   styleUrls: ['./app.css']
 })
-export class App {
+export class App implements OnDestroy {
   protected readonly title = signal('NasDuq');
+  protected readonly secondsLeft = signal<number | null>(null);
+  private readonly timer = setInterval(() => this.tick(), 1000);
+
+  constructor(private readonly auth: AuthService, router: Router) {
+    effect(() => {
+      if (this.auth.sessionExpired()) {
+        this.secondsLeft.set(null);
+        void router.navigateByUrl('/login');
+      }
+    });
+  }
+
+  ngOnDestroy(): void {
+    clearInterval(this.timer);
+  }
+
+  @HostListener('document:click')
+  protected onClick(): void {
+    // Throttled so rapid clicking doesn't send a request each time.
+    if ((this.auth.idleMs() ?? 0) > CLICK_REFRESH_AFTER_MS) {
+      this.stayLoggedIn();
+    }
+  }
+
+  protected stayLoggedIn(): void {
+    this.auth.refreshToken().subscribe({
+      error: (err: { status?: number }) => {
+        if (err.status === 401) {
+          this.auth.expireSession();
+        }
+      },
+    });
+    this.secondsLeft.set(null);
+  }
+
+  private tick(): void {
+    const idle = this.auth.idleMs();
+    this.secondsLeft.set(
+      idle !== null && idle >= WARN_AFTER_MS ? Math.max(0, Math.ceil((LOGOUT_AFTER_MS - idle) / 1000)) : null,
+    );
+  }
 }

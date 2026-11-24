@@ -6,5 +6,5 @@ import java.util.UUID;
 import com.neueda.leap.entity.OrderEvent;
 
 public interface OrderEventRepo extends JpaRepository<OrderEvent, UUID> {
-    // List<OrderEvent> findByOrderId(UUID orderId);
+    List<OrderEvent> findByAccountAccountIdOrderByTradeDateDesc(UUID accountId);
 }

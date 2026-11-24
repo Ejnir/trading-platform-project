@@ -36,6 +36,28 @@ services:
       interval: 10s
       timeout: 3s
       retries: 3
+  nasduq-auth:
+    image: node:22-alpine
+    container_name: nasduq-auth
+    working_dir: /app
+    command: sh -c "npm install && npm run start"
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-nasduqdb}
+      DB_USER: ${POSTGRES_USER:-postgres}
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+    volumes:
+      - ./nasduqAuth:/app
+      - auth-node-modules:/app/node_modules
+    networks:
+      - rmrf-net
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
   rmrf-trader-app:
     build:
       context: .
@@ -47,8 +69,11 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-nasduqdb}
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
       VALKEY_HOST: valkey
       VALKEY_PORT: 6379
+      API_URL: ${API_URL}
+      API_KEY: ${API_KEY}
     volumes:
       - ./logs:/app/logs
     networks:
@@ -74,6 +99,7 @@ services:
       - rmrf-net
     depends_on:
       - rmrf-trader-app
+      - nasduq-auth
     restart: unless-stopped
 
 networks:
@@ -83,5 +109,6 @@ networks:
 volumes:
   pgdata:
   frontend-node-modules:
+  auth-node-modules:
   valkey-data:
     driver: local

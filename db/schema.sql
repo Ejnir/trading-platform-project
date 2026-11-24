@@ -1,9 +1,14 @@
 
 CREATE TABLE users ( 
 	user_id UUID PRIMARY KEY, 
-	username VARCHAR NOT NULL,
-	email VARCHAR NOT NULL,
+	username VARCHAR NOT NULL UNIQUE,
+	email VARCHAR NOT NULL UNIQUE,
 	hashed_password VARCHAR NOT NULL
+);
+CREATE TABLE user_settings (
+	user_id UUID PRIMARY KEY REFERENCES users(user_id),
+	default_currency VARCHAR NOT NULL CHECK (default_currency IN ('USD', 'GBP', 'INR')),
+	default_market_id UUID
 );
 CREATE TABLE accounts ( 
 	account_id UUID UNIQUE PRIMARY KEY, 
@@ -79,7 +84,7 @@ CREATE TABLE cash_movements (
 
 CREATE TABLE order_events(
 	event_id UUID PRIMARY KEY NOT NULL, 
-	order_id UUID,
+	account_id UUID REFERENCES accounts(account_id),
 	trade_date TIMESTAMPTZ NOT NULL,
 	settlement_date TIMESTAMPTZ,
 	amount NUMERIC NOT NULL,

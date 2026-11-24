@@ -1,22 +1,18 @@
 import { Routes } from '@angular/router';
 import { Home } from './Home/home';
-import { Login } from './auth/login/login';
+import { authGuard, hasAccountGuard } from './auth/auth.guard';
 
-export const routes: Routes = [
-    {
-        path: "",
-        redirectTo: 'login', pathMatch: 'full'
-    },
+const protectedRoutes: Routes = [
     {
         path: "dashboard",
         component: Home
     },
     {
-        path: "login",
-        loadComponent: () => import('./auth/login/login').then((m) => m.Login)
+        path: "orders",
+        loadComponent: () => import('./orders/order-list').then((m) => m.OrderList)
     },
     {
-        path: "orders",
+        path: "orders/new",
         loadComponent: () => import('./orders/orders').then((m) => m.Orders)
     },
     {
@@ -38,5 +34,42 @@ export const routes: Routes = [
     {
         path: "news",
         loadComponent: () => import('./news/news').then((m) => m.News)
+    },
+    {
+        path: "profile",
+        loadComponent: () => import('./profile/profile').then((m) => m.Profile)
+    },
+    {
+        path: "settings",
+        loadComponent: () => import('./settings/settings').then((m) => m.Settings)
+    },
+    {
+        path: '**',
+        loadComponent: () => import('./page-not-found/page-not-found').then((m) => m.PageNotFound)
+    },
+];
+
+export const routes: Routes = [
+    {
+        path: "",
+        redirectTo: 'login', pathMatch: 'full'
+    },
+    {
+        path: "login",
+        loadComponent: () => import('./auth/login/login').then((m) => m.Login)
+    },
+    {
+        path: "register",
+        loadComponent: () => import('./auth/register/register').then((m) => m.Register)
+    },
+    {
+        path: "create-account",
+        canActivate: [authGuard],
+        loadComponent: () => import('./auth/create-account/create-account').then((m) => m.CreateAccount)
+    },
+    {
+        path: "",
+        canActivate: [authGuard, hasAccountGuard],
+        children: protectedRoutes
     },
 ];

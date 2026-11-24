@@ -1,1 +1,65 @@
-<p>settings works!</p>
+<main class="profile-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+	<div class="profile-shell mx-auto">
+		<header class="page-heading mb-4 mb-lg-5">
+			<p class="eyebrow mb-2">PREFERENCES</p>
+			<h2 class="mb-2">Settings</h2>
+			<p class="heading-copy mb-0">Choose your defaults for trading on NasDuq.</p>
+		</header>
+
+		@if (errorMessage) {
+			<div class="alert alert-danger mb-4" role="alert">{{ errorMessage }}</div>
+		}
+		@if (successMessage) {
+			<div class="alert alert-success mb-4" role="status">{{ successMessage }}</div>
+		}
+
+		<section class="profile-card" aria-labelledby="settings-title">
+			<h3 id="settings-title" class="h5 mb-4">Defaults</h3>
+
+			@if (loading) {
+				<div class="text-center py-4"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…</div>
+			} @else {
+				<form (ngSubmit)="requestSave()" novalidate>
+					<ul class="field-list">
+						<li class="field-row">
+							<label for="currency" class="field-label">Default currency</label>
+							<select id="currency" class="form-select" name="currency" [(ngModel)]="draft.defaultCurrency" [disabled]="confirming || saving">
+								@for (currency of currencies; track currency) {
+									<option [value]="currency">{{ currency }}</option>
+								}
+							</select>
+						</li>
+						<li class="field-row">
+							<label for="market" class="field-label">Default market</label>
+							<select id="market" class="form-select" name="market" [(ngModel)]="draft.defaultMarketId" [disabled]="confirming || saving">
+								<option value="">No default</option>
+								@for (market of markets; track market.marketId) {
+									<option [value]="market.marketId">{{ market.marketSymbol }}</option>
+								}
+							</select>
+							<span class="field-help">Pre-selected when you place an order.</span>
+						</li>
+					</ul>
+
+					@if (confirming) {
+						<div class="confirm-panel" role="alertdialog" aria-labelledby="confirm-title">
+							<p id="confirm-title" class="mb-3"><strong>Save these settings?</strong> Currency: {{ draft.defaultCurrency }}, market: {{ marketName }}.</p>
+							<div class="d-flex gap-2">
+								<button type="button" class="btn btn-primary" (click)="confirmSave()" [disabled]="saving">
+									@if (saving) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
+									Confirm
+								</button>
+								<button type="button" class="btn btn-outline-secondary" (click)="cancelConfirm()" [disabled]="saving">Cancel</button>
+							</div>
+						</div>
+					} @else {
+						<div class="d-flex gap-2 mt-4">
+							<button type="submit" class="btn btn-primary" [disabled]="!dirty">Save changes</button>
+							<button type="button" class="btn btn-outline-secondary" (click)="discard()" [disabled]="!dirty">Discard</button>
+						</div>
+					}
+				</form>
+			}
+		</section>
+	</div>
+</main>

@@ -73,6 +73,7 @@
 }
 
 .card-heading {
+	position: relative;
 	margin-bottom: 1.8rem;
 }
 
@@ -93,6 +94,50 @@
 	border-radius: 0.75rem;
 	font-size: 0.8rem;
 	font-weight: 750;
+}
+
+.info-toggle {
+	padding: 0;
+	border: 0;
+	cursor: pointer;
+	font-family: Georgia, serif;
+	font-size: 1.1rem;
+	font-style: italic;
+}
+
+.info-toggle:hover,
+.info-toggle[aria-expanded="true"] {
+	color: #245a1a;
+	background: #e2f0df;
+}
+
+.info-toggle:focus-visible {
+	outline: 3px solid var(--bs-body-color);
+	outline-offset: 3px;
+}
+
+.disclaimer-control {
+	position: relative;
+	flex: 0 0 auto;
+}
+
+.disclaimer-tooltip {
+	position: absolute;
+	top: calc(100% + 0.75rem);
+	right: 0;
+	z-index: 20;
+	width: min(27rem, calc(100vw - 3.5rem));
+	padding: 1.15rem;
+	color: #344536;
+	background: #fff;
+	border: 1px solid #dfeadd;
+	border-radius: 0.9rem;
+	box-shadow: 0 14px 36px rgba(30, 55, 32, 0.16);
+}
+
+.disclaimer-tooltip h3 {
+	color: #1b2b1d;
+	font-weight: 700;
 }
 
 .form-label {
@@ -200,6 +245,48 @@
 	max-width: 13rem;
 }
 
+.price-quote {
+	min-height: 3.5rem;
+	padding: 0.9rem 1rem;
+	color: #344536;
+	background: #f5f9f3;
+	border: 1px solid #dfeadd;
+	border-radius: 0.9rem;
+	font-size: 0.85rem;
+}
+
+.price-label,
+.price-timestamp {
+	display: block;
+	color: #5c675e;
+	font-size: 0.72rem;
+}
+
+.price-label {
+	margin-bottom: 0.25rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.price-value {
+	display: block;
+	color: #1d3921;
+	font-size: 1rem;
+}
+
+.price-timestamp {
+	margin-top: 0.2rem;
+}
+
+.price-unavailable {
+	color: #8a4526;
+}
+
+.price-placeholder {
+	color: #5f6a61;
+}
+
 .submit-button {
 	min-height: 3.35rem;
 	border-radius: 0.8rem;
@@ -297,6 +384,42 @@
 
 .alert-danger {
 	border-radius: 0.85rem;
+}
+
+.floating-message {
+	position: fixed;
+	top: 5.5rem;
+	left: 50%;
+	z-index: 1050;
+	width: min(40rem, calc(100% - 2rem));
+	margin: 0;
+	transform: translateX(-50%);
+	box-shadow: 0 0.5rem 1.5rem rgba(0, 0, 0, 0.2);
+}
+
+.aligned-table {
+	table-layout: fixed;
+	width: 100%;
+}
+
+.aligned-table .col-date { width: 9rem; }
+.aligned-table .col-id { width: 11rem; }
+.aligned-table .col-symbol { width: 8rem; }
+.aligned-table .col-side { width: 6rem; }
+.aligned-table .col-num { width: 7rem; }
+
+.aligned-table code {
+	overflow-wrap: anywhere;
+}
+
+.success-link {
+	font-weight: 600;
+	font-size: 0.88rem;
+}
+
+.back-link {
+	font-weight: 600;
+	text-decoration: none;
 }
 
 .alert-symbol {
@@ -405,6 +528,43 @@ color: var(--bs-secondary-color);
 color: #a9e49d;
 background: #12300d;
 border-color: #205116;
+}
+
+:host-context([data-bs-theme="dark"]) .info-toggle:hover,
+:host-context([data-bs-theme="dark"]) .info-toggle[aria-expanded="true"] {
+	color: #d4f1cd;
+	background: #194316;
+}
+
+:host-context([data-bs-theme="dark"]) .disclaimer-tooltip {
+	color: var(--bs-body-color);
+	background: var(--bs-tertiary-bg);
+	border-color: var(--bs-border-color);
+	box-shadow: 0 14px 36px rgba(0, 0, 0, 0.45);
+}
+
+:host-context([data-bs-theme="dark"]) .disclaimer-tooltip h3 {
+	color: var(--bs-body-color);
+}
+
+:host-context([data-bs-theme="dark"]) .price-quote {
+	color: #d4f1cd;
+	background: #12300d;
+	border-color: #205116;
+}
+
+:host-context([data-bs-theme="dark"]) .price-label,
+:host-context([data-bs-theme="dark"]) .price-timestamp,
+:host-context([data-bs-theme="dark"]) .price-placeholder {
+	color: var(--bs-secondary-color);
+}
+
+:host-context([data-bs-theme="dark"]) .price-value {
+	color: #d4f1cd;
+}
+
+:host-context([data-bs-theme="dark"]) .price-unavailable {
+	color: #f0a888;
 }
 
 :host-context([data-bs-theme="dark"]) .order-card,

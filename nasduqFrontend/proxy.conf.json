@@ -1,4 +1,9 @@
 {
+  "/auth": {
+    "target": "http://localhost:3000",
+    "secure": false,
+    "changeOrigin": true
+  },
   "/accounts": {
     "target": "http://localhost:8081",
     "secure": false,
@@ -9,12 +14,27 @@
     "secure": false,
     "changeOrigin": true
   },
+  "/order-events": {
+    "target": "http://localhost:8081",
+    "secure": false,
+    "changeOrigin": true
+  },
   "/markets": {
     "target": "http://localhost:8081",
     "secure": false,
     "changeOrigin": true
   },
   "/markets/**": {
+    "target": "http://localhost:8081",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/instruments": {
+    "target": "http://localhost:8081",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/instruments/**": {
     "target": "http://localhost:8081",
     "secure": false,
     "changeOrigin": true

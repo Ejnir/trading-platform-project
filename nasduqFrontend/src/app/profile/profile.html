@@ -1,1 +1,105 @@
-<p>profile works!</p>
+<main class="profile-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+	<div class="profile-shell mx-auto">
+		<header class="page-heading mb-4 mb-lg-5">
+			<p class="eyebrow mb-2">ACCOUNT</p>
+			<h2 class="mb-2">Profile information</h2>
+			<p class="heading-copy mb-0">Review and update the details tied to your NasDuq login.</p>
+		</header>
+
+		@if (errorMessage) {
+			<div class="alert alert-danger mb-4" role="alert">{{ errorMessage }}</div>
+		}
+		@if (successMessage) {
+			<div class="alert alert-success mb-4" role="status">{{ successMessage }}</div>
+		}
+
+		<section class="profile-card" aria-labelledby="profile-title">
+			<h3 id="profile-title" class="h5 mb-4">Your details</h3>
+
+			@if (loading) {
+				<div class="text-center py-4"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…</div>
+			} @else {
+				<form (ngSubmit)="requestSave()" #profileForm="ngForm" novalidate>
+					<ul class="field-list">
+						<li class="field-row">
+							<label for="username" class="field-label">Username</label>
+							<input id="username" class="form-control" name="username" [(ngModel)]="draft.username" required maxlength="50" autocomplete="username" [disabled]="confirming || saving">
+						</li>
+						<li class="field-row">
+							<label for="email" class="field-label">Email</label>
+							<input id="email" class="form-control" type="email" name="email" [(ngModel)]="draft.email" required email autocomplete="email" [disabled]="confirming || saving">
+						</li>
+					</ul>
+
+					@if (confirming) {
+						<div class="confirm-panel" role="alertdialog" aria-labelledby="confirm-title">
+							<p id="confirm-title" class="mb-3"><strong>Save these changes?</strong> Enter your current password to confirm.</p>
+							<input class="form-control mb-3" type="password" name="profilePassword" [(ngModel)]="profilePassword" maxlength="72" autocomplete="current-password" placeholder="Current password" aria-label="Current password" [disabled]="saving">
+							<div class="d-flex gap-2">
+								<button type="button" class="btn btn-primary" (click)="confirmSave()" [disabled]="saving || !profilePassword">
+									@if (saving) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
+									Confirm
+								</button>
+								<button type="button" class="btn btn-outline-secondary" (click)="cancelConfirm()" [disabled]="saving">Cancel</button>
+							</div>
+						</div>
+					} @else {
+						<div class="d-flex gap-2 mt-4">
+							<button type="submit" class="btn btn-primary" [disabled]="!dirty || !profileForm.valid">Save changes</button>
+							<button type="button" class="btn btn-outline-secondary" (click)="discard()" [disabled]="!dirty">Discard</button>
+						</div>
+					}
+				</form>
+            }
+		</section>
+
+		<section class="profile-card mt-4" aria-labelledby="password-title">
+			<h3 id="password-title" class="h5 mb-4">Change password</h3>
+
+			@if (pwError) {
+				<div class="alert alert-danger mb-4" role="alert">{{ pwError }}</div>
+			}
+			@if (pwSuccess) {
+				<div class="alert alert-success mb-4" role="status">{{ pwSuccess }}</div>
+			}
+
+			<form (ngSubmit)="requestPasswordChange()" novalidate>
+				<ul class="field-list">
+					<li class="field-row">
+						<label for="current-password" class="field-label">Current password</label>
+						<input id="current-password" class="form-control" type="password" name="currentPassword" [(ngModel)]="pw.current" maxlength="72" autocomplete="current-password" [disabled]="pwConfirming || pwSaving">
+					</li>
+					<li class="field-row">
+						<label for="new-password" class="field-label">New password</label>
+						<input id="new-password" class="form-control" type="password" name="newPassword" [(ngModel)]="pw.next" minlength="8" maxlength="72" autocomplete="new-password" [disabled]="pwConfirming || pwSaving">
+						<span class="field-help">At least 8 characters.</span>
+					</li>
+					<li class="field-row">
+						<label for="confirm-password" class="field-label">Confirm new password</label>
+						<input id="confirm-password" class="form-control" type="password" name="confirmPassword" [(ngModel)]="pw.confirm" maxlength="72" autocomplete="new-password" [disabled]="pwConfirming || pwSaving">
+						@if (pwMismatch) {
+							<span class="field-help text-danger">Passwords do not match.</span>
+						}
+					</li>
+				</ul>
+
+				@if (pwConfirming) {
+					<div class="confirm-panel" role="alertdialog" aria-labelledby="pw-confirm-title">
+						<p id="pw-confirm-title" class="mb-3"><strong>Change your password?</strong> You will use the new password the next time you sign in.</p>
+						<div class="d-flex gap-2">
+							<button type="button" class="btn btn-primary" (click)="confirmPasswordChange()" [disabled]="pwSaving">
+								@if (pwSaving) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
+								Confirm
+							</button>
+							<button type="button" class="btn btn-outline-secondary" (click)="pwConfirming = false" [disabled]="pwSaving">Cancel</button>
+						</div>
+					</div>
+				} @else {
+					<div class="mt-4">
+						<button type="submit" class="btn btn-primary" [disabled]="!pwValid">Change password</button>
+					</div>
+				}
+			</form>
+		</section>
+	</div>
+</main>

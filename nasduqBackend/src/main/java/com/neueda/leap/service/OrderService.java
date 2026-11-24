@@ -17,7 +17,6 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
-import java.util.Map;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -63,14 +62,7 @@ public class OrderService {
 
         // TODO: Make this work for sell orders as well, uncomment return
         Instrument instrument = order.getInstrument();
-        String symbol = instrument.getSymbol();
-        String[] symbolAsArray = {symbol};
-        Region region = instrument.getExchange().getRegion();
-        Currency currency = instrument.getCurrency();
-        AssetClass assetClass = instrument.getAssetClass();
-
-        Map<String, Quote> stockInfo= priceService.getStockInfo(symbolAsArray, region, assetClass, currency);
-        BigDecimal marketPrice = stockInfo.get(symbol).getPrice();
+        BigDecimal marketPrice = fetchUnitPrice(instrument);
        BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
         // BigDecimal orderTotal = BigDecimal.valueOf(67); // TODO: Fix market price calculation
         if (orderTotal.compareTo(account.getCashBalance()) > 0) {
@@ -91,16 +83,34 @@ public class OrderService {
         // TODO: Better way of saving the account
         accountRepo.save(account);
 
-        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), order.getInstrument());
+        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
+        event.setAmount(marketPrice);
         OrderEvent saved = orderEventRepo.save(event);
         orderRepo.delete(order);
         return saved;
     }
 
+    private BigDecimal fetchUnitPrice(Instrument instrument) {
+        Quote quote = priceService.getInstrumentQuote(instrument);
+        if (quote == null || quote.getPrice() == null) {
+            throw new IllegalStateException("Price is unavailable for " + instrument.getSymbol());
+        }
+        return quote.getPrice();
+    }
+
+    // Null when the price feed is unavailable so listing orders doesn't fail
+    public BigDecimal getUnitPrice(Instrument instrument) {
+        try {
+            return fetchUnitPrice(instrument);
+        } catch (RuntimeException e) {
+            return null;
+        }
+    }
+
     public OrderEvent userCancelOrder(UUID orderId) {
         Order order = orderRepo.findById(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
-        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.USER_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument());
+        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.USER_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
         OrderEvent saved = orderEventRepo.save(event);
         orderRepo.delete(order);
         return saved;
@@ -109,7 +119,7 @@ public class OrderService {
     public OrderEvent systemCancelOrder(UUID orderId) {
         Order order = orderRepo.findById(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
-        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.SYSTEM_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument());
+        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.SYSTEM_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
         OrderEvent saved = orderEventRepo.save(event);
         orderRepo.delete(order);
         return saved;
