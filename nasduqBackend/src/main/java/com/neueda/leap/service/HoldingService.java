@@ -4,7 +4,6 @@ import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.Holding;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.entity.Investor;
-import com.neueda.leap.enums.Side;
 import com.neueda.leap.repo.AccountRepo;
 import com.neueda.leap.repo.HoldingRepo;
 import com.neueda.leap.repo.InstrumentRepo;
@@ -56,6 +55,23 @@ public class HoldingService {
             return saved;
         }
         return existing;
+    }
+
+    @Transactional
+    public void reduceHolding(UUID accountId, UUID instrumentId, int quantity) {
+        Holding holding = holdingRepo.findForUpdateByAccountAndInstrument(accountId, instrumentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not enough units to sell"));
+        if (holding.getQuantity() < quantity) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not enough units to sell");
+        }
+
+        int remainingQuantity = holding.getQuantity() - quantity;
+        if (remainingQuantity == 0) {
+            holdingRepo.delete(holding);
+        } else {
+            holding.setQuantity(remainingQuantity);
+            holdingRepo.save(holding);
+        }
     }
 
     private BigDecimal calculateAverageCost(Holding holding, Holding h) {

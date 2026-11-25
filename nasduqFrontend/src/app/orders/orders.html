@@ -21,7 +21,7 @@
 			<section class="success-card floating-message" role="status" aria-live="polite">
 				<div class="success-icon" aria-hidden="true">✓</div>
 				<div class="flex-grow-1">
-					<h3 class="h5 mb-1">Order submitted</h3>
+					<h3 class="h5 mb-1">{{ order.status === 'FILLED' ? 'Order executed' : 'Order submitted' }}</h3>
 					<p class="mb-2">The backend returned status <strong>{{ order.status }}</strong>.</p>
 					<div class="order-reference">Order ID: {{ order.orderId }}</div>
 					<a routerLink="/orders" class="success-link">View orders</a>
@@ -52,7 +52,7 @@
 									<ul class="guidance-list mb-0">
 										<li><span class="guidance-check" aria-hidden="true">✓</span><span>Prices can change at any time. The displayed price is an estimate and may differ from the execution price.</span></li>
 										<li><span class="guidance-check" aria-hidden="true">✓</span><span>The price may change after an order has been submitted.</span></li>
-										<li><span class="guidance-check" aria-hidden="true">✓</span><span>Orders placed outside market hours will be executed only after the market opens.</span></li>
+										<li><span class="guidance-check" aria-hidden="true">✓</span><span>The backend executes orders immediately using its current market quote; the final amount may differ from this estimate.</span></li>
 									</ul>
 								</section>
 							}
@@ -97,7 +97,7 @@
 												}
 											</div>
 											<div class="text-end">
-												<span class="price-label">Estimated total</span>
+												<span class="price-label">{{ side === 'SELL' ? 'Estimated proceeds' : 'Estimated purchase total' }}</span>
 												<strong class="price-value">{{ quote.price * quantity | currency: quote.currency : 'symbol' : '1.2-2' }}</strong>
 											</div>
 										</div>
@@ -113,6 +113,27 @@
 
 							<div class="col-12 col-lg-5">
 								<div class="order-action-panel">
+									<section class="mb-4 p-3 border rounded bg-body-tertiary" aria-label="Account balance and holdings">
+										<h4 class="h6 mb-3">Account snapshot</h4>
+										<div class="d-flex justify-content-between gap-3 mb-2">
+											<span class="text-body-secondary">Account balance</span>
+											<strong>
+												@if (accountBalanceLoading) { Loading… }
+												@else if (accountBalance !== null) { {{ accountBalance | currency: defaultCurrency }} }
+												@else { Unavailable }
+											</strong>
+										</div>
+										<div class="d-flex justify-content-between gap-3">
+											<span class="text-body-secondary">Units held</span>
+											<strong>
+												@if (!instrumentId) { Select an instrument }
+												@else if (holdingsLoading) { Loading… }
+												@else if (selectedInstrumentQuantity !== null) { {{ selectedInstrumentQuantity }} units }
+												@else { Unavailable }
+											</strong>
+										</div>
+									</section>
+
 									<fieldset class="mb-4">
 										<legend class="form-label">Side</legend>
 										<div class="side-picker" role="group" aria-label="Order side">
@@ -137,9 +158,6 @@
 												<span><strong>Sell</strong><small>Sell units</small></span>
 											</button>
 										</div>
-										@if (side === 'SELL') {
-											<div class="form-text sell-notice">Sell orders are accepted by the API contract, but sell execution is not yet implemented by the backend.</div>
-										}
 									</fieldset>
 
 									<div class="mb-4">
@@ -160,7 +178,7 @@
 									<button
 										class="btn btn-primary btn-lg submit-button w-100"
 										type="submit"
-										[disabled]="placingOrder || !orderForm.valid || !instrumentId || !selectedAccount"
+										[disabled]="placingOrder || !orderForm.valid || !instrumentId || !selectedAccount || !!orderReadinessMessage || !!orderValidationMessage"
 									>
 										@if (placingOrder) {
 											<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>
@@ -170,6 +188,11 @@
 											<span class="button-arrow" aria-hidden="true">→</span>
 										}
 									</button>
+									@if (orderValidationMessage; as message) {
+										<p class="mt-2 mb-0 text-danger" role="alert">{{ message }}</p>
+									} @else if (orderReadinessMessage; as message) {
+										<p class="mt-2 mb-0 text-body-secondary" aria-live="polite">{{ message }}</p>
+									}
 								</div>
 							</div>
 						</div>
