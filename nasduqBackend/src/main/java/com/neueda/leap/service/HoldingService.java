@@ -33,6 +33,7 @@ public class HoldingService {
 
     @Transactional
     public Holding addHolding(UUID accountId, Holding holding) {
+        // TODO: Make this work for sell orders as well, add tests
         Account account = verifyInvestorAccount(accountId);
         Instrument instrument = instrumentRepo.findById(holding.getInstrument().getInstrumentId())
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Instrument not found"));

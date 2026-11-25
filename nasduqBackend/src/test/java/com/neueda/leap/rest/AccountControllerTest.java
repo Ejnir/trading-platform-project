@@ -1,0 +1,117 @@
+package com.neueda.leap.rest;
+
+import com.neueda.leap.entity.Analyst;
+import com.neueda.leap.entity.Investor;
+import com.neueda.leap.entity.User;
+import com.neueda.leap.service.AccountService;
+import com.neueda.leap.service.CurrentUserProvider;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.UUID;
+import java.util.stream.Stream;
+
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(AccountController.class)
+class AccountControllerTest {
+
+    private final UUID USER = new UUID(6, 7);
+    private final UUID ACCOUNT = new UUID(7, 6);
+    private final UUID WRONG_ACCOUNT = new UUID(67, 7);
+
+    @Autowired
+    private MockMvc mockMvc;
+    @MockitoBean
+    private AccountService accountService;
+    @MockitoBean
+    private CurrentUserProvider currentUserProvider;
+
+    private Investor account;
+
+    @BeforeEach
+    void setUp() {
+        account = new Investor();
+        ReflectionTestUtils.setField(account, "accountId", ACCOUNT);
+        account.setAccountName("main");
+        account.setUser(new User(USER, "username", "pw", "email"));
+        when(currentUserProvider.getCurrentUserId()).thenReturn(USER);
+    }
+
+    @Test
+    void testGetAllAccounts() throws Exception {
+        when(accountService.getAccountsForUser(USER)).thenReturn(Stream.of(account));
+
+        mockMvc.perform(get("/accounts"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].accountId").value(ACCOUNT.toString()))
+                .andExpect(jsonPath("$[0].accountName").value("main"))
+                .andExpect(jsonPath("$[0].role").value("INVESTOR"));
+    }
+
+    @Test
+    void testGetAccountById() throws Exception {
+        when(accountService.getOwnedAccount(ACCOUNT, USER)).thenReturn(account);
+        when(accountService.getOwnedAccount(WRONG_ACCOUNT, USER))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        mockMvc.perform(get("/accounts/" + ACCOUNT))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.userId").value(USER.toString()));
+        mockMvc.perform(get("/accounts/" + WRONG_ACCOUNT))
+                .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void testAddAccount() throws Exception {
+        when(accountService.addAccount(any(Investor.class), eq(USER))).thenReturn(account);
+
+        mockMvc.perform(post("/accounts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accountName\":\"main\",\"role\":\"INVESTOR\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accountName").value("main"));
+    }
+
+    @Test
+    void testAddAnalystAccount() throws Exception {
+        Analyst analyst = new Analyst();
+        analyst.setAccountName("research");
+        analyst.setUser(account.getUser());
+        when(accountService.addAccount(any(Analyst.class), eq(USER))).thenReturn(analyst);
+
+        mockMvc.perform(post("/accounts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accountName\":\"research\",\"role\":\"ANALYST\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ANALYST"));
+    }
+
+    @Test
+    void testAddAccountInvalidBody() throws Exception {
+        mockMvc.perform(post("/accounts").contentType(MediaType.APPLICATION_JSON).content("{}"))
+                .andExpect(status().isBadRequest());
+    }
+
+    @Test
+    void testUnauthorized() throws Exception {
+        when(currentUserProvider.getCurrentUserId())
+                .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+
+        mockMvc.perform(get("/accounts")).andExpect(status().isUnauthorized());
+    }
+}
