@@ -28,3 +28,19 @@ FROM stock_exchanges e, companies c
 WHERE e.name = 'NASDAQ'
   AND c.name = 'Apple Inc'
   AND NOT EXISTS (SELECT 1 FROM instruments i WHERE i.symbol = 'AAPL' AND i.exchange_id = e.exchange_id);
+
+INSERT INTO markets (market_id, market_symbol)
+SELECT gen_random_uuid(), 'UK'
+WHERE NOT EXISTS (SELECT 1 FROM markets WHERE market_symbol = 'UK');
+
+INSERT INTO stock_exchanges (exchange_id, name, market_id, region, currency)
+SELECT gen_random_uuid(), 'LSE', m.market_id, 'UK', 'GBP'
+FROM markets m
+WHERE m.market_symbol = 'UK'
+  AND NOT EXISTS (SELECT 1 FROM stock_exchanges WHERE name = 'LSE');
+
+INSERT INTO instruments (instrument_id, exchange_id, symbol, asset_class, currency, tradable)
+SELECT gen_random_uuid(), e.exchange_id, 'HSBA', 'EQUITY', 'GBP', TRUE
+FROM stock_exchanges e
+WHERE e.name = 'LSE'
+  AND NOT EXISTS (SELECT 1 FROM instruments i WHERE i.symbol = 'HSBA' AND i.exchange_id = e.exchange_id);
