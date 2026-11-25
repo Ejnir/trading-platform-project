@@ -1,3 +1,4 @@
+import logging
 import re
 import threading
 import time
@@ -7,6 +8,7 @@ import yfinance as yf
 from fastapi import FastAPI, HTTPException, Query
 
 app = FastAPI(title="nasduq-uk-data-retrieval")
+logger = logging.getLogger("uvicorn.error")
 
 SYMBOL_PATTERN = re.compile(r"^[A-Z0-9]{1,10}\.L$")
 MAX_SYMBOLS = 50
@@ -108,12 +110,13 @@ def quotes(symbols: str = Query(..., description="Comma-separated, e.g. HSBA.L,A
             })
             any_success = True
         except Exception as exc:
+            logger.warning("Quote fetch failed for %s: %s", symbol, type(exc).__name__)
             results.append({
                 "symbol": symbol,
                 "source": "yfinance",
                 "stale": False,
                 "quote": None,
-                "error": {"code": "UNAVAILABLE", "message": str(exc), "details": None},
+                "error": {"code": "UNAVAILABLE", "message": "Quote unavailable", "details": None},
             })
 
     _record_batch(any_success)

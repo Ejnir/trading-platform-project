@@ -10,6 +10,8 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neueda.leap.DTOs.data.Quote;
 import com.neueda.leap.DTOs.data.QuoteResponse;
 import com.neueda.leap.DTOs.data.QuoteResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClientException;
@@ -27,6 +29,7 @@ import glide.api.models.commands.SetOptions.Expiry;
 @Service
 public class PriceService {
 
+    private static final Logger log = LoggerFactory.getLogger(PriceService.class);
     private final GlideClient valkey;
     private final DataRetrievalService dataRetrievalService;
     private final ObjectMapper objectMapper;
@@ -114,7 +117,6 @@ public class PriceService {
         try {
             for (String apiSymbol : apiSymbols) {
                 String cachedJson = valkey.get(apiSymbol).get();
-                System.out.println(apiSymbol + " cached=" + (cachedJson != null));
                 if (cachedJson == null) {
                     uncachedApiSymbols.add(apiSymbol);
                     continue;
@@ -138,7 +140,8 @@ public class PriceService {
                         ? dataRetrievalService.getUkItems(toFetch)
                         : dataRetrievalService.getItems(toFetch);
             } catch (RestClientException e) {
-                System.out.println("Quote source failed, serving stale cache: " + e.getMessage());
+                // The exception message can contain the request URL (and API key), so only the type is logged.
+                log.warn("Quote source failed ({}), serving stale cache", e.getClass().getSimpleName());
                 quotes.putAll(staleQuotes);
                 if (quotes.isEmpty()) {
                     throw e;

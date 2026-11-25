@@ -17,8 +17,8 @@ export class LoginController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  login(@Body() loginDto: LoginDto) {
-    return this.loginService.login(loginDto.username, loginDto.password);
+  login(@Body() loginDto: LoginDto, @Req() request: AuthenticatedRequest) {
+    return this.loginService.login(loginDto.username, loginDto.password, request.ip ?? 'unknown');
   }
 
   @Post('refresh')
