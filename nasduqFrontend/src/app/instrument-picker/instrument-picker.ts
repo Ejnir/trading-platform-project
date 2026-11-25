@@ -44,6 +44,7 @@ export class InstrumentPicker implements OnInit {
   selectedInstrument: TradableInstrument | null = null;
   selectedMarketId = '';
   searchTerm = '';
+  resultsOpen = false;
   marketsLoading = true;
   instrumentsLoading = false;
   marketsUnavailable = false;
@@ -53,7 +54,7 @@ export class InstrumentPicker implements OnInit {
   get filteredInstruments(): TradableInstrument[] {
     const query = this.searchTerm.trim().toLocaleLowerCase();
     if (!query) {
-      return [];
+      return this.instruments;
     }
 
     return this.instruments.filter((instrument) =>
@@ -87,6 +88,7 @@ export class InstrumentPicker implements OnInit {
     this.searchTerm = '';
     this.selectedInstrument = null;
     this.instrumentSelected.emit('');
+    this.resultsOpen = false;
     this.instruments = [];
     this.instrumentsUnavailable = false;
     this.instrumentsLoading = false;
@@ -123,12 +125,21 @@ export class InstrumentPicker implements OnInit {
   selectInstrument(instrument: TradableInstrument): void {
     this.selectedInstrument = instrument;
     this.searchTerm = '';
+    this.resultsOpen = false;
     this.instrumentSelected.emit(instrument.instrumentId);
   }
 
   changeInstrument(): void {
     this.selectedInstrument = null;
     this.searchTerm = '';
+    this.resultsOpen = false;
     this.instrumentSelected.emit('');
+  }
+
+  onResultsFocusOut(event: FocusEvent, searchControl: HTMLElement): void {
+    const nextTarget = event.relatedTarget;
+    if (!(nextTarget instanceof Node) || !searchControl.contains(nextTarget)) {
+      this.resultsOpen = false;
+    }
   }
 }

@@ -46,6 +46,16 @@ describe('Orders', () => {
     expect(component.selectedAccount?.accountName).toBe('Demo Investor');
   });
 
+  it('updates the quantity prompt with the selected order side', () => {
+    const quantityHelp = fixture.nativeElement.querySelector('#quantity + .form-text') as HTMLElement;
+    expect(quantityHelp.textContent).toContain('How many units would you like to buy?');
+
+    (fixture.nativeElement.querySelector('.sell-option') as HTMLButtonElement).click();
+    fixture.detectChanges();
+    expect((fixture.nativeElement.querySelector('#quantity + .form-text') as HTMLElement).textContent)
+      .toContain('How many units would you like to sell?');
+  });
+
   it('toggles the order disclaimer from the information button', () => {
     const infoButton = fixture.nativeElement.querySelector('.info-toggle') as HTMLButtonElement;
     expect(infoButton.getAttribute('aria-expanded')).toBe('false');
