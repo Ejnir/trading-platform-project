@@ -1,0 +1,89 @@
+package com.neueda.leap.service;
+
+import com.neueda.leap.DTOs.InstrumentPriceResponse;
+import com.neueda.leap.DTOs.data.Quote;
+import com.neueda.leap.entity.Instrument;
+import com.neueda.leap.repo.InstrumentRepo;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+public class InstrumentPriceServiceTest {
+
+    private final UUID INSTRUMENT = new UUID(6767, 6767);
+    private final UUID WRONG_INSTRUMENT = new UUID(67, 7);
+
+    @Mock
+    private InstrumentRepo instrumentRepo;
+    @Mock
+    private PriceService priceService;
+
+    private Instrument instrument;
+    private InstrumentPriceService instrumentPriceService;
+
+    @BeforeEach
+    void setUp() {
+        instrument = new Instrument();
+        instrument.setInstrumentId(INSTRUMENT);
+        instrumentPriceService = new InstrumentPriceService(instrumentRepo, priceService);
+    }
+
+    private HttpStatus statusOf(UUID id) {
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> instrumentPriceService.getPrice(id));
+        return HttpStatus.valueOf(e.getStatusCode().value());
+    }
+
+    @Test
+    void testGetPrice() {
+        Instant asOf = Instant.parse("2026-01-01T00:00:00Z");
+        Quote quote = new Quote();
+        quote.setPrice(new BigDecimal("150.25"));
+        quote.setCurrency("USD");
+        quote.setAsOf(asOf);
+        when(instrumentRepo.findById(INSTRUMENT)).thenReturn(Optional.of(instrument));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+
+        assertEquals(new InstrumentPriceResponse(new BigDecimal("150.25"), "USD", asOf),
+                instrumentPriceService.getPrice(INSTRUMENT));
+        assertEquals(HttpStatus.NOT_FOUND, statusOf(WRONG_INSTRUMENT));
+    }
+
+    @Test
+    void testGetPriceUnavailableWhenQuoteMissing() {
+        when(instrumentRepo.findById(INSTRUMENT)).thenReturn(Optional.of(instrument));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(null);
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, statusOf(INSTRUMENT));
+    }
+
+    @Test
+    void testGetPriceUnavailableWhenQuoteHasNoPrice() {
+        when(instrumentRepo.findById(INSTRUMENT)).thenReturn(Optional.of(instrument));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(new Quote());
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, statusOf(INSTRUMENT));
+    }
+
+    @Test
+    void testGetPriceUnavailableWhenPriceServiceFails() {
+        when(instrumentRepo.findById(INSTRUMENT)).thenReturn(Optional.of(instrument));
+        when(priceService.getInstrumentQuote(instrument)).thenThrow(new IllegalStateException("valkey down"));
+
+        assertEquals(HttpStatus.SERVICE_UNAVAILABLE, statusOf(INSTRUMENT));
+    }
+}

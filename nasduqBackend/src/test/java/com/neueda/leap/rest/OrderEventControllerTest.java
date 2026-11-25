@@ -1,0 +1,82 @@
+package com.neueda.leap.rest;
+
+import com.neueda.leap.entity.Account;
+import com.neueda.leap.entity.Investor;
+import com.neueda.leap.entity.OrderEvent;
+import com.neueda.leap.service.AccountService;
+import com.neueda.leap.service.CurrentUserProvider;
+import com.neueda.leap.service.OrderEventService;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Stream;
+
+import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+@WebMvcTest(OrderEventController.class)
+class OrderEventControllerTest {
+
+    private final UUID USER = new UUID(6, 7);
+    private final UUID ACCOUNT = new UUID(7, 6);
+    private final UUID WRONG_ACCOUNT = new UUID(67, 7);
+
+    @Autowired
+    private MockMvc mockMvc;
+    @MockitoBean
+    private OrderEventService orderEventService;
+    @MockitoBean
+    private AccountService accountService;
+    @MockitoBean
+    private CurrentUserProvider currentUserProvider;
+
+    private Account account;
+
+    @BeforeEach
+    void setUp() {
+        account = new Investor();
+        ReflectionTestUtils.setField(account, "accountId", ACCOUNT);
+        when(currentUserProvider.getCurrentUserId()).thenReturn(USER);
+    }
+
+    @Test
+    void testGetOrderEventsForAllUserAccounts() throws Exception {
+        when(accountService.getAccountsForUser(USER)).thenReturn(Stream.of(account));
+        when(orderEventService.getOrderEventsByAccountId(ACCOUNT))
+                .thenReturn(List.of(new OrderEvent(), new OrderEvent()));
+
+        mockMvc.perform(get("/order-events"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(2));
+    }
+
+    @Test
+    void testGetOrderEventsForOneAccount() throws Exception {
+        when(accountService.getOwnedAccount(ACCOUNT, USER)).thenReturn(account);
+        when(orderEventService.getOrderEventsByAccountId(ACCOUNT)).thenReturn(List.of(new OrderEvent()));
+
+        mockMvc.perform(get("/order-events").param("accountId", ACCOUNT.toString()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(1));
+    }
+
+    @Test
+    void testGetOrderEventsForUnownedAccount() throws Exception {
+        when(accountService.getOwnedAccount(WRONG_ACCOUNT, USER))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+
+        mockMvc.perform(get("/order-events").param("accountId", WRONG_ACCOUNT.toString()))
+                .andExpect(status().isNotFound());
+    }
+}
