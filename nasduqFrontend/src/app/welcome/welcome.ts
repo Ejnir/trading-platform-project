@@ -6,11 +6,12 @@ import {
   bootstrapWallet2,
   bootstrapClockHistory,
   bootstrapBarChartLine,
+  bootstrapPeople,
 } from '@ng-icons/bootstrap-icons';
 
 @Component({
   imports: [RouterLink, NgIcon],
-  providers: [provideIcons({ bootstrapGraphUp, bootstrapWallet2, bootstrapClockHistory, bootstrapBarChartLine })],
+  providers: [provideIcons({ bootstrapGraphUp, bootstrapWallet2, bootstrapClockHistory, bootstrapBarChartLine, bootstrapPeople })],
   selector: 'app-welcome',
   styleUrl: './welcome.css',
   templateUrl: './welcome.html',
@@ -36,6 +37,11 @@ export class Welcome {
       icon: 'bootstrapClockHistory',
       title: 'Track orders',
       description: 'Review pending, filled and past orders with a clear history.',
+    },
+    {
+      icon: 'bootstrapPeople',
+      title: 'Manage multiple accounts',
+      description: 'Keep separate accounts for different goals, each with its own holdings and orders.',
     },
   ];
 }
