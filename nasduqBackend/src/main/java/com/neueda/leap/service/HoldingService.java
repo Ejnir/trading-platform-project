@@ -76,10 +76,10 @@ public class HoldingService {
     }
 
     // Weighted average of the existing holding (before its quantity is updated) and the newly bought units
-    private BigDecimal calculateAverageCost(Holding holding, Holding h) {
-        BigDecimal existingValue = h.getAverageCost().multiply(BigDecimal.valueOf(h.getQuantity()));
-        BigDecimal addedValue = holding.getAverageCost().multiply(BigDecimal.valueOf(holding.getQuantity()));
-        int totalQuantity = h.getQuantity() + holding.getQuantity();
+    private BigDecimal calculateAverageCost(Holding newHolding, Holding prevHolding) {
+        BigDecimal existingValue = prevHolding.getAverageCost().multiply(BigDecimal.valueOf(prevHolding.getQuantity()));
+        BigDecimal addedValue = newHolding.getAverageCost().multiply(BigDecimal.valueOf(newHolding.getQuantity()));
+        int totalQuantity = prevHolding.getQuantity() + newHolding.getQuantity();
         return existingValue.add(addedValue).divide(BigDecimal.valueOf(totalQuantity), 4, RoundingMode.HALF_UP);
     }
 
