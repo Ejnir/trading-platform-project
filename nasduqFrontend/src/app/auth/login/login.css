@@ -2,7 +2,8 @@
     display: flex;
     justify-content: center;
     align-items: center;
-    min-height: calc(100vh - 74px);
+    min-height: calc(100vh - 86px);
+    min-height: calc(100dvh - 86px);
     padding: 1.5rem;
     background:
         radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.13), transparent 28rem),
@@ -162,4 +163,26 @@ button[type="submit"]:focus-visible {
 :host-context([data-bs-theme="dark"]) .error {
     color: #ea868f;
     background: rgba(220, 53, 69, 0.15);
+}
+
+@media (max-height: 700px) {
+    .login-container {
+        padding-block: 0.75rem;
+    }
+
+    .login-card {
+        padding: 1.25rem;
+    }
+
+    .subtitle {
+        margin-bottom: 1rem;
+    }
+
+    .form-group {
+        margin-bottom: 0.75rem;
+    }
+
+    .switch-link {
+        margin-top: 0.9rem;
+    }
 }
