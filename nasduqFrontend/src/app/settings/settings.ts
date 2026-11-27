@@ -2,6 +2,7 @@ import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { AuthService, UserSettings } from '../auth/auth.service';
+import { ThemePreferenceService } from '../theme-preference.service';
 
 interface MarketOption {
   marketId: string;
@@ -18,6 +19,7 @@ export class Settings implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
+  readonly themePreference = inject(ThemePreferenceService);
 
   readonly currencies = ['USD', 'GBP', 'INR'];
   markets: MarketOption[] = [];
