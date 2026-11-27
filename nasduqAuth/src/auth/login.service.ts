@@ -17,6 +17,7 @@ import { DRIZZLE, type Database } from '../db/db.module';
 import { users, accounts, userSettings } from '../db/schema';
 import { getJwtSecret } from './jwt-secret';
 import type { ChangePasswordDto, UpdateProfileDto, UpdateSettingsDto } from './profile.dto';
+import { LoginAttemptsService } from './login-attempts.service';
 import type { RegisterDto } from './register.dto';
 
 export const TOKEN_TTL_SECONDS = 30;
@@ -29,7 +30,10 @@ export class LoginService {
   // Compared when the user is unknown so response time doesn't reveal whether an account exists.
   private readonly dummyHash = hashSync('not-a-real-password', 10);
 
-  constructor(@Inject(DRIZZLE) private readonly db: Database) {}
+  constructor(
+    @Inject(DRIZZLE) private readonly db: Database,
+    private readonly attempts: LoginAttemptsService,
+  ) {}
 
   async register({ username, email, password }: RegisterDto): Promise<TokenResponse> {
     const passwordHash = await hash(password, 10);
@@ -206,7 +210,20 @@ export class LoginService {
     }
   }
 
-  async login(username: string, password: string): Promise<TokenResponse> {
+  // Strips control characters and truncates so user input can't forge log lines.
+  private safe(value: string): string {
+    return JSON.stringify(value.replace(/[\x00-\x1f\x7f]/g, '').slice(0, 64));
+  }
+
+  async login(username: string, password: string, ip: string): Promise<TokenResponse> {
+    const who = `username=${this.safe(username)} ip=${this.safe(ip)}`;
+    try {
+      this.attempts.assertNotLocked(ip, username);
+    } catch (err) {
+      this.logger.warn(`Login blocked (locked out) ${who}`);
+      throw err;
+    }
+
     let user: { username: string; passwordHash: string } | undefined;
     try {
       [user] = await this.db
@@ -219,9 +236,23 @@ export class LoginService {
 
     const valid = await compare(password, user?.passwordHash ?? this.dummyHash);
     if (!user || !valid) {
+      const result = this.attempts.recordFailure(ip, username);
+      const reason = user ? 'bad password' : 'unknown user';
+      this.logger.warn(`Login failed (${reason}) ${who}`);
+      if (result.lockedForSeconds) {
+        this.logger.warn(`Login lock started for ${result.lockedForSeconds}s ${who}`);
+        throw this.attempts.lockedException(result.lockedForSeconds);
+      }
+      if (this.attempts.shouldWarn(result.remaining)) {
+        throw new UnauthorizedException(
+          `Invalid username or password. Warning: ${result.remaining} attempt${result.remaining === 1 ? '' : 's'} remaining before login is temporarily locked.`,
+        );
+      }
       throw new UnauthorizedException('Invalid username or password.');
     }
 
+    this.attempts.recordSuccess(ip, username);
+    this.logger.log(`Login succeeded ${who}`);
     return this.issueToken(user.username);
   }
 
@@ -234,7 +265,9 @@ export class LoginService {
     if (code === '23505') {
       return new ConflictException('An account with that username or email already exists.');
     }
-    this.logger.error('Database error', err instanceof Error ? err.stack : String(err));
+    // Driver errors embed the failed query and its parameters, so the message and stack are not logged.
+    const dbCode = code ?? 'unknown';
+    this.logger.error(`Database error (${err instanceof Error ? err.constructor.name : typeof err}, code=${dbCode})`);
     return new ServiceUnavailableException('The service is temporarily unavailable. Please try again later.');
   }
 
