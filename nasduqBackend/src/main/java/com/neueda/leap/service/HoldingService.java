@@ -14,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -32,7 +33,6 @@ public class HoldingService {
 
     @Transactional
     public Holding addHolding(UUID accountId, Holding holding) {
-        // TODO: Make this work for sell orders as well, add tests
         Account account = verifyInvestorAccount(accountId);
         Instrument instrument = instrumentRepo.findById(holding.getInstrument().getInstrumentId())
                         .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Instrument not found"));
@@ -43,8 +43,8 @@ public class HoldingService {
         for (Holding h : holdings) {
             if (h.getInstrument().getInstrumentId().equals(instrument.getInstrumentId())) {
                 // Add the holding's quantity to the existing holding and calculate a new average price
-                h.setQuantity(h.getQuantity() + holding.getQuantity());
                 h.setAverageCost(calculateAverageCost(holding, h));
+                h.setQuantity(h.getQuantity() + holding.getQuantity());
                 existing = holdingRepo.save(h);
                 newHolding = false;
             }
@@ -75,8 +75,12 @@ public class HoldingService {
         }
     }
 
-    private BigDecimal calculateAverageCost(Holding holding, Holding h) {
-        return BigDecimal.ONE; //TODO: Complete average cost function
+    // Weighted average of the existing holding (before its quantity is updated) and the newly bought units
+    private BigDecimal calculateAverageCost(Holding newHolding, Holding prevHolding) {
+        BigDecimal existingValue = prevHolding.getAverageCost().multiply(BigDecimal.valueOf(prevHolding.getQuantity()));
+        BigDecimal addedValue = newHolding.getAverageCost().multiply(BigDecimal.valueOf(newHolding.getQuantity()));
+        int totalQuantity = prevHolding.getQuantity() + newHolding.getQuantity();
+        return existingValue.add(addedValue).divide(BigDecimal.valueOf(totalQuantity), 4, RoundingMode.HALF_UP);
     }
 
     private Account verifyInvestorAccount(UUID accountId) {
