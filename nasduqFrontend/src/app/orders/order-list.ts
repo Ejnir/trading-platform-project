@@ -4,6 +4,7 @@ import { ChangeDetectorRef, Component, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, TimeoutError, timeout } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
+import { Footer } from '../footer/footer';
 
 interface OrderRow {
   orderId: string;
@@ -29,7 +30,7 @@ interface OrderEventRow {
 }
 
 @Component({
-  imports: [RouterLink, DatePipe],
+  imports: [RouterLink, DatePipe, Footer],
   selector: 'app-order-list',
   styleUrl: './orders.css',
   templateUrl: './order-list.html',
