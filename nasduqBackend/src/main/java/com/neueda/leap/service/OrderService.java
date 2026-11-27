@@ -56,7 +56,7 @@ public class OrderService {
         return order;
     }
 
-    private void executeOrder(Order order) {
+    public OrderEvent executeOrder(Order order) {
         Investor account = (Investor) order.getAccount();
         Instrument instrument = order.getInstrument();
         BigDecimal marketPrice = fetchUnitPrice(instrument);
@@ -83,8 +83,8 @@ public class OrderService {
         order.setStatus(OrderStatus.FILLED);
         OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), instrument, account);
         event.setAmount(orderTotal);
-        orderEventRepo.save(event);
         orderRepo.delete(order);
+        return orderEventRepo.save(event);
     }
 
     private BigDecimal fetchUnitPrice(Instrument instrument) {

@@ -111,15 +111,13 @@ public class OrderServiceTest {
 
     @Test
     void testExecuteOrder() {
-        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
-        when(accountRepo.getReferenceById(ACCOUNT)).thenReturn(account);
         when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
         when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
 
         OrderEvent event = orderService.executeOrder(order);
 
         assertEquals(OrderStatus.FILLED, event.getStatus());
-        assertEquals(new BigDecimal("10"), event.getAmount());
+        assertEquals(new BigDecimal("50"), event.getAmount());
         assertEquals(new BigDecimal("950"), account.getCashBalance());
         verify(holdingService).addHolding(any(UUID.class), any());
         verify(accountRepo).save(account);
@@ -129,7 +127,6 @@ public class OrderServiceTest {
     @Test
     void testExecuteOrderNotEnoughMoney() {
         account.setCashBalance(new BigDecimal("49"));
-        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
         when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
 
         assertThrows(ResponseStatusException.class, () -> orderService.executeOrder(order));
@@ -140,7 +137,6 @@ public class OrderServiceTest {
 
     @Test
     void testExecuteOrderPriceUnavailable() {
-        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
         when(priceService.getInstrumentQuote(instrument)).thenReturn(null);
 
         assertThrows(IllegalStateException.class, () -> orderService.executeOrder(order));
@@ -149,10 +145,8 @@ public class OrderServiceTest {
     @Test
     void testPlaceOrder() {
         when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
-        when(accountRepo.getReferenceById(ACCOUNT)).thenReturn(account);
         when(instrumentRepo.findById(INSTRUMENT)).thenReturn(Optional.of(instrument));
         when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
-        when(orderRepo.save(order)).thenReturn(order);
         when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
         Order newOrder = order;
 
