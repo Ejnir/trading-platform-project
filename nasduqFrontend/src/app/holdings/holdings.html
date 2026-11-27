@@ -1,1 +1,57 @@
-<p>holdings works!</p>
+<main class="holdings-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+	<div class="holdings-shell mx-auto">
+		<header class="mb-4">
+			<p class="eyebrow mb-2">PORTFOLIO</p>
+			<h2 class="mb-2">Holdings</h2>
+			<p class="text-body-secondary mb-0">Your individual investment positions for the selected account.</p>
+		</header>
+
+		@if (!selectedAccount) {
+			<div class="holdings-card">No account is selected. Choose an account from the header menu to view its holdings.</div>
+		}
+
+		@if (errorMessage) {
+			<div class="alert alert-danger" role="alert">{{ errorMessage }}</div>
+		}
+
+		@if (loading) {
+			<div class="holdings-card" role="status" aria-live="polite">Loading holdings…</div>
+		}
+
+		@if (loaded) {
+			<section class="holdings-card" aria-labelledby="holdings-title">
+				<h3 id="holdings-title" class="h5 mb-3">Positions</h3>
+				@if (!rows.length) {
+					<p class="text-body-secondary mb-0">This account has no holdings.</p>
+				} @else {
+					<div class="table-responsive">
+						<table class="table align-middle mb-0">
+							<thead>
+								<tr>
+									<th scope="col">Symbol</th>
+									<th scope="col">Instrument</th>
+									<th scope="col">Name</th>
+									<th scope="col" class="text-end">Quantity</th>
+									<th scope="col" class="text-end">Current price</th>
+									<th scope="col" class="text-end">Market value</th>
+								</tr>
+							</thead>
+							<tbody>
+								@for (row of rows; track row.holdingId) {
+									<tr>
+										<td><strong>{{ row.instrumentSymbol }}</strong></td>
+										<td>{{ row.assetClass ?? '—' }}</td>
+										<td>{{ row.companyName ?? '—' }}</td>
+										<td class="text-end">{{ row.quantity }}</td>
+										<td class="text-end">{{ row.price | currency: row.currency }}</td>
+										<td class="text-end">{{ row.marketValue | currency: row.currency }}</td>
+									</tr>
+								}
+							</tbody>
+						</table>
+					</div>
+				}
+			</section>
+		}
+	</div>
+</main>
