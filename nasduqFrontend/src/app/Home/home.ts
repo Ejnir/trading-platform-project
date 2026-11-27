@@ -1,8 +1,9 @@
 import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
+import { Footer } from '../footer/footer';
 
 @Component({
-  imports: [CommonModule],
+  imports: [CommonModule, Footer],
   standalone: true,
   selector: 'app-home',
   styleUrls: ['./home.css'],

@@ -1,0 +1,42 @@
+/* The host reserves space so the fixed footer never covers page content. */
+:host {
+  display: block;
+  height: 10rem;
+}
+
+.app-footer {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1030;
+  max-height: 9.5rem;
+  overflow-y: auto;
+  background: var(--bs-body-bg);
+  color: #1b2b1d;
+  font-size: 0.875rem;
+}
+
+.stories {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.story {
+  padding: 0 1rem;
+}
+
+.story:not(:first-child) {
+  border-left: 1px solid var(--bs-border-color);
+}
+
+@media (max-width: 767.98px) {
+  .stories {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 0.75rem;
+  }
+
+  .story:nth-child(odd) {
+    border-left: 0;
+  }
+}
