@@ -1,0 +1,26 @@
+<main class="welcome-page">
+    <section class="hero" aria-labelledby="welcome-title">
+        <p class="eyebrow">NASDUQ</p>
+        <h2 id="welcome-title">Welcome to NasDuq</h2>
+        <p class="lead-copy">Invest with confidence. Trade, manage your portfolio and follow the markets from a single, simple platform.</p>
+        <div class="actions">
+            <a routerLink="/register" class="btn btn-primary btn-lg">Get started</a>
+            <a routerLink="/login" class="btn btn-outline-primary btn-lg">Sign in</a>
+        </div>
+    </section>
+
+    <section class="features" aria-labelledby="features-title">
+        <h3 id="features-title" class="features-title">Everything you need to invest</h3>
+        <ul class="feature-list">
+            @for (feature of features; track feature.title) {
+                <li class="feature-card">
+                    <span class="feature-icon" aria-hidden="true">
+                        <ng-icon [name]="feature.icon" size="1.5em"></ng-icon>
+                    </span>
+                    <h4>{{ feature.title }}</h4>
+                    <p>{{ feature.description }}</p>
+                </li>
+            }
+        </ul>
+    </section>
+</main>

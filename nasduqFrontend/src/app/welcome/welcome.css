@@ -1,0 +1,144 @@
+.welcome-page {
+    min-height: calc(100vh - 74px);
+    padding: clamp(1.5rem, 4vw, 3rem) 1.5rem;
+    color: #17241a;
+    background:
+        radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.13), transparent 28rem),
+        #f6f8f5;
+}
+
+.hero {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: 2rem 0;
+    text-align: center;
+}
+
+.eyebrow {
+    margin: 0 0 0.5rem;
+    color: #2d6a20;
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+}
+
+.hero h2 {
+    margin: 0 0 1rem;
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 750;
+    letter-spacing: -0.045em;
+}
+
+.lead-copy {
+    margin: 0 auto 2rem;
+    max-width: 36rem;
+    color: #3f4b42;
+    font-size: 1.1rem;
+    line-height: 1.6;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+.features {
+    max-width: 62rem;
+    margin: 1.5rem auto 0;
+}
+
+.features-title {
+    margin: 0 0 1.25rem;
+    text-align: center;
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+
+.feature-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.feature-card {
+    padding: 1.4rem;
+    background: #fff;
+    border: 1px solid #e8ede7;
+    border-radius: 1.2rem;
+    box-shadow: 0 14px 40px rgba(30, 55, 32, 0.055);
+}
+
+.feature-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-bottom: 0.9rem;
+    color: #245a1a;
+    background: #d7e7d4;
+    border-radius: 0.8rem;
+}
+
+.feature-card h4 {
+    margin: 0 0 0.4rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.feature-card p {
+    margin: 0;
+    color: #3f4b42;
+    line-height: 1.55;
+}
+
+.welcome-page a:focus-visible {
+    outline: 3px solid #17241a;
+    outline-offset: 2px;
+}
+
+:host-context([data-bs-theme="dark"]) .welcome-page {
+    color: #e6efe5;
+    background:
+        radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.08), transparent 28rem),
+        #101510;
+}
+
+:host-context([data-bs-theme="dark"]) .eyebrow {
+    color: #8bdb7c;
+}
+
+:host-context([data-bs-theme="dark"]) .lead-copy,
+:host-context([data-bs-theme="dark"]) .feature-card p {
+    color: #b9c7b9;
+}
+
+:host-context([data-bs-theme="dark"]) .feature-card {
+    background: #182018;
+    border-color: #2a372a;
+    box-shadow: none;
+}
+
+:host-context([data-bs-theme="dark"]) .feature-icon {
+    color: #8bdb7c;
+    background: #0d2b09;
+}
+
+:host-context([data-bs-theme="dark"]) .welcome-page a:focus-visible {
+    outline-color: #dbca72;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .feature-card {
+        transition: transform 0.15s ease;
+    }
+
+    .feature-card:hover {
+        transform: translateY(-2px);
+    }
+}

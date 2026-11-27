@@ -8,6 +8,11 @@ export const authGuard: CanActivateFn = () => {
   return auth.isLoggedIn() ? true : inject(Router).createUrlTree(['/login']);
 };
 
+export const guestGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.isLoggedIn() ? inject(Router).createUrlTree(['/dashboard']) : true;
+};
+
 // Users must have an account before using the app; otherwise they're asked to create one.
 export const hasAccountGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
