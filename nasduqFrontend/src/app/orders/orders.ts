@@ -4,8 +4,8 @@ import { ChangeDetectorRef, Component, OnInit, effect, inject } from '@angular/c
 import { FormsModule } from '@angular/forms';
 import { TimeoutError, timeout } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
-import { RouterLink } from '@angular/router';
-import { InstrumentPicker } from '../instrument-picker/instrument-picker';
+import { ActivatedRoute, RouterLink } from '@angular/router';
+import { InstrumentPicker, TradableInstrument } from '../instrument-picker/instrument-picker';
 
 type OrderSide = 'BUY' | 'SELL';
 
@@ -45,6 +45,7 @@ export class Orders implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
   private readonly requestTimeoutMs = 30000;
   private readonly uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -57,6 +58,7 @@ export class Orders implements OnInit {
   }
 
   instrumentId = '';
+  initialInstrument: TradableInstrument | null = null;
   side: OrderSide = 'BUY';
   quantity = 1;
   placingOrder = false;
@@ -134,6 +136,7 @@ export class Orders implements OnInit {
   }
 
   ngOnInit(): void {
+    this.applyRoutePreselection();
     this.auth.getSettings().subscribe({
       next: (settings) => {
         this.defaultMarketId = settings.defaultMarketId ?? '';
@@ -146,6 +149,29 @@ export class Orders implements OnInit {
         this.cdr.markForCheck();
       },
     });
+  }
+
+  // Holdings links here with the instrument and side already chosen.
+  private applyRoutePreselection(): void {
+    const params = this.route.snapshot.queryParamMap;
+    const instrumentId = params.get('instrumentId')?.trim() ?? '';
+    if (!this.uuidPattern.test(instrumentId)) {
+      return;
+    }
+    const side = params.get('side');
+    if (side === 'BUY' || side === 'SELL') {
+      this.side = side;
+    }
+    this.initialInstrument = {
+      instrumentId,
+      symbol: params.get('symbol') ?? '',
+      exchangeName: params.get('exchangeName') ?? '',
+      companyName: params.get('companyName'),
+      assetClass: params.get('assetClass') ?? '',
+      currency: '',
+      latestPrice: null,
+    };
+    this.onInstrumentSelected(instrumentId);
   }
 
   placeOrder(): void {

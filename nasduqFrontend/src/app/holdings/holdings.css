@@ -16,3 +16,23 @@
 	padding: 1.25rem;
 	margin-bottom: 1.5rem;
 }
+
+.summary-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 1rem;
+}
+
+.summary-grid .holdings-card {
+	margin-bottom: 1.5rem;
+}
+
+.summary-label {
+	font-size: 0.8rem;
+	color: var(--bs-secondary-color);
+}
+
+.summary-value {
+	font-size: 1.35rem;
+	font-weight: 600;
+}

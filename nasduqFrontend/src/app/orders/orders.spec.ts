@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
 import { Orders } from './orders';
 
@@ -152,5 +152,46 @@ describe('Orders', () => {
     const submit = fixture.nativeElement.querySelector('.submit-button') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('.order-action-panel .text-danger')?.textContent).toContain('You have 5 units available to sell');
+  });
+});
+
+describe('Orders opened from holdings', () => {
+  const accountId = 'c0a80123-4567-489a-8abc-1234567890ab';
+  const instrumentId = 'd0a80123-4567-489a-8abc-1234567890ab';
+
+  it('preselects the instrument and side from the query params', async () => {
+    await TestBed.configureTestingModule({
+      imports: [Orders],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            snapshot: { queryParamMap: convertToParamMap({ instrumentId, side: 'SELL', symbol: 'AAPL', companyName: 'Apple Inc.', assetClass: 'STOCK', exchangeName: 'NASDAQ' }) },
+          },
+        },
+      ],
+    }).compileComponents();
+    const httpTesting = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+    auth.accounts.set([{ accountId, accountName: 'Demo Investor', role: 'INVESTOR', status: 'ACTIVE' }]);
+    auth.selectedAccountId.set(accountId);
+
+    const fixture = TestBed.createComponent(Orders);
+    fixture.detectChanges();
+    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 1000 });
+    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([]);
+    httpTesting.expectOne(`/instruments/${instrumentId}/price`).flush({ price: 10, currency: 'USD', asOf: null });
+    httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: null });
+    fixture.detectChanges();
+    httpTesting.expectOne('/markets').flush([]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.side).toBe('SELL');
+    expect(fixture.componentInstance.instrumentId).toBe(instrumentId);
+    expect((fixture.nativeElement.querySelector('.instrument-symbol') as HTMLElement).textContent).toBe('AAPL');
+    httpTesting.verify();
   });
 });
