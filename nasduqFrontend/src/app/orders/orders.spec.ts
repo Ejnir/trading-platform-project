@@ -30,7 +30,7 @@ describe('Orders', () => {
     component = fixture.componentInstance;
     fixture.detectChanges();
     httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 1000, buyingPower: 1000 });
-    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, quantity: 5 }]);
+    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, marketId, quantity: 5 }]);
     httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: marketId });
     fixture.detectChanges();
     httpTesting.expectOne('/markets').flush([{ marketId, marketSymbol: 'US' }]);
@@ -73,8 +73,8 @@ describe('Orders', () => {
   });
 
   it('sends the order-create contract to the selected account', () => {
-    component.onInstrumentSelected(instrumentId);
-    const priceRequest = httpTesting.expectOne(`/markets/instruments/${instrumentId}/price`);
+    component.onInstrumentSelected({ instrumentId, marketId });
+    const priceRequest = httpTesting.expectOne(`/markets/${marketId}/instruments/${instrumentId}/price`);
     expect(priceRequest.request.method).toBe('GET');
     priceRequest.flush({ price: 123.45, currency: 'USD', asOf: '2026-11-17T00:00:00Z' });
     expect(component.instrumentPrice?.price).toBe(123.45);
@@ -97,12 +97,12 @@ describe('Orders', () => {
     });
     expect(component.placedOrder?.status).toBe('FILLED');
     httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 629.65, buyingPower: 629.65 });
-    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, quantity: 8 }]);
+    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, marketId, quantity: 8 }]);
   });
 
   it('sends a sell order to the selected account and reports execution', () => {
-    component.onInstrumentSelected(instrumentId);
-    httpTesting.expectOne(`/markets/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
+    component.onInstrumentSelected({ instrumentId, marketId });
+    httpTesting.expectOne(`/markets/${marketId}/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
     component.side = 'SELL';
     component.quantity = 2;
 
@@ -123,7 +123,7 @@ describe('Orders', () => {
     expect(component.placedOrder?.side).toBe('SELL');
     expect(component.placedOrder?.status).toBe('FILLED');
     httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 1246.9, buyingPower: 1246.9 });
-    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, quantity: 3 }]);
+    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, marketId, quantity: 3 }]);
   });
 
   it('does not show sell validation before an instrument is selected', () => {
@@ -135,8 +135,8 @@ describe('Orders', () => {
   });
 
   it('blocks a buy that exceeds the account balance with an explanation', () => {
-    component.onInstrumentSelected(instrumentId);
-    httpTesting.expectOne(`/markets/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
+    component.onInstrumentSelected({ instrumentId, marketId });
+    httpTesting.expectOne(`/markets/${marketId}/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
     component.side = 'BUY';
     component.quantity = 9;
     fixture.detectChanges();
@@ -147,8 +147,8 @@ describe('Orders', () => {
   });
 
   it('blocks a sell quantity above the units held with an explanation', () => {
-    component.onInstrumentSelected(instrumentId);
-    httpTesting.expectOne(`/markets/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
+    component.onInstrumentSelected({ instrumentId, marketId });
+    httpTesting.expectOne(`/markets/${marketId}/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
     component.side = 'SELL';
     component.quantity = 6;
     fixture.detectChanges();

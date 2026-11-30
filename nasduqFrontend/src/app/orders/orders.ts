@@ -58,6 +58,7 @@ export class Orders implements OnInit {
   }
 
   instrumentId = '';
+  instrumentMarketId = '';
   side: OrderSide = 'BUY';
   quantity = 1;
   placingOrder = false;
@@ -195,8 +196,10 @@ export class Orders implements OnInit {
       });
   }
 
-  onInstrumentSelected(instrumentId: string): void {
+  onInstrumentSelected(selection: { instrumentId: string; marketId: string } | null): void {
+    const instrumentId = selection?.instrumentId ?? '';
     this.instrumentId = instrumentId;
+    this.instrumentMarketId = selection?.marketId ?? '';
     this.instrumentPrice = null;
     this.instrumentPriceError = '';
     this.loadingInstrumentPrice = false;
@@ -208,7 +211,7 @@ export class Orders implements OnInit {
 
     this.loadingInstrumentPrice = true;
     this.http
-      .get<InstrumentPriceResponse>(`/markets/instruments/${encodeURIComponent(instrumentId)}/price`)
+      .get<InstrumentPriceResponse>(`/markets/${encodeURIComponent(this.instrumentMarketId)}/instruments/${encodeURIComponent(instrumentId)}/price`)
       .pipe(timeout({ first: this.requestTimeoutMs }))
       .subscribe({
         next: (price) => {
