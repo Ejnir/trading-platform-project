@@ -3,6 +3,7 @@ package com.neueda.leap.rest;
 import com.neueda.leap.entity.Holding;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.entity.Investor;
+import com.neueda.leap.entity.Market;
 import com.neueda.leap.entity.StockExchange;
 import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
@@ -51,6 +52,7 @@ class HoldingControllerTest {
         account.setAccountName("main");
         StockExchange exchange = new StockExchange();
         exchange.setName("NASDAQ");
+        exchange.setMarket(new Market());
         Instrument instrument = new Instrument();
         instrument.setInstrumentId(INSTRUMENT);
         instrument.setSymbol("AAPL");

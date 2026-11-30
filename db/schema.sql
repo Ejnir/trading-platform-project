@@ -83,14 +83,6 @@ CREATE TABLE orders (
 
 );
 
-CREATE TABLE cash_movements (
-	movement_id UUID PRIMARY KEY, 
-	account_id UUID REFERENCES accounts(account_id) NOT NULL,
-	movement_type VARCHAR NOT NULL, 
-    amount NUMERIC NOT NULL,
-	order_id UUID REFERENCES orders(order_id) UNIQUE NOT NULL
-);
-
 CREATE TABLE order_events(
 	event_id UUID PRIMARY KEY NOT NULL, 
 	account_id UUID REFERENCES accounts(account_id),
@@ -101,6 +93,14 @@ CREATE TABLE order_events(
 	quantity INT NOT NULL, 
 	side VARCHAR CHECK (side IN ('BUY', 'SELL', 'UNKNOWN')) NOT NULL, 
 	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL
+);
+
+CREATE TABLE cash_movements (
+	movement_id UUID PRIMARY KEY, 
+	account_id UUID REFERENCES accounts(account_id) NOT NULL,
+	movement_type VARCHAR NOT NULL, 
+    amount NUMERIC NOT NULL,
+	order_event_id UUID REFERENCES order_events(event_id) UNIQUE NOT NULL
 );
 
 

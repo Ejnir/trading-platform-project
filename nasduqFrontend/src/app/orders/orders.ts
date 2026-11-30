@@ -4,7 +4,7 @@ import { ChangeDetectorRef, Component, OnInit, effect, inject } from '@angular/c
 import { FormsModule } from '@angular/forms';
 import { TimeoutError, timeout } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { InstrumentPicker } from '../instrument-picker/instrument-picker';
 
 type OrderSide = 'BUY' | 'SELL';
@@ -46,6 +46,9 @@ export class Orders implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
+  readonly requestedMarketId = this.route.snapshot.queryParamMap.get('marketId') ?? '';
+  readonly requestedInstrumentId = this.route.snapshot.queryParamMap.get('instrumentId') ?? '';
   private readonly requestTimeoutMs = 30000;
   private readonly uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 

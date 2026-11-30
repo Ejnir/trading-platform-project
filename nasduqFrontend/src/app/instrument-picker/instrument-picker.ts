@@ -39,6 +39,8 @@ export class InstrumentPicker implements OnInit {
 
   readonly instrumentSelected = output<{ instrumentId: string; marketId: string } | null>();
   readonly defaultMarketId = input('');
+  readonly initialInstrumentId = input('');
+  private pendingInstrumentId = '';
   markets: MarketOption[] = [];
   instruments: TradableInstrument[] = [];
   selectedInstrument: TradableInstrument | null = null;
@@ -65,6 +67,7 @@ export class InstrumentPicker implements OnInit {
   }
 
   ngOnInit(): void {
+    this.pendingInstrumentId = this.initialInstrumentId();
     this.http.get<MarketOption[]>('/markets').pipe(timeout({ first: this.requestTimeoutMs })).subscribe({
       next: (markets) => {
         this.markets = markets;
@@ -84,6 +87,8 @@ export class InstrumentPicker implements OnInit {
   }
 
   selectMarket(marketId: string): void {
+    const pendingInstrumentId = this.pendingInstrumentId;
+    this.pendingInstrumentId = '';
     this.selectedMarketId = marketId;
     this.searchTerm = '';
     this.selectedInstrument = null;
@@ -109,6 +114,10 @@ export class InstrumentPicker implements OnInit {
           }
           this.instruments = instruments;
           this.instrumentsLoading = false;
+          const pending = instruments.find((i) => i.instrumentId === pendingInstrumentId);
+          if (pending) {
+            this.selectInstrument(pending);
+          }
           this.cdr.markForCheck();
         },
         error: () => {

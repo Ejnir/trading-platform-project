@@ -62,7 +62,7 @@ export class Header {
     { label: 'Holdings', icon: 'bootstrapWallet2', url: '/holdings' },
     { label: 'Orders', icon: 'bootstrapClockHistory', url: '/orders' },
     { label: 'Insights', icon: 'bootstrapLightbulbFill', url: '/insights' },
-    { label: 'Markets', icon: 'bootstrapGraphUp', url: '/markets' },
+    { label: 'Instruments', icon: 'bootstrapGraphUp', url: '/instruments' },
     { label: 'News', icon: 'bootstrapNewspaper', url: '/news'},
   ];
 
