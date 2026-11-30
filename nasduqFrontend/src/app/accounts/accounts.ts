@@ -69,7 +69,7 @@ export class Accounts implements OnInit {
             return of<CurrencyTotal[]>([]);
           }
           const ids = [...new Set(holdings.map((h) => h.instrumentId))];
-          return forkJoin(ids.map((id) => this.http.get<PriceRow>(`/instruments/${id}/price`))).pipe(
+          return forkJoin(ids.map((id) => this.http.get<PriceRow>(`/markets/instruments/${id}/price`))).pipe(
             map((prices) => {
               const byId = new Map(ids.map((id, i) => [id, prices[i]]));
               const totals = new Map<string, number>();

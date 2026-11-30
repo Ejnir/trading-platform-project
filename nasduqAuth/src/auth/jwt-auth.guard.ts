@@ -18,15 +18,15 @@ export class JwtAuthGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const authorization = request.header('authorization');
-    const match = authorization?.match(/^Bearer\s+(.+)$/i);
+    const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
 
-    if (!match) {
+    if (!token) {
       throw new UnauthorizedException('A bearer token is required.');
     }
 
     let payload: JwtPayload;
     try {
-      payload = verify(match[1], getJwtSecret(), {
+      payload = verify(token, getJwtSecret(), {
         algorithms: ['HS256'],
         ignoreExpiration: this.allowExpired,
       }) as JwtPayload;

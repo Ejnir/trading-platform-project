@@ -38,7 +38,7 @@ class InstrumentPriceControllerTest {
         when(instrumentPriceService.getPrice(INSTRUMENT)).thenReturn(
                 new InstrumentPriceResponse(new BigDecimal("150.25"), "USD", Instant.parse("2026-01-01T00:00:00Z")));
 
-        mockMvc.perform(get("/instruments/" + INSTRUMENT + "/price"))
+        mockMvc.perform(get("/markets/instruments/" + INSTRUMENT + "/price"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.price").value(150.25))
                 .andExpect(jsonPath("$.currency").value("USD"));
@@ -49,7 +49,7 @@ class InstrumentPriceControllerTest {
         when(instrumentPriceService.getPrice(WRONG_INSTRUMENT))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        mockMvc.perform(get("/instruments/" + WRONG_INSTRUMENT + "/price"))
+        mockMvc.perform(get("/markets/instruments/" + WRONG_INSTRUMENT + "/price"))
                 .andExpect(status().isNotFound());
     }
 
@@ -58,7 +58,7 @@ class InstrumentPriceControllerTest {
         when(instrumentPriceService.getPrice(INSTRUMENT))
                 .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
 
-        mockMvc.perform(get("/instruments/" + INSTRUMENT + "/price"))
+        mockMvc.perform(get("/markets/instruments/" + INSTRUMENT + "/price"))
                 .andExpect(status().isServiceUnavailable());
     }
 }

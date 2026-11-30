@@ -36,6 +36,7 @@ describe('AuthService account preference', () => {
     httpTesting.expectOne('/auth/login').flush({ accessToken: 'token-one', expiresIn: 30, username: 'demo' });
     httpTesting.expectOne('/auth/accounts').flush(accounts);
     expect(auth.selectedAccountId()).toBe(preferredAccountId);
+    expect(sessionStorage.getItem('nasduq.session')).toContain('token-one');
 
     auth.selectAccount(firstAccountId);
     auth.logout();

@@ -132,7 +132,6 @@ export class LoginService {
   async getSettings(username: string) {
     try {
       const userId = await this.userIdFor(username);
-      await this.ensureSettingsTable();
       const [row] = await this.db
         .select({ defaultCurrency: userSettings.defaultCurrency, defaultMarketId: userSettings.defaultMarketId })
         .from(userSettings)
@@ -146,7 +145,6 @@ export class LoginService {
   async updateSettings(username: string, { defaultCurrency, defaultMarketId }: UpdateSettingsDto) {
     try {
       const userId = await this.userIdFor(username);
-      await this.ensureSettingsTable();
       const values = { defaultCurrency, defaultMarketId: defaultMarketId ?? null };
       await this.db
         .insert(userSettings)
@@ -164,15 +162,6 @@ export class LoginService {
       throw new UnauthorizedException('Invalid or expired access token.');
     }
     return user.userId;
-  }
-
-  // Lets databases created before user_settings existed keep working.
-  private async ensureSettingsTable(): Promise<void> {
-    await this.db.execute(sql`CREATE TABLE IF NOT EXISTS user_settings (
-      user_id UUID PRIMARY KEY REFERENCES users(user_id),
-      default_currency VARCHAR NOT NULL CHECK (default_currency IN ('USD', 'GBP', 'INR')),
-      default_market_id UUID
-    )`);
   }
 
   async createInvestorAccount(username: string, accountName: string) {
@@ -221,7 +210,7 @@ export class LoginService {
   async login(username: string, password: string, ip: string): Promise<TokenResponse> {
     const who = `username=${this.safe(username)} ip=${this.safe(ip)}`;
     try {
-      this.attempts.assertNotLocked(ip, username);
+      await this.attempts.assertNotLocked(ip, username);
     } catch (err) {
       this.logger.warn(`Login blocked (locked out) ${who}`);
       throw err;
@@ -239,7 +228,7 @@ export class LoginService {
 
     const valid = await compare(password, user?.passwordHash ?? this.dummyHash);
     if (!user || !valid) {
-      const result = this.attempts.recordFailure(ip, username);
+      const result = await this.attempts.recordFailure(ip, username);
       const reason = user ? 'bad password' : 'unknown user';
       this.logger.warn(`Login failed (${reason}) ${who}`);
       if (result.lockedForSeconds) {
@@ -254,7 +243,7 @@ export class LoginService {
       throw new UnauthorizedException('Invalid username or password.');
     }
 
-    this.attempts.recordSuccess(ip, username);
+    await this.attempts.recordSuccess(ip, username);
     this.logger.log(`Login succeeded ${who}`);
     return this.issueToken(user.username);
   }

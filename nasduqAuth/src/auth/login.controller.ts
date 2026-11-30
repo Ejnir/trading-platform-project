@@ -76,4 +76,5 @@ export class LoginController {
   createAccount(@Req() request: AuthenticatedRequest, @Body() body: CreateAccountDto) {
     return this.loginService.createInvestorAccount(request.username!, body.accountName);
   }
+
 }

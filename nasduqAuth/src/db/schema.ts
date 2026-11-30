@@ -1,4 +1,4 @@
-import { integer, numeric, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, integer, numeric, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   userId: uuid('user_id').primaryKey(),
@@ -12,6 +12,14 @@ export const userSettings = pgTable('user_settings', {
   userId: uuid('user_id').primaryKey(),
   defaultCurrency: varchar('default_currency').notNull(),
   defaultMarketId: uuid('default_market_id'),
+});
+
+export const loginAttempts = pgTable('login_attempts', {
+  attemptKey: varchar('attempt_key', { length: 64 }).primaryKey(),
+  failures: integer('failures').notNull(),
+  lockLevel: integer('lock_level').notNull(),
+  lockedUntil: bigint('locked_until', { mode: 'number' }).notNull(),
+  lastSeen: bigint('last_seen', { mode: 'number' }).notNull(),
 });
 
 export const accounts = pgTable('accounts', {

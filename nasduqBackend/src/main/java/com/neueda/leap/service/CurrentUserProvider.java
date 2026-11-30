@@ -44,8 +44,10 @@ public class CurrentUserProvider {
         if (header == null || !header.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
             throw unauthorized();
         }
-        String username = verifyAndGetSubject(header.substring(BEARER.length()).trim());
-        JsonNode payload = decodePayload(header.substring(BEARER.length()).trim().split("\\.")[1]);
+        String token = header.substring(BEARER.length()).trim();
+        if (token.isBlank()) throw unauthorized();
+        String username = verifyAndGetSubject(token);
+        JsonNode payload = decodePayload(token.split("\\.")[1]);
         int tokenVersion = payload.path("ver").asInt(-1);
         User user = userRepo.findByUsername(username).stream()
                 .findFirst()

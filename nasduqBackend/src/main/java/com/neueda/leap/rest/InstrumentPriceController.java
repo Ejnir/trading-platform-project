@@ -11,7 +11,7 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/instruments")
+@RequestMapping("/markets/instruments")
 @AllArgsConstructor
 public class InstrumentPriceController {
     private final InstrumentPriceService instrumentPriceService;

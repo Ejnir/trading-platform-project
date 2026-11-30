@@ -214,12 +214,12 @@ export class AuthService {
     this.selectedAccountId.set(null);
   }
 
-  get token(): string | null {
-    return this.readSession()?.token ?? null;
-  }
-
   get username(): string | null {
     return this.readSession()?.username ?? null;
+  }
+
+  get token(): string | null {
+    return this.readSession()?.token ?? null;
   }
 
   isLoggedIn(): boolean {
@@ -233,7 +233,9 @@ export class AuthService {
     }
     try {
       const session = JSON.parse(raw) as StoredSession;
-      if (typeof session.token === 'string' && session.expiresAt + (IDLE_TIMEOUT_MS - TOKEN_LIFETIME_MS) > Date.now()) {
+      if (typeof session.token === 'string' && typeof session.username === 'string' &&
+          typeof session.expiresAt === 'number' &&
+          session.expiresAt + (IDLE_TIMEOUT_MS - TOKEN_LIFETIME_MS) > Date.now()) {
         return session;
       }
     } catch {

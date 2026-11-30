@@ -208,7 +208,7 @@ export class Orders implements OnInit {
 
     this.loadingInstrumentPrice = true;
     this.http
-      .get<InstrumentPriceResponse>(`/instruments/${encodeURIComponent(instrumentId)}/price`)
+      .get<InstrumentPriceResponse>(`/markets/instruments/${encodeURIComponent(instrumentId)}/price`)
       .pipe(timeout({ first: this.requestTimeoutMs }))
       .subscribe({
         next: (price) => {

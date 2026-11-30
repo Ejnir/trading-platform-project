@@ -74,7 +74,7 @@ describe('Orders', () => {
 
   it('sends the order-create contract to the selected account', () => {
     component.onInstrumentSelected(instrumentId);
-    const priceRequest = httpTesting.expectOne(`/instruments/${instrumentId}/price`);
+    const priceRequest = httpTesting.expectOne(`/markets/instruments/${instrumentId}/price`);
     expect(priceRequest.request.method).toBe('GET');
     priceRequest.flush({ price: 123.45, currency: 'USD', asOf: '2026-11-17T00:00:00Z' });
     expect(component.instrumentPrice?.price).toBe(123.45);
@@ -102,7 +102,7 @@ describe('Orders', () => {
 
   it('sends a sell order to the selected account and reports execution', () => {
     component.onInstrumentSelected(instrumentId);
-    httpTesting.expectOne(`/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
+    httpTesting.expectOne(`/markets/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
     component.side = 'SELL';
     component.quantity = 2;
 
@@ -136,7 +136,7 @@ describe('Orders', () => {
 
   it('blocks a buy that exceeds the account balance with an explanation', () => {
     component.onInstrumentSelected(instrumentId);
-    httpTesting.expectOne(`/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
+    httpTesting.expectOne(`/markets/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
     component.side = 'BUY';
     component.quantity = 9;
     fixture.detectChanges();
@@ -148,7 +148,7 @@ describe('Orders', () => {
 
   it('blocks a sell quantity above the units held with an explanation', () => {
     component.onInstrumentSelected(instrumentId);
-    httpTesting.expectOne(`/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
+    httpTesting.expectOne(`/markets/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
     component.side = 'SELL';
     component.quantity = 6;
     fixture.detectChanges();
