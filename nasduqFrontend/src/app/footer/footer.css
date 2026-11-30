@@ -12,9 +12,22 @@
   z-index: 1030;
   max-height: 9.5rem;
   overflow-y: auto;
-  background: var(--bs-body-bg);
-  color: #1b2b1d;
+  background: var(--footer-background, var(--bs-body-bg));
+  border-color: var(--footer-border, var(--bs-border-color)) !important;
+  color: var(--footer-color, var(--bs-body-color));
   font-size: 0.875rem;
+}
+
+:host-context([data-bs-theme="light"]) .app-footer {
+  --footer-background: #f7faf5;
+  --footer-border: #dce6d8;
+  --footer-color: #263426;
+}
+
+:host-context([data-bs-theme="dark"]) .app-footer {
+  --footer-background: #1b241a;
+  --footer-border: #3a4938;
+  --footer-color: #e2e9df;
 }
 
 .stories {
@@ -27,7 +40,15 @@
 }
 
 .story:not(:first-child) {
-  border-left: 1px solid var(--bs-border-color);
+  border-left: 1px solid var(--footer-border, var(--bs-border-color));
+}
+
+.story a {
+  color: var(--bs-link-color);
+}
+
+.story a:hover {
+  color: var(--bs-link-hover-color);
 }
 
 @media (max-width: 767.98px) {

@@ -37,7 +37,7 @@ export class InstrumentPicker implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly requestTimeoutMs = 8000;
 
-  readonly instrumentSelected = output<string>();
+  readonly instrumentSelected = output<{ instrumentId: string; marketId: string } | null>();
   readonly defaultMarketId = input('');
   markets: MarketOption[] = [];
   instruments: TradableInstrument[] = [];
@@ -87,7 +87,7 @@ export class InstrumentPicker implements OnInit {
     this.selectedMarketId = marketId;
     this.searchTerm = '';
     this.selectedInstrument = null;
-    this.instrumentSelected.emit('');
+    this.instrumentSelected.emit(null);
     this.resultsOpen = false;
     this.instruments = [];
     this.instrumentsUnavailable = false;
@@ -126,14 +126,14 @@ export class InstrumentPicker implements OnInit {
     this.selectedInstrument = instrument;
     this.searchTerm = '';
     this.resultsOpen = false;
-    this.instrumentSelected.emit(instrument.instrumentId);
+    this.instrumentSelected.emit({ instrumentId: instrument.instrumentId, marketId: this.selectedMarketId });
   }
 
   changeInstrument(): void {
     this.selectedInstrument = null;
     this.searchTerm = '';
     this.resultsOpen = false;
-    this.instrumentSelected.emit('');
+    this.instrumentSelected.emit(null);
   }
 
   onResultsFocusOut(event: FocusEvent, searchControl: HTMLElement): void {

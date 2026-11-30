@@ -14,10 +14,13 @@ import com.neueda.leap.repo.OrderRepo;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -30,6 +33,7 @@ public class OrderService {
     private final OrderEventRepo orderEventRepo;
     private final HoldingService holdingService;
     private final PriceService priceService;
+    private final OrderRejectionRecorder rejectionRecorder;
 
     public Stream<Order> findByAccountAccountId(UUID accountId) {
         verifyInvestorAccount(accountId);
@@ -43,7 +47,7 @@ public class OrderService {
 
     @Transactional
     public Order placeOrder(UUID accountId, UUID instrumentId, Order order) {
-        Account account = verifyInvestorAccount(accountId);
+        Investor account = verifyInvestorAccountForUpdate(accountId);
         Instrument instrument = instrumentRepo.findById(instrumentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Instrument not found: " + instrumentId));
         if (order.getSide() != Side.BUY && order.getSide() != Side.SELL) {
@@ -51,20 +55,38 @@ public class OrderService {
         }
         order.setAccount(account);
         order.setInstrument(instrument);
+        BigDecimal marketPrice = fetchUnitPrice(instrument);
+        if (order.getSide() == Side.BUY) {
+            BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
+            if (orderTotal.compareTo(getBuyingPower(account)) > 0) {
+                rejectInsufficientBuyingPower(order, orderTotal);
+            }
+        }
         orderRepo.save(order);
-        executeOrder(order);
+        executeOrder(order, marketPrice);
         return order;
     }
 
+    @Transactional
     public OrderEvent executeOrder(Order order) {
+        Investor account = verifyInvestorAccountForUpdate(order.getAccount().getAccountId());
+        order.setAccount(account);
+        BigDecimal marketPrice = fetchUnitPrice(order.getInstrument());
+        BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
+        if (order.getSide() == Side.BUY && orderTotal.compareTo(getBuyingPower(account)) > 0) {
+            rejectInsufficientBuyingPower(order, orderTotal);
+        }
+        return executeOrder(order, marketPrice);
+    }
+
+    private OrderEvent executeOrder(Order order, BigDecimal marketPrice) {
         Investor account = (Investor) order.getAccount();
         Instrument instrument = order.getInstrument();
-        BigDecimal marketPrice = fetchUnitPrice(instrument);
         BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
 
         if (order.getSide() == Side.BUY) {
             if (orderTotal.compareTo(account.getCashBalance()) > 0) {
-                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not enough money");
+                rejectInsufficientBuyingPower(order, orderTotal);
             }
             account.setCashBalance(account.getCashBalance().subtract(orderTotal));
 
@@ -85,6 +107,39 @@ public class OrderService {
         event.setAmount(orderTotal);
         orderRepo.delete(order);
         return orderEventRepo.save(event);
+    }
+
+    public BigDecimal getBuyingPower(Investor account) {
+        BigDecimal cashBalance = account.getCashBalance() == null ? BigDecimal.ZERO : account.getCashBalance();
+        BigDecimal reserved = BigDecimal.ZERO;
+        List<Order> pendingBuys = orderRepo.findByAccountAccountIdAndSideAndStatusIn(
+                account.getAccountId(), Side.BUY, List.of(OrderStatus.SUBMITTED, OrderStatus.ACCEPTED));
+        if (pendingBuys != null) {
+            for (Order pending : pendingBuys) {
+                try {
+                    BigDecimal price = fetchUnitPrice(pending.getInstrument());
+                    reserved = reserved.add(price.multiply(BigDecimal.valueOf(pending.getQuantity())));
+                } catch (RuntimeException unavailablePrice) {
+                    return BigDecimal.ZERO;
+                }
+            }
+        }
+        return cashBalance.subtract(reserved).max(BigDecimal.ZERO);
+    }
+
+    private void rejectInsufficientBuyingPower(Order order, BigDecimal orderTotal) {
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCompletion(int status) {
+                    rejectionRecorder.recordInsufficientBuyingPower(order, orderTotal);
+                }
+            });
+        } else {
+            rejectionRecorder.recordInsufficientBuyingPower(order, orderTotal);
+        }
+        throw new ResponseStatusException(HttpStatus.BAD_REQUEST,
+                "Order rejected: insufficient buying power for this purchase.");
     }
 
     private BigDecimal fetchUnitPrice(Instrument instrument) {
@@ -129,5 +184,14 @@ public class OrderService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Investor account not found: " + accountId);
         }
         return (Investor) account;
+    }
+
+    private Investor verifyInvestorAccountForUpdate(UUID accountId) {
+        Account account = accountRepo.findByIdForUpdate(accountId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found: " + accountId));
+        if (!(account instanceof Investor investor)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Investor account not found: " + accountId);
+        }
+        return investor;
     }
 }

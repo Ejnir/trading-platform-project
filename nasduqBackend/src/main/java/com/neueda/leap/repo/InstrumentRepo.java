@@ -5,8 +5,12 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
 import java.util.UUID;
+import java.util.Optional;
 public interface InstrumentRepo extends JpaRepository<Instrument, UUID> {
     Instrument findByInstrumentId(UUID instrumentId);
+
+    @EntityGraph(attributePaths = {"exchange", "exchange.market"})
+    Optional<Instrument> findByInstrumentIdAndExchange_Market_MarketId(UUID instrumentId, UUID marketId);
 
     @EntityGraph(attributePaths = {"exchange", "company", "marketPrices"})
     List<Instrument> findByTradableTrueAndExchange_Market_MarketIdOrderBySymbolAsc(UUID marketId);

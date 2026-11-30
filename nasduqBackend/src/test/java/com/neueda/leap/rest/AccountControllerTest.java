@@ -1,10 +1,10 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.entity.Analyst;
 import com.neueda.leap.entity.Investor;
 import com.neueda.leap.entity.User;
 import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
+import com.neueda.leap.service.OrderService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -40,6 +40,8 @@ class AccountControllerTest {
     private AccountService accountService;
     @MockitoBean
     private CurrentUserProvider currentUserProvider;
+    @MockitoBean
+    private OrderService orderService;
 
     private Investor account;
 
@@ -88,17 +90,16 @@ class AccountControllerTest {
     }
 
     @Test
-    void testAddAnalystAccount() throws Exception {
-        Analyst analyst = new Analyst();
-        analyst.setAccountName("research");
-        analyst.setUser(account.getUser());
-        when(accountService.addAccount(any(Analyst.class), eq(USER))).thenReturn(analyst);
-
+    void testAddAnalystAccountIsForbidden() throws Exception {
         mockMvc.perform(post("/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"accountName\":\"research\",\"role\":\"ANALYST\"}"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.role").value("ANALYST"));
+                .andExpect(status().isForbidden());
+
+            mockMvc.perform(post("/accounts")
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"accountName\":\"trading\",\"role\":\"TRADING_HEAD\"}"))
+                .andExpect(status().isForbidden());
     }
 
     @Test

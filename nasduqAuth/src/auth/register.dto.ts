@@ -1,8 +1,9 @@
-import { IsEmail, IsNotEmpty, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsEmail, IsNotEmpty, IsString, Matches, MaxLength, MinLength } from 'class-validator';
 
 export class RegisterDto {
   @IsString()
   @IsNotEmpty()
+  @Matches(/^\S+$/, { message: 'Username cannot contain spaces.' })
   @MaxLength(50)
   username!: string;
 

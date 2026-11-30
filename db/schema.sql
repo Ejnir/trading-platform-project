@@ -3,13 +3,22 @@ CREATE TABLE users (
 	user_id UUID PRIMARY KEY, 
 	username VARCHAR NOT NULL UNIQUE,
 	email VARCHAR NOT NULL UNIQUE,
-	hashed_password VARCHAR NOT NULL
+	hashed_password VARCHAR NOT NULL,
+	session_version INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE user_settings (
 	user_id UUID PRIMARY KEY REFERENCES users(user_id),
 	default_currency VARCHAR NOT NULL CHECK (default_currency IN ('USD', 'GBP', 'INR')),
 	default_market_id UUID
 );
+CREATE TABLE login_attempts (
+	attempt_key VARCHAR(64) PRIMARY KEY,
+	failures INTEGER NOT NULL,
+	lock_level INTEGER NOT NULL,
+	locked_until BIGINT NOT NULL,
+	last_seen BIGINT NOT NULL
+);
+CREATE INDEX login_attempts_last_seen_idx ON login_attempts(last_seen);
 CREATE TABLE accounts ( 
 	account_id UUID UNIQUE PRIMARY KEY, 
 	user_id UUID REFERENCES users(user_id) NOT NULL,

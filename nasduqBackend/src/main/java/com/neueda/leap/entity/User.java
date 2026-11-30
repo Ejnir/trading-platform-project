@@ -43,6 +43,10 @@ public class User {
     private String email;
 
     @Setter
+    @Column(name = "session_version", nullable = false, columnDefinition = "integer not null default 0")
+    private int sessionVersion;
+
+    @Setter
     @OneToMany(mappedBy = "user")
     private List<Account> accounts;
 

@@ -11,13 +11,13 @@ import org.springframework.web.bind.annotation.RestController;
 import java.util.UUID;
 
 @RestController
-@RequestMapping("/instruments")
+@RequestMapping("/markets/{marketId}/instruments")
 @AllArgsConstructor
 public class InstrumentPriceController {
     private final InstrumentPriceService instrumentPriceService;
 
     @GetMapping("/{instrumentId}/price")
-    public InstrumentPriceResponse getPrice(@PathVariable UUID instrumentId) {
-        return instrumentPriceService.getPrice(instrumentId);
+    public InstrumentPriceResponse getPrice(@PathVariable UUID marketId, @PathVariable UUID instrumentId) {
+        return instrumentPriceService.getPrice(marketId, instrumentId);
     }
 }

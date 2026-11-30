@@ -1,15 +1,18 @@
 services:
   db:
-    image: postgres:16-alpine
+    build:
+      context: ./db
+      dockerfile: Dockerfile
     container_name: rmrf-db
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-nasduqdb}
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set in .env}
-    ports:
-      - "5432:5432"
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD must be set in .env}
+      APP_DB_USER: ${APP_DB_USER:-nasduq_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./db/migrations:/migrations:ro
     networks:
       - rmrf-net
     healthcheck:
@@ -18,21 +21,45 @@ services:
       timeout: 5s
       retries: 5
     restart: unless-stopped
+  db-setup:
+    build:
+      context: ./db
+      dockerfile: Dockerfile
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nasduqdb}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD must be set in .env}
+      APP_DB_USER: ${APP_DB_USER:-nasduq_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+      PGHOST: db
+      PGPORT: 5432
+    volumes:
+      - ./db/migrations:/migrations:ro
+    command: >-
+      sh -c 'for f in /migrations/*.sql; do
+        psql --set=ON_ERROR_STOP=1 --username "$${POSTGRES_USER}" --dbname "$${POSTGRES_DB}" -f "$$f" || exit $$?;
+      done && sh /docker-entrypoint-initdb.d/20-init-app-role.sh'
+    networks:
+      - rmrf-net
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
   valkey:
     image: valkey/valkey:9.0
     container_name: valkey
     restart: unless-stopped
-    ports:
-      - "6379:6379"
     volumes:
       - valkey-data:/data
-      - ./valkey.conf:/etc/valkey/valkey.conf
-    command: valkey-server /etc/valkey/valkey.conf
+      - ./valkey.conf:/etc/valkey/valkey.conf:ro
+    command: sh -c 'exec valkey-server /etc/valkey/valkey.conf --requirepass "$${VALKEY_PASSWORD}"'
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?VALKEY_PASSWORD must be set in .env}
     mem_limit: 2.5g
     networks:
       - rmrf-net
     healthcheck:
-      test: ["CMD", "valkey-cli", "ping"]
+      test: ["CMD-SHELL", "valkey-cli -a \"$$VALKEY_PASSWORD\" ping | grep -q PONG"]
       interval: 10s
       timeout: 3s
       retries: 3
@@ -40,14 +67,14 @@ services:
     image: node:22-alpine
     container_name: nasduq-auth
     working_dir: /app
-    command: sh -c "npm install && npm run start"
+    command: sh -c "npm ci && npm run start"
     environment:
       PORT: 3000
       DB_HOST: db
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB:-nasduqdb}
-      DB_USER: ${POSTGRES_USER:-postgres}
-      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_USER: ${APP_DB_USER:-nasduq_app}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
     volumes:
       - ./nasduqAuth:/app
@@ -57,6 +84,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
     restart: unless-stopped
   rmrf-yfinance:
     build:
@@ -75,15 +104,16 @@ services:
       context: .
       dockerfile: Dockerfile
     container_name: rmrf-trader-app
-    ports:
-      - "8081:8081"
     environment:
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-nasduqdb}
-      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-postgres}
-      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
+      SPRING_DATASOURCE_USERNAME: ${APP_DB_USER:-nasduq_app}
+      SPRING_DATASOURCE_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+      DB_USER: ${APP_DB_USER:-nasduq_app}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
       VALKEY_HOST: valkey
       VALKEY_PORT: 6379
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?VALKEY_PASSWORD must be set in .env}
       API_URL: ${API_URL}
       API_KEY: ${API_KEY}
       YFINANCE_SERVICE_URL: http://rmrf-yfinance:8000
@@ -94,22 +124,20 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
       valkey:
         condition: service_healthy
       rmrf-yfinance:
         condition: service_healthy
     restart: unless-stopped
   rmrf-frontend:
-    image: node:22-alpine
+    build:
+      context: ./nasduqFrontend
+      dockerfile: Dockerfile
     container_name: rmrf-frontend
-    working_dir: /app
-    # Bind to 0.0.0.0 and allow any Host header so it is reachable from outside the VM
-    command: sh -c "npm install && npm start -- --host 0.0.0.0 --port 8090 --allowed-hosts true --proxy-config proxy.conf.docker.json"
     ports:
-      - "8090:8090"
-    volumes:
-      - ./nasduqFrontend:/app
-      - frontend-node-modules:/app/node_modules
+      - "127.0.0.1:8090:8090"
     networks:
       - rmrf-net
     depends_on:
@@ -123,7 +151,6 @@ networks:
 
 volumes:
   pgdata:
-  frontend-node-modules:
   auth-node-modules:
   valkey-data:
     driver: local
