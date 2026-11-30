@@ -1,6 +1,9 @@
 package com.neueda.leap.api;
 
+import java.time.Duration;
+
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
@@ -11,18 +14,40 @@ public class DataRetrievalService {
 
     private static final String BASE_STOCK_QUOTES_URI = "/v1/quotes";
     private final RestClient restClient;
+    private final RestClient ukRestClient;
 
     public DataRetrievalService(
             RestClient.Builder builder,
             @Value("${stock.api.key}") String API_KEY,
-            @Value("${stock.api.url}") String API_URL
+            @Value("${stock.api.url}") String API_URL,
+            @Value("${yfinance.service.url}") String yfinanceUrl
     ) {
         this.API_KEY = API_KEY;
         this.API_URL = API_URL;
+        // Cloned before the API key header is added below so the key is not sent to the yfinance service.
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(3));
+        factory.setReadTimeout(Duration.ofSeconds(30));
+        this.ukRestClient = builder.clone()
+                .baseUrl(yfinanceUrl)
+                .requestFactory(factory)
+                .build();
         this.restClient = builder
                 .baseUrl(API_URL)
                 .defaultHeader("X-Api-Key", API_KEY)
                 .build();
+    }
+
+    // Symbols must already carry the .L suffix; response has the same shape as getItems().
+    public String getUkItems(String[] symbols) {
+        String queryParamSymbols = String.join(",", symbols);
+        return ukRestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/quotes")
+                        .queryParam("symbols", queryParamSymbols)
+                        .build())
+                .retrieve()
+                .body(String.class);
     }
 
     public String getItems(String[] symbols) {

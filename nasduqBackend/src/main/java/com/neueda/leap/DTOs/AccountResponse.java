@@ -7,6 +7,7 @@ import com.neueda.leap.entity.Investor;
 import com.neueda.leap.entity.TradingHead;
 import com.neueda.leap.enums.AccountStatus;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 public record AccountResponse(
@@ -14,7 +15,8 @@ public record AccountResponse(
         String accountName,
         AccountStatus accountStatus,
         String role,
-        UUID userId
+        UUID userId,
+        BigDecimal cashBalance
 ) {
     public static AccountResponse from(Account account) {
         return new AccountResponse(
@@ -22,7 +24,8 @@ public record AccountResponse(
                 account.getAccountName(),
                 account.getAccountStatus(),
                 roleOf(account),
-                account.getUser().getUserId()
+                account.getUser().getUserId(),
+                account instanceof Investor investor ? investor.getCashBalance() : null
         );
     }
 

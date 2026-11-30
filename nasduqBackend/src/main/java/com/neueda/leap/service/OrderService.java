@@ -5,6 +5,7 @@ import com.neueda.leap.entity.*;
 import com.neueda.leap.enums.AssetClass;
 import com.neueda.leap.enums.Currency;
 import com.neueda.leap.enums.Region;
+import com.neueda.leap.enums.Side;
 import com.neueda.leap.repo.AccountRepo;
 import com.neueda.leap.repo.InstrumentRepo;
 import com.neueda.leap.enums.OrderStatus;
@@ -40,54 +41,50 @@ public class OrderService {
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found: " + id));
     }
 
+    @Transactional
     public Order placeOrder(UUID accountId, UUID instrumentId, Order order) {
         Account account = verifyInvestorAccount(accountId);
         Instrument instrument = instrumentRepo.findById(instrumentId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Instrument not found: " + instrumentId));
+        if (order.getSide() != Side.BUY && order.getSide() != Side.SELL) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Order side must be BUY or SELL");
+        }
         order.setAccount(account);
         order.setInstrument(instrument);
-        return placeOrder(order);
-    }
-
-    @Transactional
-    public Order placeOrder(Order order) {
-        Order finishedOrder = orderRepo.save(order);
-        // Automatically execute the order since it has been validated (not how this works irl)
+        orderRepo.save(order);
         executeOrder(order);
-        return finishedOrder;
+        return order;
     }
 
     public OrderEvent executeOrder(Order order) {
-        Investor account = verifyInvestorAccount(order.getAccount().getAccountId());
-
-        // TODO: Make this work for sell orders as well, uncomment return
+        Investor account = (Investor) order.getAccount();
         Instrument instrument = order.getInstrument();
         BigDecimal marketPrice = fetchUnitPrice(instrument);
-       BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
-        // BigDecimal orderTotal = BigDecimal.valueOf(67); // TODO: Fix market price calculation
-        if (orderTotal.compareTo(account.getCashBalance()) > 0) {
-//            return systemCancelOrder(order.getOrderId()); // TODO: Cancel order if user has not enough money
+        BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
 
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not enough money");
+        if (order.getSide() == Side.BUY) {
+            if (orderTotal.compareTo(account.getCashBalance()) > 0) {
+                throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not enough money");
+            }
+            account.setCashBalance(account.getCashBalance().subtract(orderTotal));
+
+            Holding holding = new Holding();
+            holding.setInstrument(instrument);
+            holding.setAccount(account);
+            holding.setQuantity(order.getQuantity());
+            holding.setAverageCost(marketPrice);
+            holdingService.addHolding(account.getAccountId(), holding);
+        } else {
+            holdingService.reduceHolding(account.getAccountId(), instrument.getInstrumentId(), order.getQuantity());
+            account.setCashBalance(account.getCashBalance().add(orderTotal));
         }
-        account.setCashBalance(account.getCashBalance().subtract(orderTotal));
 
-        Holding holding = new Holding();
-        holding.setInstrument(order.getInstrument());
-        holding.setAccount(account);
-        holding.setQuantity(order.getQuantity());
-        holding.setAverageCost(marketPrice);
-
-        holdingService.addHolding(account.getAccountId(), holding);
-        account = (Investor) accountRepo.getReferenceById(account.getAccountId());
-        // TODO: Better way of saving the account
         accountRepo.save(account);
-
-        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
-        event.setAmount(marketPrice);
-        OrderEvent saved = orderEventRepo.save(event);
+        order.setStatus(OrderStatus.FILLED);
+        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), instrument, account);
+        event.setAmount(orderTotal);
         orderRepo.delete(order);
-        return saved;
+        return orderEventRepo.save(event);
     }
 
     private BigDecimal fetchUnitPrice(Instrument instrument) {

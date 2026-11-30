@@ -10,8 +10,11 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.neueda.leap.DTOs.data.Quote;
 import com.neueda.leap.DTOs.data.QuoteResponse;
 import com.neueda.leap.DTOs.data.QuoteResult;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
+import org.springframework.web.client.RestClientException;
 
 import com.neueda.leap.api.DataRetrievalService;
 import com.neueda.leap.enums.AssetClass;
@@ -26,16 +29,18 @@ import glide.api.models.commands.SetOptions.Expiry;
 @Service
 public class PriceService {
 
+    private static final Logger log = LoggerFactory.getLogger(PriceService.class);
     private final GlideClient valkey;
     private final DataRetrievalService dataRetrievalService;
     private final ObjectMapper objectMapper;
     private final long ttlSeconds;
     private static final long CACHE_FRESHNESS = 270;
 
+    // ttlSeconds outlives CACHE_FRESHNESS so expired entries can still be served if a source fails.
     public PriceService(
             GlideClient valkey,
             DataRetrievalService dataRetrievalService,
-            @Value("${valkey.cache.ttl-seconds:300}") long ttlSeconds, 
+            @Value("${valkey.cache.stale-ttl-seconds:86400}") long ttlSeconds,
             ObjectMapper objectMapper) {
         this.valkey = valkey;
         this.dataRetrievalService = dataRetrievalService;
@@ -53,8 +58,12 @@ public class PriceService {
                     reformattedSymbols.add(String.format("%s.NS", symbol));
                     reformattedSymbols.add(String.format("%s.BO", symbol));
                 }
+            } else if (region == Region.UK) {
+                for (String symbol : symbols) {
+                    reformattedSymbols.add(String.format("%s.L", symbol));
+                }
             } else {
-                throw new IllegalArgumentException("Invalid Region for requested data. Must be 'US' or 'IN'");
+                throw new IllegalArgumentException("Invalid Region for requested data. Must be 'US', 'UK' or 'IN'");
             }
         } else if (assetClass == AssetClass.CRYPTO) {
             for (String symbol : symbols) {
@@ -90,6 +99,8 @@ public class PriceService {
 	- Returns a map of Quote objects, with the key being the symbol of the security requested, formatted as follows:
 		- U.S. Equities: <symbol> (e.g. AAPL)
 		- Indian Equities: <symbol>.<market> (e.g. INR.NS or INR.BO (both are returned for a request for INR))
+		- U.K. Equities: <symbol>.L (e.g. HSBA.L), fetched from the yfinance service
+		- If a source fails, expired cached quotes are returned instead
 		- Crypto: X:<symbol>-<currency> (e.g. X:BTC-USD (currency can be changed, so X:BTC-INR is also valid))
 		- Foreign Exchange: FX:<3 letter from currency><3 letter to currency> (e.g. FX:EURUSD)
     */
@@ -102,10 +113,10 @@ public class PriceService {
         Map<String, Quote> quotes = new HashMap<>();
         List<String> apiSymbols = reformatSymbols(Arrays.asList(sorted), region, assetClass, currency);
         List<String> uncachedApiSymbols = new ArrayList<>();
+        Map<String, Quote> staleQuotes = new HashMap<>();
         try {
             for (String apiSymbol : apiSymbols) {
                 String cachedJson = valkey.get(apiSymbol).get();
-                System.out.println(apiSymbol + " cached=" + (cachedJson != null));
                 if (cachedJson == null) {
                     uncachedApiSymbols.add(apiSymbol);
                     continue;
@@ -115,13 +126,28 @@ public class PriceService {
                     quotes.put(apiSymbol, cachedQuote);
                 } else {
                     uncachedApiSymbols.add(apiSymbol);
+                    staleQuotes.put(apiSymbol, cachedQuote);
                 }
             }
             if (uncachedApiSymbols.isEmpty()) {
                 return quotes;
             }
 
-            String data = dataRetrievalService.getItems(uncachedApiSymbols.toArray(String[]::new));
+            String[] toFetch = uncachedApiSymbols.toArray(String[]::new);
+            String data;
+            try {
+                data = region == Region.UK && assetClass == AssetClass.EQUITY
+                        ? dataRetrievalService.getUkItems(toFetch)
+                        : dataRetrievalService.getItems(toFetch);
+            } catch (RestClientException e) {
+                // The exception message can contain the request URL (and API key), so only the type is logged.
+                log.warn("Quote source failed ({}), serving stale cache", e.getClass().getSimpleName());
+                quotes.putAll(staleQuotes);
+                if (quotes.isEmpty()) {
+                    throw e;
+                }
+                return quotes;
+            }
 
             QuoteResponse response = objectMapper.readValue(data, QuoteResponse.class);
             if (response == null || response.getData() == null || response.getData().getQuotes() == null) {
@@ -153,6 +179,7 @@ public class PriceService {
                 ).get();
                 quotes.put(cacheKey, quote);
             }
+            staleQuotes.forEach(quotes::putIfAbsent);
 
         } catch (ExecutionException e) {
             throw new IllegalStateException("Valkey request failed: ", e);

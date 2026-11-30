@@ -34,6 +34,7 @@ interface StoredSession {
 }
 
 const SESSION_KEY = 'nasduq.session';
+const SELECTED_ACCOUNT_KEY_PREFIX = 'nasduq.selectedAccount.';
 const TOKEN_LIFETIME_MS = 30 * 1000;
 const IDLE_TIMEOUT_MS = 5 * 60 * 1000;
 const REFRESH_WITHIN_MS = 15 * 1000;
@@ -53,7 +54,9 @@ export class AuthService {
   constructor() {
     const session = this.readSession();
     this.currentUser.set(session?.username ?? null);
-    this.selectedAccountId.set(session?.selectedAccountId ?? null);
+    this.selectedAccountId.set(
+      session ? this.readSelectedAccount(session.username) ?? session.selectedAccountId ?? null : null,
+    );
     if (session) {
       // Deferred: the interceptor injects this service, so requesting during construction would be circular.
       queueMicrotask(() => this.loadAccounts());
@@ -112,6 +115,7 @@ export class AuthService {
     return this.http.put<LoginResponse & { email: string }>('/auth/profile', profile).pipe(
       tap((res) => {
         // A rename reissues the token; keep the selected account.
+        const previousUsername = this.username;
         const selected = this.selectedAccountId();
         const session: StoredSession = {
           token: res.accessToken,
@@ -120,6 +124,12 @@ export class AuthService {
           selectedAccountId: selected ?? undefined,
         };
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
+        if (selected) {
+          this.rememberSelectedAccount(res.username, selected);
+        }
+        if (previousUsername && previousUsername !== res.username) {
+          this.forgetSelectedAccount(previousUsername);
+        }
         this.currentUser.set(res.username);
       }),
     );
@@ -143,19 +153,22 @@ export class AuthService {
       return;
     }
     sessionStorage.setItem(SESSION_KEY, JSON.stringify({ ...session, selectedAccountId: accountId }));
+    this.rememberSelectedAccount(session.username, accountId);
     this.selectedAccountId.set(accountId);
   }
 
   private saveSession(res: LoginResponse): void {
+    const selectedAccountId = this.readSelectedAccount(res.username) ?? undefined;
     const session: StoredSession = {
       token: res.accessToken,
       username: res.username,
       expiresAt: Date.now() + res.expiresIn * 1000,
+      selectedAccountId,
     };
     sessionStorage.setItem(SESSION_KEY, JSON.stringify(session));
     this.currentUser.set(res.username);
     this.sessionExpired.set(false);
-    this.selectedAccountId.set(null);
+    this.selectedAccountId.set(selectedAccountId ?? null);
     this.loadAccounts();
   }
 
@@ -168,8 +181,8 @@ export class AuthService {
       tap((accounts) => {
         this.accounts.set(sortByName(accounts));
         const selected = this.selectedAccountId();
-        if (accounts.length && !accounts.some((a) => a.accountId === selected)) {
-          this.selectAccount(accounts[0].accountId);
+        if (accounts.length) {
+          this.selectAccount(accounts.some((account) => account.accountId === selected) ? selected! : accounts[0].accountId);
         }
       }),
     );
@@ -226,5 +239,33 @@ export class AuthService {
     }
     this.expireSession();
     return null;
+  }
+
+  private readSelectedAccount(username: string): string | null {
+    try {
+      return localStorage.getItem(this.selectedAccountStorageKey(username));
+    } catch {
+      return null;
+    }
+  }
+
+  private rememberSelectedAccount(username: string, accountId: string): void {
+    try {
+      localStorage.setItem(this.selectedAccountStorageKey(username), accountId);
+    } catch {
+      // Account selection still works for this session when persistent storage is unavailable.
+    }
+  }
+
+  private forgetSelectedAccount(username: string): void {
+    try {
+      localStorage.removeItem(this.selectedAccountStorageKey(username));
+    } catch {
+      // Ignore storage restrictions; the new username preference has already been saved.
+    }
+  }
+
+  private selectedAccountStorageKey(username: string): string {
+    return `${SELECTED_ACCOUNT_KEY_PREFIX}${encodeURIComponent(username)}`;
   }
 }
