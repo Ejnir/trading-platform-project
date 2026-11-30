@@ -23,7 +23,7 @@ export class Register {
   get usernameWarning(): string {
     const v = this.data.username;
     if (!v) return '';
-    if (!v.trim()) return 'Username cannot be only spaces.';
+    if (/\s/.test(v)) return 'Username cannot contain spaces.';
     if (v.length > 50) return 'Username must be 50 characters or fewer.';
     return '';
   }
