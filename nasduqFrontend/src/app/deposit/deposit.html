@@ -1,0 +1,42 @@
+<main class="profile-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+        <div class="profile-shell mx-auto">
+                <header class="page-heading mb-4 mb-lg-5">
+                        <p class="eyebrow mb-2">FUNDING</p>
+                        <h2 class="mb-2">Deposit funds</h2>
+                        <p class="heading-copy mb-0">Add money to
+                                @if (selectedAccount; as account) { <strong>{{ account.accountName }}</strong> } @else { your selected account }.
+                        </p>
+                </header>
+
+                @if (deposited !== null) {
+                        <div class="alert alert-success mb-4" role="status">Deposited {{ deposited | currency }} into {{ selectedAccount?.accountName }}.</div>
+                }
+
+                <section class="profile-card" aria-labelledby="deposit-title">
+                        <h3 id="deposit-title" class="h5 mb-4">Amount</h3>
+                        <form (ngSubmit)="requestDeposit()" novalidate>
+                                <ul class="field-list">
+                                        <li class="field-row">
+                                                <label for="deposit-amount" class="field-label">Amount to add</label>
+                                                <input id="deposit-amount" class="form-control" name="amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="0.00" [(ngModel)]="amount" [disabled]="confirming" />
+                                                <span class="field-help">Enter a positive amount with up to two decimal places.</span>
+                                        </li>
+                                </ul>
+
+                                @if (confirming) {
+                                        <div class="confirm-panel" role="alertdialog" aria-labelledby="deposit-confirm-title">
+                                                <p id="deposit-confirm-title" class="mb-3"><strong>Deposit {{ amount | currency }}?</strong> This will be added to {{ selectedAccount?.accountName }}.</p>
+                                                <div class="d-flex gap-2">
+                                                        <button type="button" class="btn btn-primary" (click)="confirm()">Confirm</button>
+                                                        <button type="button" class="btn btn-outline-secondary" (click)="cancel()">Cancel</button>
+                                                </div>
+                                        </div>
+                                } @else {
+                                        <div class="mt-4">
+                                                <button type="submit" class="btn btn-primary" [disabled]="!validAmount || !selectedAccount">Deposit</button>
+                                        </div>
+                                }
+                        </form>
+                </section>
+        </div>
+</main>

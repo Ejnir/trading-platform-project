@@ -15,6 +15,7 @@ import {
   bootstrapBoxArrowRight,
   bootstrapNewspaper,
   bootstrapLightbulbFill,
+  bootstrapCashCoin,
 } from '@ng-icons/bootstrap-icons'
 
 import { AuthService } from '../auth/auth.service';
@@ -35,6 +36,7 @@ import { AuthService } from '../auth/auth.service';
       bootstrapBoxArrowRight,
       bootstrapNewspaper,
       bootstrapLightbulbFill,
+      bootstrapCashCoin,
     }),
   ],
   selector: 'app-header',
@@ -60,6 +62,7 @@ export class Header {
     { label: 'Dashboard', icon: 'bootstrapHouse', url: '/dashboard' },
     { label: 'Accounts', icon: 'bootstrapPeople', url: '/accounts' },
     { label: 'Holdings', icon: 'bootstrapWallet2', url: '/holdings' },
+    { label: 'Deposit', icon: 'bootstrapCashCoin', url: '/deposit' },
     { label: 'Orders', icon: 'bootstrapClockHistory', url: '/orders' },
     { label: 'Insights', icon: 'bootstrapLightbulbFill', url: '/insights' },
     { label: 'Instruments', icon: 'bootstrapGraphUp', url: '/instruments' },
