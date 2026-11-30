@@ -135,8 +135,10 @@ export class AuthService {
     );
   }
 
-  changePassword(currentPassword: string, newPassword: string): Observable<void> {
-    return this.http.put<void>('/auth/password', { currentPassword, newPassword });
+  changePassword(currentPassword: string, newPassword: string): Observable<LoginResponse> {
+    return this.http.put<LoginResponse>('/auth/password', { currentPassword, newPassword }).pipe(
+      tap((res) => this.saveSession(res)),
+    );
   }
 
   getSettings(): Observable<UserSettings> {

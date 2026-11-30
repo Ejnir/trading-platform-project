@@ -29,7 +29,7 @@ describe('Orders', () => {
     fixture = TestBed.createComponent(Orders);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 1000 });
+    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 1000, buyingPower: 1000 });
     httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, quantity: 5 }]);
     httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: marketId });
     fixture.detectChanges();
@@ -96,6 +96,8 @@ describe('Orders', () => {
       tradeDate: '2026-11-17T00:00:00Z',
     });
     expect(component.placedOrder?.status).toBe('FILLED');
+    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 629.65, buyingPower: 629.65 });
+    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, quantity: 8 }]);
   });
 
   it('sends a sell order to the selected account and reports execution', () => {
@@ -120,6 +122,8 @@ describe('Orders', () => {
     });
     expect(component.placedOrder?.side).toBe('SELL');
     expect(component.placedOrder?.status).toBe('FILLED');
+    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 1246.9, buyingPower: 1246.9 });
+    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, quantity: 3 }]);
   });
 
   it('does not show sell validation before an instrument is selected', () => {
@@ -139,7 +143,7 @@ describe('Orders', () => {
 
     const submit = fixture.nativeElement.querySelector('.submit-button') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
-    expect(fixture.nativeElement.querySelector('.order-action-panel .text-danger')?.textContent).toContain('above your account balance');
+    expect(fixture.nativeElement.querySelector('.order-action-panel .text-danger')?.textContent).toContain('above your buying power');
   });
 
   it('blocks a sell quantity above the units held with an explanation', () => {

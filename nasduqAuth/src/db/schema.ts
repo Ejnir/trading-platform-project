@@ -1,10 +1,11 @@
-import { numeric, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
+import { integer, numeric, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   userId: uuid('user_id').primaryKey(),
   username: varchar('username').notNull(),
   email: varchar('email').notNull(),
   passwordHash: varchar('hashed_password').notNull(),
+  sessionVersion: integer('session_version').notNull().default(0),
 });
 
 export const userSettings = pgTable('user_settings', {

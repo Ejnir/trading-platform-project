@@ -62,7 +62,7 @@ public class CurrentUserProviderTest {
     private String validToken() throws Exception {
         long exp = System.currentTimeMillis() / 1000 + 3600;
         return token(SECRET, "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
-                "{\"sub\":\"" + USERNAME + "\",\"exp\":" + exp + "}");
+                "{\"sub\":\"" + USERNAME + "\",\"ver\":0,\"exp\":" + exp + "}");
     }
 
     private void request(String authorization) {
@@ -129,6 +129,16 @@ public class CurrentUserProviderTest {
     @Test
     void testUnknownUser() throws Exception {
         when(userRepo.findByUsername(USERNAME)).thenReturn(List.of());
+        request("Bearer " + validToken());
+
+        assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
+    }
+
+    @Test
+    void testRevokedSessionVersion() throws Exception {
+        User user = new User(USER, USERNAME, "pw", "email");
+        user.setSessionVersion(1);
+        when(userRepo.findByUsername(USERNAME)).thenReturn(List.of(user));
         request("Bearer " + validToken());
 
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());

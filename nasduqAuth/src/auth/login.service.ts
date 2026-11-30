@@ -101,10 +101,10 @@ export class LoginService {
       throw this.translateError(err);
     }
     // The token subject is the username, so a rename needs a fresh token.
-    return { ...this.issueToken(username), email };
+    return { ...(await this.issueToken(username)), email };
   }
 
-  async changePassword(username: string, currentPassword: string, newPassword: string): Promise<void> {
+  async changePassword(username: string, currentPassword: string, newPassword: string): Promise<TokenResponse> {
     try {
       const [user] = await this.db
         .select({ userId: users.userId, passwordHash: users.passwordHash })
@@ -120,10 +120,13 @@ export class LoginService {
         throw new BadRequestException('New password must be different from the current password.');
       }
       const passwordHash = await hash(newPassword, 10);
-      await this.db.update(users).set({ passwordHash }).where(eq(users.userId, user.userId));
+      await this.db.update(users)
+        .set({ passwordHash, sessionVersion: sql`${users.sessionVersion} + 1` })
+        .where(eq(users.userId, user.userId));
     } catch (err) {
       throw this.translateError(err);
     }
+    return this.issueToken(username);
   }
 
   async getSettings(username: string) {
@@ -227,7 +230,7 @@ export class LoginService {
     let user: { username: string; passwordHash: string } | undefined;
     try {
       [user] = await this.db
-        .select({ username: users.username, passwordHash: users.passwordHash })
+        .select({ username: users.username, passwordHash: users.passwordHash, sessionVersion: users.sessionVersion })
         .from(users)
         .where(or(eq(users.username, username), eq(users.email, username)));
     } catch (err) {
@@ -271,9 +274,31 @@ export class LoginService {
     return new ServiceUnavailableException('The service is temporarily unavailable. Please try again later.');
   }
 
-  private issueToken(username: string): TokenResponse {
+  async isSessionCurrent(username: string, version: unknown): Promise<boolean> {
+    if (typeof version !== 'number' || !Number.isInteger(version)) {
+      return false;
+    }
+    try {
+      const [user] = await this.db
+        .select({ sessionVersion: users.sessionVersion })
+        .from(users)
+        .where(eq(users.username, username));
+      return !!user && Number(user.sessionVersion) === version;
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  private async issueToken(username: string): Promise<TokenResponse> {
+    const [user] = await this.db
+      .select({ sessionVersion: users.sessionVersion })
+      .from(users)
+      .where(eq(users.username, username));
+    if (!user) {
+      throw new UnauthorizedException('Invalid or expired access token.');
+    }
     return {
-      accessToken: sign({ sub: username }, getJwtSecret(), {
+      accessToken: sign({ sub: username, ver: Number(user.sessionVersion) }, getJwtSecret(), {
         algorithm: 'HS256',
         expiresIn: TOKEN_TTL_SECONDS,
       }),

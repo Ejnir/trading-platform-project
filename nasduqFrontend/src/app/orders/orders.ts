@@ -28,6 +28,7 @@ interface InstrumentPriceResponse {
 interface AccountSnapshotResponse {
   role: string;
   cashBalance: number | null;
+  buyingPower: number | null;
 }
 
 interface HoldingSnapshot {
@@ -99,7 +100,7 @@ export class Orders implements OnInit {
     if (this.side === 'BUY' && this.accountBalance !== null && this.instrumentPrice) {
       const total = this.instrumentPrice.price * this.quantity;
       if (total > this.accountBalance) {
-        return `This order is estimated at ${total.toFixed(2)} ${this.instrumentPrice.currency}, above your account balance of ${this.accountBalance.toFixed(2)}.`;
+        return `This order is estimated at ${total.toFixed(2)} ${this.instrumentPrice.currency}, above your buying power of ${this.accountBalance.toFixed(2)}.`;
       }
     }
     return null;
@@ -180,6 +181,7 @@ export class Orders implements OnInit {
         next: (order) => {
           this.placedOrder = order;
           this.placingOrder = false;
+          this.loadAccountSnapshot(this.accountId);
           this.cdr.markForCheck();
         },
         error: (error: HttpErrorResponse | TimeoutError) => {
@@ -257,7 +259,7 @@ export class Orders implements OnInit {
           if (requestId !== this.accountRequestId) {
             return;
           }
-          this.accountBalance = account.cashBalance;
+          this.accountBalance = account.buyingPower;
           this.accountBalanceLoading = false;
           this.cdr.markForCheck();
         },

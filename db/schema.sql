@@ -3,7 +3,8 @@ CREATE TABLE users (
 	user_id UUID PRIMARY KEY, 
 	username VARCHAR NOT NULL UNIQUE,
 	email VARCHAR NOT NULL UNIQUE,
-	hashed_password VARCHAR NOT NULL
+	hashed_password VARCHAR NOT NULL,
+	session_version INTEGER NOT NULL DEFAULT 0
 );
 CREATE TABLE user_settings (
 	user_id UUID PRIMARY KEY REFERENCES users(user_id),
