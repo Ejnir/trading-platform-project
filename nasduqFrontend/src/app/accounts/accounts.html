@@ -20,6 +20,18 @@
 						</div>
 						<div class="account-value">
 							@if (account.role === 'INVESTOR') {
+							        <span class="value-label">Cash balance</span>
+							        @switch (balances[account.accountId]?.state) {
+							                @case ('ready') {
+							                        <strong class="value-amount mb-2">{{ balances[account.accountId].amount | currency: currency : 'symbol' : '1.2-2' }}</strong>
+							                }
+							                @case ('error') {
+							                        <span class="value-muted d-block mb-2">Unavailable</span>
+							                }
+							                @default {
+							                        <span class="value-muted d-block mb-2">Loading…</span>
+							                }
+							        }
 								<span class="value-label">Holdings value</span>
 								@switch (values[account.accountId]?.state) {
 									@case ('ready') {

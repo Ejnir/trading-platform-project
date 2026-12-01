@@ -2,6 +2,7 @@ package com.neueda.leap.service;
 
 import com.neueda.leap.DTOs.data.Quote;
 import com.neueda.leap.entity.Analyst;
+import com.neueda.leap.entity.CashMovement;
 import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.Holding;
 import com.neueda.leap.entity.Instrument;
@@ -11,6 +12,7 @@ import com.neueda.leap.entity.OrderEvent;
 import com.neueda.leap.enums.OrderStatus;
 import com.neueda.leap.enums.Side;
 import com.neueda.leap.repo.AccountRepo;
+import com.neueda.leap.repo.CashMovementRepo;
 import com.neueda.leap.repo.InstrumentRepo;
 import com.neueda.leap.repo.OrderEventRepo;
 import com.neueda.leap.repo.OrderRepo;
@@ -67,6 +69,8 @@ public class OrderServiceTest {
     private PriceService priceService;
     @Mock
     private OrderRejectionRecorder rejectionRecorder;
+    @Mock
+    private CashMovementRepo cashMovementRepo;
 
     private Investor account;
     private Instrument instrument;
@@ -95,7 +99,7 @@ public class OrderServiceTest {
         quote = new Quote();
         quote.setPrice(new BigDecimal("10"));
 
-        orderService = new OrderService(orderRepo, instrumentRepo, accountRepo, orderEventRepo,
+        orderService = new OrderService(orderRepo, instrumentRepo, accountRepo, orderEventRepo, cashMovementRepo,
             holdingService, priceService, rejectionRecorder);
     }
 
@@ -132,6 +136,11 @@ public class OrderServiceTest {
         verify(holdingService).addHolding(any(UUID.class), any());
         verify(accountRepo).save(account);
         verify(orderRepo).delete(order);
+        org.mockito.ArgumentCaptor<CashMovement> movement = org.mockito.ArgumentCaptor.forClass(CashMovement.class);
+        verify(cashMovementRepo).save(movement.capture());
+        assertEquals("BUY", movement.getValue().getMovementType());
+        assertEquals(new BigDecimal("-50"), movement.getValue().getAmount());
+        assertSame(event, movement.getValue().getOrderEvent());
     }
 
     @Test

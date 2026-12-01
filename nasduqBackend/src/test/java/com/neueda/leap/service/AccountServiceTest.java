@@ -3,7 +3,12 @@ package com.neueda.leap.service;
 import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.Investor;
 import com.neueda.leap.entity.User;
+import com.neueda.leap.enums.AccountStatus;
+import org.springframework.test.util.ReflectionTestUtils;
 import com.neueda.leap.repo.AccountRepo;
+import com.neueda.leap.repo.CashMovementRepo;
+import com.neueda.leap.entity.CashMovement;
+import org.mockito.ArgumentCaptor;
 import com.neueda.leap.repo.UserRepo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -12,6 +17,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.util.Optional;
 import java.util.UUID;
 
@@ -31,6 +37,8 @@ public class AccountServiceTest {
     private AccountRepo accountRepo;
     @Mock
     private UserRepo userRepo;
+    @Mock
+    private CashMovementRepo cashMovementRepo;
 
     private User user;
     private Account account;
@@ -41,7 +49,7 @@ public class AccountServiceTest {
         user = new User(USER, "username", "pw", "email");
         account = new Investor();
         account.setUser(user);
-        accountService = new AccountService(accountRepo, userRepo);
+        accountService = new AccountService(accountRepo, userRepo, cashMovementRepo);
     }
 
     @Test
@@ -69,5 +77,39 @@ public class AccountServiceTest {
 
         assertEquals(account, accountService.getAccountById(ACCOUNT));
         assertThrows(ResponseStatusException.class, () -> accountService.getAccountById(WRONG_ACCOUNT));
+    }
+
+    @Test
+    void testDepositAddsToCashBalance() {
+        ReflectionTestUtils.setField(account, "accountId", ACCOUNT);
+        ((Investor) account).setCashBalance(new BigDecimal("10.00"));
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.save(account)).thenReturn(account);
+
+        Investor result = accountService.deposit(ACCOUNT, USER, new BigDecimal("5.25"));
+
+        assertEquals(new BigDecimal("15.25"), result.getCashBalance());
+        ArgumentCaptor<CashMovement> captor = ArgumentCaptor.forClass(CashMovement.class);
+        verify(cashMovementRepo).save(captor.capture());
+        assertEquals("DEPOSIT", captor.getValue().getMovementType());
+        assertEquals(new BigDecimal("5.25"), captor.getValue().getAmount());
+        assertNull(captor.getValue().getOrderEvent());
+    }
+
+    @Test
+    void testDepositToAnotherUsersAccountIsNotFound() {
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+
+        assertThrows(ResponseStatusException.class,
+                () -> accountService.deposit(ACCOUNT, WRONG_USER, BigDecimal.ONE));
+    }
+
+    @Test
+    void testDepositToInactiveAccountIsRejected() {
+        account.setAccountStatus(AccountStatus.FROZEN);
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+
+        assertThrows(ResponseStatusException.class,
+                () -> accountService.deposit(ACCOUNT, USER, BigDecimal.ONE));
     }
 }
