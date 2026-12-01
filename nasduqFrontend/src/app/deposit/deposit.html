@@ -12,6 +12,19 @@
                         <div class="alert alert-success mb-4" role="status">Deposited {{ deposited | currency }} into {{ selectedAccount?.accountName }}.</div>
                 }
 
+                @if (errorMessage) {
+                        <div class="alert alert-danger mb-4" role="alert">{{ errorMessage }}</div>
+                }
+
+                <section class="profile-card mb-4" aria-labelledby="balance-title">
+                        <h3 id="balance-title" class="h5 mb-2">Current balance</h3>
+                        @switch (balanceState) {
+                                @case ('ready') { <p class="balance-amount mb-0">{{ balance | currency: currency : 'symbol' : '1.2-2' }}</p> }
+                                @case ('error') { <p class="field-help mb-0">Balance unavailable.</p> }
+                                @default { <p class="field-help mb-0">Loading…</p> }
+                        }
+                </section>
+
                 <section class="profile-card" aria-labelledby="deposit-title">
                         <h3 id="deposit-title" class="h5 mb-4">Amount</h3>
                         <form (ngSubmit)="requestDeposit()" novalidate>
@@ -27,8 +40,11 @@
                                         <div class="confirm-panel" role="alertdialog" aria-labelledby="deposit-confirm-title">
                                                 <p id="deposit-confirm-title" class="mb-3"><strong>Deposit {{ amount | currency }}?</strong> This will be added to {{ selectedAccount?.accountName }}.</p>
                                                 <div class="d-flex gap-2">
-                                                        <button type="button" class="btn btn-primary" (click)="confirm()">Confirm</button>
-                                                        <button type="button" class="btn btn-outline-secondary" (click)="cancel()">Cancel</button>
+                                                        <button type="button" class="btn btn-primary" (click)="confirm()" [disabled]="depositing">
+                                                                @if (depositing) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
+                                                                Confirm
+                                                        </button>
+                                                        <button type="button" class="btn btn-outline-secondary" (click)="cancel()" [disabled]="depositing">Cancel</button>
                                                 </div>
                                         </div>
                                 } @else {

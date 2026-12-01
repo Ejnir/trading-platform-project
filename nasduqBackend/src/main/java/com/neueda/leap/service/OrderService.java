@@ -7,6 +7,7 @@ import com.neueda.leap.enums.Currency;
 import com.neueda.leap.enums.Region;
 import com.neueda.leap.enums.Side;
 import com.neueda.leap.repo.AccountRepo;
+import com.neueda.leap.repo.CashMovementRepo;
 import com.neueda.leap.repo.InstrumentRepo;
 import com.neueda.leap.enums.OrderStatus;
 import com.neueda.leap.repo.OrderEventRepo;
@@ -31,6 +32,7 @@ public class OrderService {
     private final InstrumentRepo instrumentRepo;
     private final AccountRepo accountRepo;
     private final OrderEventRepo orderEventRepo;
+    private final CashMovementRepo cashMovementRepo;
     private final HoldingService holdingService;
     private final PriceService priceService;
     private final OrderRejectionRecorder rejectionRecorder;
@@ -106,7 +108,16 @@ public class OrderService {
         OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), instrument, account);
         event.setAmount(orderTotal);
         orderRepo.delete(order);
-        return orderEventRepo.save(event);
+        OrderEvent savedEvent = orderEventRepo.save(event);
+
+        CashMovement movement = new CashMovement();
+        movement.setAccount(account);
+        movement.setMovementType(order.getSide().name());
+        // Signed so movements sum to the change in cash balance
+        movement.setAmount(order.getSide() == Side.BUY ? orderTotal.negate() : orderTotal);
+        movement.setOrderEvent(savedEvent);
+        cashMovementRepo.save(movement);
+        return savedEvent;
     }
 
     public BigDecimal getBuyingPower(Investor account) {
