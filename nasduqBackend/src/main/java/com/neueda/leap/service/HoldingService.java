@@ -4,7 +4,6 @@ import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.Holding;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.entity.Investor;
-import com.neueda.leap.enums.Side;
 import com.neueda.leap.repo.AccountRepo;
 import com.neueda.leap.repo.HoldingRepo;
 import com.neueda.leap.repo.InstrumentRepo;
@@ -15,6 +14,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -51,8 +51,8 @@ public class HoldingService {
         for (Holding h : holdings) {
             if (h.getInstrument().getInstrumentId().equals(instrument.getInstrumentId())) {
                 // Add the holding's quantity to the existing holding and calculate a new average price
-                h.setQuantity(h.getQuantity() + holding.getQuantity());
                 h.setAverageCost(calculateAverageCost(holding, h));
+                h.setQuantity(h.getQuantity() + holding.getQuantity());
                 existing = holdingRepo.save(h);
                 newHolding = false;
             }
@@ -66,8 +66,29 @@ public class HoldingService {
         return existing;
     }
 
-    private BigDecimal calculateAverageCost(Holding holding, Holding h) {
-        return BigDecimal.ONE; //TODO: Complete average cost function
+    @Transactional
+    public void reduceHolding(UUID accountId, UUID instrumentId, int quantity) {
+        Holding holding = holdingRepo.findForUpdateByAccountAndInstrument(accountId, instrumentId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not enough units to sell"));
+        if (holding.getQuantity() < quantity) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not enough units to sell");
+        }
+
+        int remainingQuantity = holding.getQuantity() - quantity;
+        if (remainingQuantity == 0) {
+            holdingRepo.delete(holding);
+        } else {
+            holding.setQuantity(remainingQuantity);
+            holdingRepo.save(holding);
+        }
+    }
+
+    // Weighted average of the existing holding (before its quantity is updated) and the newly bought units
+    private BigDecimal calculateAverageCost(Holding newHolding, Holding prevHolding) {
+        BigDecimal existingValue = prevHolding.getAverageCost().multiply(BigDecimal.valueOf(prevHolding.getQuantity()));
+        BigDecimal addedValue = newHolding.getAverageCost().multiply(BigDecimal.valueOf(newHolding.getQuantity()));
+        int totalQuantity = prevHolding.getQuantity() + newHolding.getQuantity();
+        return existingValue.add(addedValue).divide(BigDecimal.valueOf(totalQuantity), 4, RoundingMode.HALF_UP);
     }
 
     private Account verifyInvestorAccount(UUID accountId) {

@@ -1,7 +1,8 @@
 import { Component } from '@angular/core';
+import { Footer } from '../footer/footer';
 
 @Component({
-  imports: [],
+  imports: [Footer],
   selector: 'app-holdings',
   styleUrl: './holdings.css',
   templateUrl: './holdings.html',

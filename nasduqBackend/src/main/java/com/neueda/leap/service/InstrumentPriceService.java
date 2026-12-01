@@ -28,10 +28,11 @@ public class InstrumentPriceService {
             return List.of();
         }
     }
-    public InstrumentPriceResponse getPrice(UUID instrumentId) {
-        Instrument instrument = instrumentRepo.findById(instrumentId)
+
+    public InstrumentPriceResponse getPrice(UUID marketId, UUID instrumentId) {
+        Instrument instrument = instrumentRepo.findByInstrumentIdAndExchange_Market_MarketId(instrumentId, marketId)
                 .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND, "Instrument not found: " + instrumentId));
+                        HttpStatus.NOT_FOUND, "Instrument not found in market: " + instrumentId));
 
         try {
             Quote quote = priceService.getInstrumentQuote(instrument, heldInstruments());

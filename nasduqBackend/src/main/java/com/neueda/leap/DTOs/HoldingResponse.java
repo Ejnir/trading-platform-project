@@ -8,6 +8,7 @@ import java.util.UUID;
 public record HoldingResponse (
     UUID holdingId,
     UUID instrumentId,
+    UUID marketId,
     String instrumentSymbol,
     String exchangeName,
     String accountName,
@@ -18,6 +19,7 @@ public record HoldingResponse (
         return new HoldingResponse(
                 holding.getHoldingId(),
                 holding.getInstrument().getInstrumentId(),
+                holding.getInstrument().getExchange().getMarket().getMarketId(),
                 holding.getInstrument().getSymbol(),
                 holding.getInstrument().getExchange().getName(),
                 holding.getAccount().getAccountName(),

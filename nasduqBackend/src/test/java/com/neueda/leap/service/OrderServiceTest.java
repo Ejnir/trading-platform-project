@@ -1,0 +1,334 @@
+package com.neueda.leap.service;
+
+import com.neueda.leap.DTOs.data.Quote;
+import com.neueda.leap.entity.Analyst;
+import com.neueda.leap.entity.Account;
+import com.neueda.leap.entity.Holding;
+import com.neueda.leap.entity.Instrument;
+import com.neueda.leap.entity.Investor;
+import com.neueda.leap.entity.Order;
+import com.neueda.leap.entity.OrderEvent;
+import com.neueda.leap.enums.OrderStatus;
+import com.neueda.leap.enums.Side;
+import com.neueda.leap.repo.AccountRepo;
+import com.neueda.leap.repo.InstrumentRepo;
+import com.neueda.leap.repo.OrderEventRepo;
+import com.neueda.leap.repo.OrderRepo;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.test.util.ReflectionTestUtils;
+import org.springframework.web.server.ResponseStatusException;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertSame;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.doThrow;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
+
+@ExtendWith(MockitoExtension.class)
+public class OrderServiceTest {
+
+    private final UUID ACCOUNT = new UUID(7, 6);
+    private final UUID ANALYST = new UUID(6, 7);
+    private final UUID WRONG_ACCOUNT = new UUID(67, 7);
+    private final UUID INSTRUMENT = new UUID(6767, 6767);
+    private final UUID WRONG_INSTRUMENT = new UUID(76, 76);
+    private final UUID ORDER = new UUID(1, 2);
+    private final UUID WRONG_ORDER = new UUID(2, 1);
+
+    @Mock
+    private OrderRepo orderRepo;
+    @Mock
+    private InstrumentRepo instrumentRepo;
+    @Mock
+    private AccountRepo accountRepo;
+    @Mock
+    private OrderEventRepo orderEventRepo;
+    @Mock
+    private HoldingService holdingService;
+    @Mock
+    private PriceService priceService;
+    @Mock
+    private OrderRejectionRecorder rejectionRecorder;
+
+    private Investor account;
+    private Instrument instrument;
+    private Order order;
+    private Quote quote;
+    private OrderService orderService;
+
+    @BeforeEach
+    void setUp() {
+        account = new Investor();
+        ReflectionTestUtils.setField(account, "accountId", ACCOUNT);
+        account.setCashBalance(new BigDecimal("1000"));
+
+        instrument = new Instrument();
+        instrument.setInstrumentId(INSTRUMENT);
+        instrument.setSymbol("AAPL");
+
+        order = new Order();
+        order.setOrderId(ORDER);
+        order.setAccount(account);
+        order.setInstrument(instrument);
+        order.setSide(Side.BUY);
+        order.setQuantity(5);
+        order.setTradeDate(Instant.parse("2026-01-01T00:00:00Z"));
+
+        quote = new Quote();
+        quote.setPrice(new BigDecimal("10"));
+
+        orderService = new OrderService(orderRepo, instrumentRepo, accountRepo, orderEventRepo,
+            holdingService, priceService, rejectionRecorder);
+    }
+
+    @Test
+    void testFindByAccountAccountId() {
+        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.findById(ANALYST)).thenReturn(Optional.of(new Analyst()));
+        when(orderRepo.findByAccountAccountId(ACCOUNT)).thenReturn(List.of(order));
+
+        assertEquals(List.of(order), orderService.findByAccountAccountId(ACCOUNT).toList());
+        assertThrows(ResponseStatusException.class, () -> orderService.findByAccountAccountId(ANALYST));
+        assertThrows(ResponseStatusException.class, () -> orderService.findByAccountAccountId(WRONG_ACCOUNT));
+    }
+
+    @Test
+    void testGetOrderById() {
+        when(orderRepo.findById(ORDER)).thenReturn(Optional.of(order));
+
+        assertSame(order, orderService.getOrderById(ORDER));
+        assertThrows(ResponseStatusException.class, () -> orderService.getOrderById(WRONG_ORDER));
+    }
+
+    @Test
+    void testExecuteOrder() {
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+        when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
+
+        OrderEvent event = orderService.executeOrder(order);
+
+        assertEquals(OrderStatus.FILLED, event.getStatus());
+        assertEquals(new BigDecimal("50"), event.getAmount());
+        assertEquals(new BigDecimal("950"), account.getCashBalance());
+        verify(holdingService).addHolding(any(UUID.class), any());
+        verify(accountRepo).save(account);
+        verify(orderRepo).delete(order);
+    }
+
+    @Test
+    void testExecuteOrderNotEnoughMoney() {
+        account.setCashBalance(new BigDecimal("49"));
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+
+        assertThrows(ResponseStatusException.class, () -> orderService.executeOrder(order));
+        assertEquals(new BigDecimal("49"), account.getCashBalance());
+        verify(orderRepo, never()).delete(any(Order.class));
+        verify(orderEventRepo, never()).save(any(OrderEvent.class));
+        verify(rejectionRecorder).recordInsufficientBuyingPower(order, new BigDecimal("50"));
+    }
+
+    @Test
+    void testExecuteOrderPriceUnavailable() {
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(null);
+
+        assertThrows(IllegalStateException.class, () -> orderService.executeOrder(order));
+    }
+
+    @Test
+    void testExecuteBuyOrderAddsHoldingAtMarketPrice() {
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+        when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
+
+        orderService.executeOrder(order);
+
+        ArgumentCaptor<Holding> captor = ArgumentCaptor.forClass(Holding.class);
+        verify(holdingService).addHolding(eq(ACCOUNT), captor.capture());
+        assertEquals(5, captor.getValue().getQuantity());
+        assertEquals(new BigDecimal("10"), captor.getValue().getAverageCost());
+        assertSame(instrument, captor.getValue().getInstrument());
+        verify(holdingService, never()).reduceHolding(any(), any(), anyInt());
+    }
+
+    @Test
+    void testExecuteSellOrder() {
+        order.setSide(Side.SELL);
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+        when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
+
+        OrderEvent event = orderService.executeOrder(order);
+
+        assertEquals(OrderStatus.FILLED, event.getStatus());
+        assertEquals(Side.SELL, event.getSide());
+        assertEquals(new BigDecimal("50"), event.getAmount());
+        assertEquals(new BigDecimal("1050"), account.getCashBalance());
+        verify(holdingService).reduceHolding(ACCOUNT, INSTRUMENT, 5);
+        verify(holdingService, never()).addHolding(any(), any());
+        verify(accountRepo).save(account);
+        verify(orderRepo).delete(order);
+    }
+
+    @Test
+    void testExecuteSellOrderWithoutEnoughUnits() {
+        order.setSide(Side.SELL);
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+        doThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST, "Not enough units to sell"))
+                .when(holdingService).reduceHolding(ACCOUNT, INSTRUMENT, 5);
+
+        assertThrows(ResponseStatusException.class, () -> orderService.executeOrder(order));
+        assertEquals(new BigDecimal("1000"), account.getCashBalance());
+        verify(accountRepo, never()).save(any(Account.class));
+        verify(orderRepo, never()).delete(any(Order.class));
+        verify(orderEventRepo, never()).save(any(OrderEvent.class));
+    }
+
+    @Test
+    void testPlaceSellOrder() {
+        order.setSide(Side.SELL);
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(instrumentRepo.findById(INSTRUMENT)).thenReturn(Optional.of(instrument));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+        when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
+
+        assertSame(order, orderService.placeOrder(ACCOUNT, INSTRUMENT, order));
+        assertEquals(new BigDecimal("1050"), account.getCashBalance());
+        verify(holdingService).reduceHolding(ACCOUNT, INSTRUMENT, 5);
+    }
+
+    @Test
+    void testPlaceOrderWithoutSide() {
+        order.setSide(null);
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(instrumentRepo.findById(INSTRUMENT)).thenReturn(Optional.of(instrument));
+
+        assertThrows(ResponseStatusException.class, () -> orderService.placeOrder(ACCOUNT, INSTRUMENT, order));
+        verify(orderRepo, never()).save(any(Order.class));
+    }
+
+    @Test
+    void testPlaceOrder() {
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(instrumentRepo.findById(INSTRUMENT)).thenReturn(Optional.of(instrument));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+        when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
+        Order newOrder = order;
+
+        assertSame(order, orderService.placeOrder(ACCOUNT, INSTRUMENT, newOrder));
+        assertSame(account, newOrder.getAccount());
+        assertSame(instrument, newOrder.getInstrument());
+        assertEquals(new BigDecimal("950"), account.getCashBalance());
+    }
+
+    @Test
+    void testPlaceOrderUnknownInstrument() {
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+
+        assertThrows(ResponseStatusException.class,
+                () -> orderService.placeOrder(ACCOUNT, WRONG_INSTRUMENT, order));
+        verify(orderRepo, never()).save(any(Order.class));
+    }
+
+    @Test
+    void testBuyingPowerReservesPendingBuyOrders() {
+        Order pending = new Order();
+        pending.setAccount(account);
+        pending.setInstrument(instrument);
+        pending.setSide(Side.BUY);
+        pending.setQuantity(30);
+        when(orderRepo.findByAccountAccountIdAndSideAndStatusIn(eq(ACCOUNT), eq(Side.BUY), any()))
+                .thenReturn(List.of(pending));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+
+        assertEquals(new BigDecimal("700"), orderService.getBuyingPower(account));
+    }
+
+    @Test
+    void testPlaceOrderRejectsWhenPendingOrdersUseBuyingPower() {
+        account.setCashBalance(new BigDecimal("100"));
+        Order pending = new Order();
+        pending.setAccount(account);
+        pending.setInstrument(instrument);
+        pending.setSide(Side.BUY);
+        pending.setQuantity(8);
+        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(instrumentRepo.findById(INSTRUMENT)).thenReturn(Optional.of(instrument));
+        when(orderRepo.findByAccountAccountIdAndSideAndStatusIn(eq(ACCOUNT), eq(Side.BUY), any()))
+                .thenReturn(List.of(pending));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+
+        ResponseStatusException exception = assertThrows(ResponseStatusException.class,
+                () -> orderService.placeOrder(ACCOUNT, INSTRUMENT, order));
+
+        assertEquals(HttpStatus.BAD_REQUEST, exception.getStatusCode());
+        verify(rejectionRecorder).recordInsufficientBuyingPower(order, new BigDecimal("50"));
+        verify(orderRepo, never()).save(any(Order.class));
+    }
+
+    @Test
+    void testGetUnitPrice() {
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+
+        assertEquals(new BigDecimal("10"), orderService.getUnitPrice(instrument));
+    }
+
+    @Test
+    void testGetUnitPriceUnavailable() {
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(new Quote());
+
+        assertNull(orderService.getUnitPrice(instrument));
+    }
+
+    @Test
+    void testGetUnitPriceWhenFeedFails() {
+        when(priceService.getInstrumentQuote(instrument)).thenThrow(new IllegalStateException("down"));
+
+        assertNull(orderService.getUnitPrice(instrument));
+    }
+
+    @Test
+    void testUserCancelOrder() {
+        when(orderRepo.findById(ORDER)).thenReturn(Optional.of(order));
+        when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
+
+        OrderEvent event = orderService.userCancelOrder(ORDER);
+
+        assertEquals(OrderStatus.USER_CANCELLED, event.getStatus());
+        verify(orderRepo).delete(order);
+        assertThrows(ResponseStatusException.class, () -> orderService.userCancelOrder(WRONG_ORDER));
+    }
+
+    @Test
+    void testSystemCancelOrder() {
+        when(orderRepo.findById(ORDER)).thenReturn(Optional.of(order));
+        when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
+
+        OrderEvent event = orderService.systemCancelOrder(ORDER);
+
+        assertEquals(OrderStatus.SYSTEM_CANCELLED, event.getStatus());
+        verify(orderRepo).delete(order);
+        assertThrows(ResponseStatusException.class, () -> orderService.systemCancelOrder(WRONG_ORDER));
+    }
+}

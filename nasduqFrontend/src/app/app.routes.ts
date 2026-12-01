@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { Home } from './Home/home';
-import { authGuard, hasAccountGuard } from './auth/auth.guard';
+import { authGuard, guestGuard, hasAccountGuard } from './auth/auth.guard';
 
 const protectedRoutes: Routes = [
     {
@@ -28,6 +28,10 @@ const protectedRoutes: Routes = [
         loadComponent: () => import('./insights/insights').then((m) => m.Insights)
     },
     {
+        path: "instruments",
+        loadComponent: () => import('./instruments/instruments').then((m) => m.Instruments)
+    },
+    {
         path: "markets",
         loadComponent: () => import('./markets/markets').then((m) => m.Markets)
     },
@@ -52,7 +56,9 @@ const protectedRoutes: Routes = [
 export const routes: Routes = [
     {
         path: "",
-        redirectTo: 'login', pathMatch: 'full'
+        pathMatch: 'full',
+        canActivate: [guestGuard],
+        loadComponent: () => import('./welcome/welcome').then((m) => m.Welcome)
     },
     {
         path: "login",

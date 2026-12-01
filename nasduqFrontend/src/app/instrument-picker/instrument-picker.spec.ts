@@ -72,15 +72,39 @@ describe('InstrumentPicker', () => {
     expect(component.filteredInstruments.map((instrument) => instrument.symbol)).toEqual(['NQDX', 'BOND1']);
   });
 
+  it('shows all market instruments in the dropdown when focused with an empty query', () => {
+    component.selectMarket(marketId);
+    httpTesting.expectOne(`/markets/${marketId}/instruments`).flush(instruments);
+    fixture.detectChanges();
+
+    const search = fixture.nativeElement.querySelector('#instrument-search') as HTMLInputElement;
+    search.focus();
+    fixture.detectChanges();
+
+    expect(component.filteredInstruments).toHaveLength(instruments.length);
+    expect(fixture.nativeElement.querySelectorAll('#instrument-results .instrument-result')).toHaveLength(instruments.length);
+    expect(fixture.nativeElement.querySelector('#instrument-results').getAttribute('role')).toBe('listbox');
+
+    search.blur();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('#instrument-results')).toBeNull();
+  });
+
   it('emits the selected instrument ID and shows its details', () => {
-    let selectedId = '';
-    component.instrumentSelected.subscribe((id) => (selectedId = id));
+    let selected: { instrumentId: string; marketId: string } | null = null;
+    component.instrumentSelected.subscribe((selection) => (selected = selection));
     component.selectMarket(marketId);
     httpTesting.expectOne(`/markets/${marketId}/instruments`).flush(instruments);
 
     component.selectInstrument(instruments[0]);
+    fixture.detectChanges();
 
-    expect(selectedId).toBe(instruments[0].instrumentId);
+    expect(selected).toEqual({ instrumentId: instruments[0].instrumentId, marketId });
     expect(component.selectedInstrument?.exchangeName).toBe('NasDuq Exchange');
+    const selectedCard = fixture.nativeElement.querySelector('.selected-instrument') as HTMLElement;
+    expect(selectedCard.querySelector('.latest-price')).toBeNull();
+    expect(selectedCard.querySelector('.instrument-title .asset-badge')?.textContent?.trim()).toBe('EQUITY');
+    expect(selectedCard.querySelector('.selected-actions .change-instrument')?.textContent?.trim()).toBe('Change Instrument');
+    expect(selectedCard.querySelector('.selected-caption')).toBeNull();
   });
 });

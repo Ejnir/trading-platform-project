@@ -11,6 +11,7 @@
 
 .search-control {
   position: relative;
+  z-index: 20;
 }
 
 .search-icon {
@@ -46,6 +47,11 @@
 }
 
 .instrument-results {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  left: 0;
+  z-index: 30;
   max-height: 19rem;
   overflow: auto;
   border: 1px solid #e3eae2;
@@ -137,8 +143,8 @@
 .selected-instrument {
   display: flex;
   align-items: flex-start;
-  gap: 1rem;
-  padding: 1rem;
+  gap: 0.75rem;
+  padding: 0.75rem;
   background: #f5f9f3;
   border: 1px solid #dfeadd;
   border-radius: 0.9rem;
@@ -167,6 +173,13 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.instrument-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.2rem;
 }
 
 .instrument-symbol {
@@ -200,25 +213,11 @@
   text-decoration: underline;
 }
 
-.instrument-meta {
+.selected-actions {
   display: flex;
+  flex: 0 0 auto;
   align-items: center;
-  gap: 0.75rem;
-  margin-top: 0.7rem;
-}
-
-.latest-price {
-  color: #273c29;
-  font-size: 0.9rem;
-  font-variant-numeric: tabular-nums;
-  font-weight: 700;
-}
-
-.selected-caption {
-  display: block;
-  margin-top: 0.6rem;
-  color: #5c675e;
-  font-size: 0.72rem;
+  gap: 0.25rem;
 }
 
 @media (max-width: 575.98px) {
@@ -275,8 +274,7 @@
 :host-context([data-bs-theme="dark"]) .result-company,
 :host-context([data-bs-theme="dark"]) .instrument-company,
 :host-context([data-bs-theme="dark"]) .instrument-symbol,
-:host-context([data-bs-theme="dark"]) .result-price,
-:host-context([data-bs-theme="dark"]) .latest-price {
+:host-context([data-bs-theme="dark"]) .result-price {
   color: var(--bs-body-color);
 }
 
@@ -285,7 +283,6 @@
 :host-context([data-bs-theme="dark"]) .result-exchange,
 :host-context([data-bs-theme="dark"]) .empty-results,
 :host-context([data-bs-theme="dark"]) .instrument-exchange,
-:host-context([data-bs-theme="dark"]) .selected-caption,
 :host-context([data-bs-theme="dark"]) .market-prompt,
 :host-context([data-bs-theme="dark"]) .instrument-search::placeholder {
   color: var(--bs-secondary-color);

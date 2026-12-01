@@ -17,8 +17,8 @@ export class LoginController {
 
   @Post('login')
   @HttpCode(HttpStatus.OK)
-  login(@Body() loginDto: LoginDto) {
-    return this.loginService.login(loginDto.username, loginDto.password);
+  login(@Body() loginDto: LoginDto, @Req() request: AuthenticatedRequest) {
+    return this.loginService.login(loginDto.username, loginDto.password, request.ip ?? 'unknown');
   }
 
   @Post('refresh')
@@ -47,7 +47,7 @@ export class LoginController {
   }
 
   @Put('password')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   changePassword(@Req() request: AuthenticatedRequest, @Body() body: ChangePasswordDto) {
     return this.loginService.changePassword(request.username!, body.currentPassword, body.newPassword);
@@ -76,4 +76,5 @@ export class LoginController {
   createAccount(@Req() request: AuthenticatedRequest, @Body() body: CreateAccountDto) {
     return this.loginService.createInvestorAccount(request.username!, body.accountName);
   }
+
 }

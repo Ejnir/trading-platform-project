@@ -1,10 +1,10 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, OnInit, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { TimeoutError, timeout } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { InstrumentPicker } from '../instrument-picker/instrument-picker';
 
 type OrderSide = 'BUY' | 'SELL';
@@ -25,6 +25,17 @@ interface InstrumentPriceResponse {
   asOf: string | null;
 }
 
+interface AccountSnapshotResponse {
+  role: string;
+  cashBalance: number | null;
+  buyingPower: number | null;
+}
+
+interface HoldingSnapshot {
+  instrumentId: string;
+  quantity: number;
+}
+
 @Component({
   imports: [CurrencyPipe, DatePipe, FormsModule, InstrumentPicker, RouterLink],
   selector: 'app-orders',
@@ -35,6 +46,9 @@ export class Orders implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
+  readonly requestedMarketId = this.route.snapshot.queryParamMap.get('marketId') ?? '';
+  readonly requestedInstrumentId = this.route.snapshot.queryParamMap.get('instrumentId') ?? '';
   private readonly requestTimeoutMs = 30000;
   private readonly uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -47,6 +61,7 @@ export class Orders implements OnInit {
   }
 
   instrumentId = '';
+  instrumentMarketId = '';
   side: OrderSide = 'BUY';
   quantity = 1;
   placingOrder = false;
@@ -58,12 +73,76 @@ export class Orders implements OnInit {
   disclaimerOpen = false;
   defaultMarketId = '';
   settingsLoaded = false;
+  defaultCurrency = 'USD';
+  accountBalance: number | null = null;
+  holdings: HoldingSnapshot[] | null = null;
+  accountBalanceLoading = false;
+  holdingsLoading = false;
+  accountBalanceLoadError = false;
+  holdingsLoadError = false;
   private priceRequestId = 0;
+  private accountRequestId = 0;
+
+  constructor() {
+    effect(() => this.loadAccountSnapshot(this.accountId));
+  }
+
+  get selectedInstrumentQuantity(): number | null {
+    if (!this.instrumentId || this.holdings === null) {
+      return null;
+    }
+    return this.holdings.find((holding) => holding.instrumentId === this.instrumentId)?.quantity ?? 0;
+  }
+
+  get orderValidationMessage(): string | null {
+    if (!this.instrumentId || !Number.isInteger(this.quantity) || this.quantity < 1) {
+      return null;
+    }
+    if (this.side === 'SELL' && this.selectedInstrumentQuantity !== null && this.quantity > this.selectedInstrumentQuantity) {
+      return `You have ${this.selectedInstrumentQuantity} units available to sell, but entered ${this.quantity}.`;
+    }
+    if (this.side === 'BUY' && this.accountBalance !== null && this.instrumentPrice) {
+      const total = this.instrumentPrice.price * this.quantity;
+      if (total > this.accountBalance) {
+        return `This order is estimated at ${total.toFixed(2)} ${this.instrumentPrice.currency}, above your buying power of ${this.accountBalance.toFixed(2)}.`;
+      }
+    }
+    return null;
+  }
+
+  get orderReadinessMessage(): string | null {
+    if (!this.instrumentId || !this.selectedAccount) {
+      return null;
+    }
+    if (this.selectedAccount.role !== 'INVESTOR') {
+      return 'Select an investor account to place an order.';
+    }
+    if (this.side === 'BUY') {
+      if (this.accountBalanceLoading) {
+        return 'Loading account balance…';
+      }
+      if (this.accountBalanceLoadError || this.accountBalance === null) {
+        return 'Account balance is unavailable, so buying power cannot be checked.';
+      }
+      if (!this.instrumentPrice) {
+        return 'A live price is required to check whether this order is affordable.';
+      }
+    } else {
+      if (this.holdingsLoading) {
+        return 'Loading your holdings…';
+      }
+      if (this.holdingsLoadError || this.holdings === null) {
+        return 'Holdings are unavailable, so sellable units cannot be checked.';
+      }
+    }
+    return null;
+  }
 
   ngOnInit(): void {
     this.auth.getSettings().subscribe({
       next: (settings) => {
         this.defaultMarketId = settings.defaultMarketId ?? '';
+        this.defaultCurrency = settings.defaultCurrency || 'USD';
         this.settingsLoaded = true;
         this.cdr.markForCheck();
       },
@@ -90,6 +169,9 @@ export class Orders implements OnInit {
       this.errorMessage = 'Quantity must be a whole number greater than zero.';
       return;
     }
+    if (this.orderReadinessMessage || this.orderValidationMessage) {
+      return;
+    }
 
     this.placingOrder = true;
     this.http
@@ -103,6 +185,7 @@ export class Orders implements OnInit {
         next: (order) => {
           this.placedOrder = order;
           this.placingOrder = false;
+          this.loadAccountSnapshot(this.accountId);
           this.cdr.markForCheck();
         },
         error: (error: HttpErrorResponse | TimeoutError) => {
@@ -116,8 +199,10 @@ export class Orders implements OnInit {
       });
   }
 
-  onInstrumentSelected(instrumentId: string): void {
+  onInstrumentSelected(selection: { instrumentId: string; marketId: string } | null): void {
+    const instrumentId = selection?.instrumentId ?? '';
     this.instrumentId = instrumentId;
+    this.instrumentMarketId = selection?.marketId ?? '';
     this.instrumentPrice = null;
     this.instrumentPriceError = '';
     this.loadingInstrumentPrice = false;
@@ -129,7 +214,7 @@ export class Orders implements OnInit {
 
     this.loadingInstrumentPrice = true;
     this.http
-      .get<InstrumentPriceResponse>(`/instruments/${encodeURIComponent(instrumentId)}/price`)
+      .get<InstrumentPriceResponse>(`/markets/${encodeURIComponent(this.instrumentMarketId)}/instruments/${encodeURIComponent(instrumentId)}/price`)
       .pipe(timeout({ first: this.requestTimeoutMs }))
       .subscribe({
         next: (price) => {
@@ -152,6 +237,65 @@ export class Orders implements OnInit {
                 ? 'The price service returned an unreadable response. Check that the backend and API proxy are up to date.'
               : `Could not load the live price${error.status ? ` (HTTP ${error.status})` : ''}.`;
           this.loadingInstrumentPrice = false;
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+  private loadAccountSnapshot(accountId: string): void {
+    const requestId = ++this.accountRequestId;
+    this.accountBalance = null;
+    this.holdings = null;
+    this.accountBalanceLoadError = false;
+    this.holdingsLoadError = false;
+    this.accountBalanceLoading = false;
+    this.holdingsLoading = false;
+
+    if (!accountId || this.selectedAccount?.role !== 'INVESTOR') {
+      this.cdr.markForCheck();
+      return;
+    }
+
+    this.accountBalanceLoading = true;
+    this.holdingsLoading = true;
+    this.http.get<AccountSnapshotResponse>(`/accounts/${encodeURIComponent(accountId)}`)
+      .pipe(timeout({ first: this.requestTimeoutMs }))
+      .subscribe({
+        next: (account) => {
+          if (requestId !== this.accountRequestId) {
+            return;
+          }
+          this.accountBalance = account.buyingPower;
+          this.accountBalanceLoading = false;
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          if (requestId !== this.accountRequestId) {
+            return;
+          }
+          this.accountBalanceLoadError = true;
+          this.accountBalanceLoading = false;
+          this.cdr.markForCheck();
+        },
+      });
+
+    this.http.get<HoldingSnapshot[]>(`/accounts/${encodeURIComponent(accountId)}/holdings`)
+      .pipe(timeout({ first: this.requestTimeoutMs }))
+      .subscribe({
+        next: (holdings) => {
+          if (requestId !== this.accountRequestId) {
+            return;
+          }
+          this.holdings = holdings;
+          this.holdingsLoading = false;
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          if (requestId !== this.accountRequestId) {
+            return;
+          }
+          this.holdingsLoadError = true;
+          this.holdingsLoading = false;
           this.cdr.markForCheck();
         },
       });
