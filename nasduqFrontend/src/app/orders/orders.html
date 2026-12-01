@@ -79,7 +79,7 @@
 
 								<div class="mb-4">
 									@if (settingsLoaded) {
-										<app-instrument-picker [defaultMarketId]="defaultMarketId" (instrumentSelected)="onInstrumentSelected($event)" />
+										<app-instrument-picker [defaultMarketId]="requestedMarketId || defaultMarketId" [initialInstrumentId]="requestedInstrumentId" (instrumentSelected)="onInstrumentSelected($event)" />
 									}
 								</div>
 

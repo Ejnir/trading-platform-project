@@ -28,6 +28,10 @@ const protectedRoutes: Routes = [
         loadComponent: () => import('./insights/insights').then((m) => m.Insights)
     },
     {
+        path: "instruments",
+        loadComponent: () => import('./instruments/instruments').then((m) => m.Instruments)
+    },
+    {
         path: "markets",
         loadComponent: () => import('./markets/markets').then((m) => m.Markets)
     },
