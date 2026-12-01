@@ -4,15 +4,17 @@
       <h2 class="mb-2">Instruments</h2>
       <p class="mb-0">Choose a market to browse or search its instruments.</p>
     </header>
-    <app-instrument-picker (instrumentSelected)="selection = $event">
-      @if (selection; as s) {
-        <a
-          class="btn btn-primary"
-          routerLink="/orders/new"
-          [queryParams]="{ instrumentId: s.instrumentId, marketId: s.marketId }"
-        >Create Order</a>
-      }
-    </app-instrument-picker>
+    @if (settingsLoaded) {
+      <app-instrument-picker [defaultMarketId]="defaultMarketId" (instrumentSelected)="selection = $event">
+        @if (selection; as s) {
+          <a
+            class="btn btn-primary"
+            routerLink="/orders/new"
+            [queryParams]="{ instrumentId: s.instrumentId, marketId: s.marketId }"
+          >Create Order</a>
+        }
+      </app-instrument-picker>
+    }
   </div>
 </main>
 <app-footer></app-footer>

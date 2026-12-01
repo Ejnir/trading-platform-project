@@ -185,6 +185,7 @@ export class Orders implements OnInit {
         next: (order) => {
           this.placedOrder = order;
           this.placingOrder = false;
+          this.setDefaultMarketIfUnset();
           this.loadAccountSnapshot(this.accountId);
           this.cdr.markForCheck();
         },
@@ -240,6 +241,19 @@ export class Orders implements OnInit {
           this.cdr.markForCheck();
         },
       });
+  }
+
+  private setDefaultMarketIfUnset(): void {
+    if (!this.settingsLoaded || this.defaultMarketId || !this.instrumentMarketId) {
+      return;
+    }
+    const marketId = this.instrumentMarketId;
+    this.auth.updateSettings({ defaultCurrency: this.defaultCurrency, defaultMarketId: marketId }).subscribe({
+      next: () => {
+        this.defaultMarketId = marketId;
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   private loadAccountSnapshot(accountId: string): void {
