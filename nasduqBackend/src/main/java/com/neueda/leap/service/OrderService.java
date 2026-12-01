@@ -2,9 +2,6 @@ package com.neueda.leap.service;
 
 import com.neueda.leap.DTOs.data.Quote;
 import com.neueda.leap.entity.*;
-import com.neueda.leap.enums.AssetClass;
-import com.neueda.leap.enums.Currency;
-import com.neueda.leap.enums.Region;
 import com.neueda.leap.enums.Side;
 import com.neueda.leap.repo.AccountRepo;
 import com.neueda.leap.repo.InstrumentRepo;
@@ -55,7 +52,7 @@ public class OrderService {
         }
         order.setAccount(account);
         order.setInstrument(instrument);
-        BigDecimal marketPrice = fetchUnitPrice(instrument);
+        BigDecimal marketPrice = fetchUnitPrice(instrument, heldInstruments(account));
         if (order.getSide() == Side.BUY) {
             BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
             if (orderTotal.compareTo(getBuyingPower(account)) > 0) {
@@ -71,7 +68,7 @@ public class OrderService {
     public OrderEvent executeOrder(Order order) {
         Investor account = verifyInvestorAccountForUpdate(order.getAccount().getAccountId());
         order.setAccount(account);
-        BigDecimal marketPrice = fetchUnitPrice(order.getInstrument());
+        BigDecimal marketPrice = fetchUnitPrice(order.getInstrument(), heldInstruments(account));
         BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
         if (order.getSide() == Side.BUY && orderTotal.compareTo(getBuyingPower(account)) > 0) {
             rejectInsufficientBuyingPower(order, orderTotal);
@@ -143,7 +140,19 @@ public class OrderService {
     }
 
     private BigDecimal fetchUnitPrice(Instrument instrument) {
-        Quote quote = priceService.getInstrumentQuote(instrument);
+        return fetchUnitPrice(instrument, List.of());
+    }
+
+    private List<Instrument> heldInstruments(Investor account) {
+        return account.getHoldings().stream()
+                .map(Holding::getInstrument)
+                .toList();
+    }
+
+    private BigDecimal fetchUnitPrice(Instrument instrument, List<Instrument> heldInstruments) {
+        Quote quote = heldInstruments.isEmpty()
+            ? priceService.getInstrumentQuote(instrument)
+            : priceService.getInstrumentQuote(instrument, heldInstruments);
         if (quote == null || quote.getPrice() == null) {
             throw new IllegalStateException("Price is unavailable for " + instrument.getSymbol());
         }

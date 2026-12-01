@@ -33,6 +33,10 @@ public class InstrumentPriceServiceTest {
     private InstrumentRepo instrumentRepo;
     @Mock
     private PriceService priceService;
+    @Mock
+    private HoldingService holdingService;
+    @Mock
+    private CurrentUserProvider currentUserProvider;
 
     private Instrument instrument;
     private InstrumentPriceService instrumentPriceService;
@@ -41,7 +45,8 @@ public class InstrumentPriceServiceTest {
     void setUp() {
         instrument = new Instrument();
         instrument.setInstrumentId(INSTRUMENT);
-        instrumentPriceService = new InstrumentPriceService(instrumentRepo, priceService);
+        instrumentPriceService = new InstrumentPriceService(
+            instrumentRepo, priceService, holdingService, currentUserProvider);
     }
 
     private HttpStatus statusOf(UUID id) {
@@ -58,7 +63,8 @@ public class InstrumentPriceServiceTest {
         quote.setCurrency("USD");
         quote.setAsOf(asOf);
         when(instrumentRepo.findByInstrumentIdAndExchange_Market_MarketId(INSTRUMENT, MARKET)).thenReturn(Optional.of(instrument));
-        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+        when(priceService.getInstrumentQuote(org.mockito.ArgumentMatchers.eq(instrument),
+            org.mockito.ArgumentMatchers.anyCollection())).thenReturn(quote);
 
         assertEquals(new InstrumentPriceResponse(new BigDecimal("150.25"), "USD", asOf),
                 instrumentPriceService.getPrice(MARKET, INSTRUMENT));
@@ -68,7 +74,8 @@ public class InstrumentPriceServiceTest {
     @Test
     void testGetPriceUnavailableWhenQuoteMissing() {
         when(instrumentRepo.findByInstrumentIdAndExchange_Market_MarketId(INSTRUMENT, MARKET)).thenReturn(Optional.of(instrument));
-        when(priceService.getInstrumentQuote(instrument)).thenReturn(null);
+        when(priceService.getInstrumentQuote(org.mockito.ArgumentMatchers.eq(instrument),
+            org.mockito.ArgumentMatchers.anyCollection())).thenReturn(null);
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, statusOf(INSTRUMENT));
     }
@@ -87,7 +94,8 @@ public class InstrumentPriceServiceTest {
     @Test
     void testGetPriceUnavailableWhenQuoteHasNoPrice() {
         when(instrumentRepo.findByInstrumentIdAndExchange_Market_MarketId(INSTRUMENT, MARKET)).thenReturn(Optional.of(instrument));
-        when(priceService.getInstrumentQuote(instrument)).thenReturn(new Quote());
+        when(priceService.getInstrumentQuote(org.mockito.ArgumentMatchers.eq(instrument),
+            org.mockito.ArgumentMatchers.anyCollection())).thenReturn(new Quote());
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, statusOf(INSTRUMENT));
     }
@@ -95,7 +103,8 @@ public class InstrumentPriceServiceTest {
     @Test
     void testGetPriceUnavailableWhenPriceServiceFails() {
         when(instrumentRepo.findByInstrumentIdAndExchange_Market_MarketId(INSTRUMENT, MARKET)).thenReturn(Optional.of(instrument));
-        when(priceService.getInstrumentQuote(instrument)).thenThrow(new IllegalStateException("valkey down"));
+        when(priceService.getInstrumentQuote(org.mockito.ArgumentMatchers.eq(instrument),
+            org.mockito.ArgumentMatchers.anyCollection())).thenThrow(new IllegalStateException("valkey down"));
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, statusOf(INSTRUMENT));
     }
