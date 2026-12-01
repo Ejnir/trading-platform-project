@@ -17,6 +17,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -62,7 +63,7 @@ public class OrderService {
 
         // TODO: Make this work for sell orders as well, uncomment return
         Instrument instrument = order.getInstrument();
-        BigDecimal marketPrice = fetchUnitPrice(instrument);
+        BigDecimal marketPrice = fetchUnitPrice(instrument, account.getHoldings().stream().map(Holding::getInstrument).toList());
        BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
         // BigDecimal orderTotal = BigDecimal.valueOf(67); // TODO: Fix market price calculation
         if (orderTotal.compareTo(account.getCashBalance()) > 0) {
@@ -91,7 +92,11 @@ public class OrderService {
     }
 
     private BigDecimal fetchUnitPrice(Instrument instrument) {
-        Quote quote = priceService.getInstrumentQuote(instrument);
+        return fetchUnitPrice(instrument, List.of());
+    }
+
+    private BigDecimal fetchUnitPrice(Instrument instrument, List<Instrument> heldInstruments) {
+        Quote quote = priceService.getInstrumentQuote(instrument, heldInstruments);
         if (quote == null || quote.getPrice() == null) {
             throw new IllegalStateException("Price is unavailable for " + instrument.getSymbol());
         }

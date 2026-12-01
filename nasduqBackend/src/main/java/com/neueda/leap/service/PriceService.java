@@ -3,6 +3,7 @@ package com.neueda.leap.service;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.*;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
@@ -31,18 +32,25 @@ public class PriceService {
     private final DataRetrievalService dataRetrievalService;
     private final ObjectMapper objectMapper;
     private final long ttlSeconds;
+    private final PopularSymbolProvider popularSymbolProvider;
+    private final boolean fillerEnabled;
     private static final long CACHE_FRESHNESS = 270;
+    private static final int MAX_SYMBOLS_PER_REQUEST = 25;
 
     // ttlSeconds outlives CACHE_FRESHNESS so expired entries can still be served if a source fails.
     public PriceService(
             GlideClient valkey,
             DataRetrievalService dataRetrievalService,
             @Value("${valkey.cache.stale-ttl-seconds:86400}") long ttlSeconds,
-            ObjectMapper objectMapper) {
+            ObjectMapper objectMapper,
+            PopularSymbolProvider popularSymbolProvider,
+            @Value("${quote.filler.enabled:true}") boolean fillerEnabled) {
         this.valkey = valkey;
         this.dataRetrievalService = dataRetrievalService;
         this.ttlSeconds = ttlSeconds;
         this.objectMapper = objectMapper;
+        this.popularSymbolProvider = popularSymbolProvider;
+        this.fillerEnabled = fillerEnabled;
     }
 
     public List<String> reformatSymbols(List<String> symbols, Region region, AssetClass assetClass, Currency currency) {
@@ -76,6 +84,14 @@ public class PriceService {
         return reformattedSymbols;
     }
 
+    private boolean isCachedJsonFresh(String json) {
+        try {
+            return isCacheFresh(objectMapper.readValue(json, Quote.class));
+        } catch (JsonProcessingException e) {
+            return false;
+        }
+    }
+
     private boolean isCacheFresh(Quote quote) {
         if (quote == null || quote.getAsOf() == null) {
             return false;
@@ -102,6 +118,12 @@ public class PriceService {
 		- Foreign Exchange: FX:<3 letter from currency><3 letter to currency> (e.g. FX:EURUSD)
     */
     public Map<String, Quote> getStockInfo(String[] symbols, Region region, AssetClass assetClass, Currency currency) {
+        return getStockInfo(symbols, region, assetClass, currency, List.of());
+    }
+
+    // fillerSymbols (raw, highest priority first) top up a fetch that is already needed; they are cached but not returned.
+    public Map<String, Quote> getStockInfo(
+            String[] symbols, Region region, AssetClass assetClass, Currency currency, List<String> fillerSymbols) {
         if (symbols.length == 0) {
             throw new IllegalArgumentException("Symbols is empty");
         }
@@ -111,10 +133,25 @@ public class PriceService {
         List<String> apiSymbols = reformatSymbols(Arrays.asList(sorted), region, assetClass, currency);
         List<String> uncachedApiSymbols = new ArrayList<>();
         Map<String, Quote> staleQuotes = new HashMap<>();
+
+        // UK quotes come from the yfinance service, so filler would not save any API quota.
+        boolean useFiller = fillerEnabled && !fillerSymbols.isEmpty() && region != Region.UK;
+        List<String> fillerApiSymbols = List.of();
+        if (useFiller) {
+            List<String> rawFiller = fillerSymbols.stream()
+                    .filter(s -> !Arrays.asList(sorted).contains(s))
+                    .distinct()
+                    .toList();
+            fillerApiSymbols = reformatSymbols(rawFiller, region, assetClass, currency);
+        }
         try {
-            for (String apiSymbol : apiSymbols) {
-                String cachedJson = valkey.get(apiSymbol).get();
-                System.out.println(apiSymbol + " cached=" + (cachedJson != null));
+            List<String> lookupKeys = new ArrayList<>(apiSymbols);
+            lookupKeys.addAll(fillerApiSymbols);
+            String[] cachedJsons = valkey.mget(lookupKeys.toArray(String[]::new)).get();
+
+            for (int i = 0; i < apiSymbols.size(); i++) {
+                String apiSymbol = apiSymbols.get(i);
+                String cachedJson = cachedJsons[i];
                 if (cachedJson == null) {
                     uncachedApiSymbols.add(apiSymbol);
                     continue;
@@ -131,7 +168,16 @@ public class PriceService {
                 return quotes;
             }
 
-            String[] toFetch = uncachedApiSymbols.toArray(String[]::new);
+            Set<String> requestedApiSymbols = new HashSet<>(uncachedApiSymbols);
+            List<String> fetchList = new ArrayList<>(uncachedApiSymbols);
+            for (int i = 0; i < fillerApiSymbols.size() && fetchList.size() < MAX_SYMBOLS_PER_REQUEST; i++) {
+                String cachedJson = cachedJsons[apiSymbols.size() + i];
+                if (cachedJson == null || !isCachedJsonFresh(cachedJson)) {
+                    fetchList.add(fillerApiSymbols.get(i));
+                }
+            }
+
+            String[] toFetch = fetchList.toArray(String[]::new);
             String data;
             try {
                 data = region == Region.UK && assetClass == AssetClass.EQUITY
@@ -151,6 +197,8 @@ public class PriceService {
                 throw new IllegalStateException("Quote API returned an incomplete response");
             }
 
+            Set<String> fetched = new HashSet<>(fetchList);
+            List<CompletableFuture<String>> writes = new ArrayList<>();
             for (QuoteResult result : response.getData().getQuotes()) {
                 if (result == null) {
                     continue;
@@ -161,20 +209,25 @@ public class PriceService {
                 }
 
                 String cacheKey = quote.getSymbol();
-                if (cacheKey == null || !uncachedApiSymbols.contains(cacheKey)) {
+                if (cacheKey == null || !fetched.contains(cacheKey)) {
                     cacheKey = result.getSymbol();
                 }
-                if (cacheKey == null || !uncachedApiSymbols.contains(cacheKey)) {
+                if (cacheKey == null || !fetched.contains(cacheKey)) {
                     continue;
                 }
 
                 String quoteJson = objectMapper.writeValueAsString(quote);
-                valkey.set(
+                writes.add(valkey.set(
                         cacheKey,
                         quoteJson,
                         SetOptions.builder().expiry(Expiry.Seconds(ttlSeconds)).build()
-                ).get();
-                quotes.put(cacheKey, quote);
+                ));
+                if (requestedApiSymbols.contains(cacheKey)) {
+                    quotes.put(cacheKey, quote);
+                }
+            }
+            for (CompletableFuture<String> write : writes) {
+                write.get();
             }
             staleQuotes.forEach(quotes::putIfAbsent);
 
@@ -190,10 +243,24 @@ public class PriceService {
     }
 
     public Quote getInstrumentQuote(Instrument instrument) {
+        return getInstrumentQuote(instrument, List.of());
+    }
+
+    // heldInstruments are preferred as filler, then popular symbols for the same market.
+    public Quote getInstrumentQuote(Instrument instrument, Collection<Instrument> heldInstruments) {
         String symbol = instrument.getSymbol();
         Region region = instrument.getExchange().getRegion();
+        List<String> filler = new ArrayList<>();
+        for (Instrument held : heldInstruments) {
+            if (held.getAssetClass() == instrument.getAssetClass()
+                    && held.getCurrency() == instrument.getCurrency()
+                    && held.getExchange().getRegion() == region) {
+                filler.add(held.getSymbol());
+            }
+        }
+        filler.addAll(popularSymbolProvider.getPopular(region, instrument.getAssetClass()));
         Map<String, Quote> quotes = getStockInfo(
-                new String[] {symbol}, region, instrument.getAssetClass(), instrument.getCurrency());
+                new String[] {symbol}, region, instrument.getAssetClass(), instrument.getCurrency(), filler);
 
         List<String> apiSymbols = reformatSymbols(
                 List.of(symbol), region, instrument.getAssetClass(), instrument.getCurrency());

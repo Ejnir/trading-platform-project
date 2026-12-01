@@ -31,6 +31,14 @@ public class HoldingService {
         return holdingRepo.findByAccountAccountId(accountId).stream();
     }
 
+    @Transactional(readOnly = true)
+    public List<Instrument> getHeldInstrumentsForUser(UUID userId) {
+        return holdingRepo.findByAccountUserUserId(userId).stream()
+                .map(Holding::getInstrument)
+                .distinct()
+                .toList();
+    }
+
     @Transactional
     public Holding addHolding(UUID accountId, Holding holding) {
         Account account = verifyInvestorAccount(accountId);
