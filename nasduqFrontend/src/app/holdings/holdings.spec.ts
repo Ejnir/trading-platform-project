@@ -11,6 +11,7 @@ describe('Holdings', () => {
   let httpTesting: HttpTestingController;
   const accountId = 'c0a80123-4567-489a-8abc-1234567890ab';
   const aaplId = 'd0a80123-4567-489a-8abc-1234567890ab';
+  const marketId = 'a0a80123-4567-489a-8abc-1234567890ab';
   const msftId = 'e0a80123-4567-489a-8abc-1234567890ab';
 
   const text = (selector: string): string =>
@@ -33,11 +34,11 @@ describe('Holdings', () => {
     httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: null });
     httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 1500 });
     httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([
-      { holdingId: 'h1', instrumentId: aaplId, instrumentSymbol: 'AAPL', exchangeName: 'NASDAQ', companyName: 'Apple Inc.', assetClass: 'STOCK', quantity: 10, averageCost: 100 },
-      { holdingId: 'h2', instrumentId: msftId, instrumentSymbol: 'MSFT', exchangeName: 'NASDAQ', companyName: 'Microsoft', assetClass: 'STOCK', quantity: 2, averageCost: 300 },
+      { holdingId: 'h1', instrumentId: aaplId, marketId, instrumentSymbol: 'AAPL', exchangeName: 'NASDAQ', companyName: 'Apple Inc.', assetClass: 'STOCK', quantity: 10, averageCost: 100 },
+      { holdingId: 'h2', instrumentId: msftId, marketId, instrumentSymbol: 'MSFT', exchangeName: 'NASDAQ', companyName: 'Microsoft', assetClass: 'STOCK', quantity: 2, averageCost: 300 },
     ]);
-    httpTesting.expectOne(`/instruments/${aaplId}/price`).flush({ price: 150, currency: 'USD', asOf: '2026-01-02T10:00:00Z' });
-    httpTesting.expectOne(`/instruments/${msftId}/price`).flush({ price: 250, currency: 'USD', asOf: '2026-01-02T11:00:00Z' });
+    httpTesting.expectOne(`/markets/${marketId}/instruments/${aaplId}/price`).flush({ price: 150, currency: 'USD', asOf: '2026-01-02T10:00:00Z' });
+    httpTesting.expectOne(`/markets/${marketId}/instruments/${msftId}/price`).flush({ price: 250, currency: 'USD', asOf: '2026-01-02T11:00:00Z' });
     await fixture.whenStable();
     fixture.detectChanges();
   });
@@ -76,7 +77,7 @@ describe('Holdings', () => {
 
   it('links Buy and Sell to order placement for the instrument', () => {
     const links = fixture.nativeElement.querySelectorAll('tbody tr:first-child a') as NodeListOf<HTMLAnchorElement>;
-    expect(links[0].getAttribute('href')).toContain(`/orders/new?instrumentId=${aaplId}&side=BUY`);
-    expect(links[1].getAttribute('href')).toContain(`instrumentId=${aaplId}&side=SELL`);
+    expect(links[0].getAttribute('href')).toContain(`/orders/new?instrumentId=${aaplId}&marketId=${marketId}&side=BUY`);
+    expect(links[1].getAttribute('href')).toContain(`instrumentId=${aaplId}&marketId=${marketId}&side=SELL`);
   });
 });

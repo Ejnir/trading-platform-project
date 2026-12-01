@@ -115,13 +115,13 @@
 												<a
 													class="btn btn-sm btn-success me-1"
 													routerLink="/orders/new"
-													[queryParams]="{ instrumentId: row.instrumentId, side: 'BUY', symbol: row.instrumentSymbol, companyName: row.companyName, assetClass: row.assetClass, exchangeName: row.exchangeName }"
+													[queryParams]="{ instrumentId: row.instrumentId, marketId: row.marketId, side: 'BUY', symbol: row.instrumentSymbol, companyName: row.companyName, assetClass: row.assetClass, exchangeName: row.exchangeName }"
 													[attr.aria-label]="'Buy ' + row.instrumentSymbol"
 												>Buy</a>
 												<a
 													class="btn btn-sm btn-outline-danger"
 													routerLink="/orders/new"
-													[queryParams]="{ instrumentId: row.instrumentId, side: 'SELL', symbol: row.instrumentSymbol, companyName: row.companyName, assetClass: row.assetClass, exchangeName: row.exchangeName }"
+													[queryParams]="{ instrumentId: row.instrumentId, marketId: row.marketId, side: 'SELL', symbol: row.instrumentSymbol, companyName: row.companyName, assetClass: row.assetClass, exchangeName: row.exchangeName }"
 													[attr.aria-label]="'Sell ' + row.instrumentSymbol"
 												>Sell</a>
 											</td>
@@ -136,3 +136,5 @@
 		}
 	</div>
 </main>
+
+<app-footer></app-footer>

@@ -1,0 +1,63 @@
+/* The host reserves space so the fixed footer never covers page content. */
+:host {
+  display: block;
+  height: 10rem;
+}
+
+.app-footer {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 1030;
+  max-height: 9.5rem;
+  overflow-y: auto;
+  background: var(--footer-background, var(--bs-body-bg));
+  border-color: var(--footer-border, var(--bs-border-color)) !important;
+  color: var(--footer-color, var(--bs-body-color));
+  font-size: 0.875rem;
+}
+
+:host-context([data-bs-theme="light"]) .app-footer {
+  --footer-background: #f7faf5;
+  --footer-border: #dce6d8;
+  --footer-color: #263426;
+}
+
+:host-context([data-bs-theme="dark"]) .app-footer {
+  --footer-background: #1b241a;
+  --footer-border: #3a4938;
+  --footer-color: #e2e9df;
+}
+
+.stories {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+}
+
+.story {
+  padding: 0 1rem;
+}
+
+.story:not(:first-child) {
+  border-left: 1px solid var(--footer-border, var(--bs-border-color));
+}
+
+.story a {
+  color: var(--bs-link-color);
+}
+
+.story a:hover {
+  color: var(--bs-link-hover-color);
+}
+
+@media (max-width: 767.98px) {
+  .stories {
+    grid-template-columns: repeat(2, 1fr);
+    row-gap: 0.75rem;
+  }
+
+  .story:nth-child(odd) {
+    border-left: 0;
+  }
+}

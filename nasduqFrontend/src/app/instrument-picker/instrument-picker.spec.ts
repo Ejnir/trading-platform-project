@@ -91,15 +91,15 @@ describe('InstrumentPicker', () => {
   });
 
   it('emits the selected instrument ID and shows its details', () => {
-    let selectedId = '';
-    component.instrumentSelected.subscribe((id) => (selectedId = id));
+    let selected: { instrumentId: string; marketId: string } | null = null;
+    component.instrumentSelected.subscribe((selection) => (selected = selection));
     component.selectMarket(marketId);
     httpTesting.expectOne(`/markets/${marketId}/instruments`).flush(instruments);
 
     component.selectInstrument(instruments[0]);
     fixture.detectChanges();
 
-    expect(selectedId).toBe(instruments[0].instrumentId);
+    expect(selected).toEqual({ instrumentId: instruments[0].instrumentId, marketId });
     expect(component.selectedInstrument?.exchangeName).toBe('NasDuq Exchange');
     const selectedCard = fixture.nativeElement.querySelector('.selected-instrument') as HTMLElement;
     expect(selectedCard.querySelector('.latest-price')).toBeNull();

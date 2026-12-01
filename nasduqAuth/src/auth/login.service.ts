@@ -101,10 +101,10 @@ export class LoginService {
       throw this.translateError(err);
     }
     // The token subject is the username, so a rename needs a fresh token.
-    return { ...this.issueToken(username), email };
+    return { ...(await this.issueToken(username)), email };
   }
 
-  async changePassword(username: string, currentPassword: string, newPassword: string): Promise<void> {
+  async changePassword(username: string, currentPassword: string, newPassword: string): Promise<TokenResponse> {
     try {
       const [user] = await this.db
         .select({ userId: users.userId, passwordHash: users.passwordHash })
@@ -120,16 +120,18 @@ export class LoginService {
         throw new BadRequestException('New password must be different from the current password.');
       }
       const passwordHash = await hash(newPassword, 10);
-      await this.db.update(users).set({ passwordHash }).where(eq(users.userId, user.userId));
+      await this.db.update(users)
+        .set({ passwordHash, sessionVersion: sql`${users.sessionVersion} + 1` })
+        .where(eq(users.userId, user.userId));
     } catch (err) {
       throw this.translateError(err);
     }
+    return this.issueToken(username);
   }
 
   async getSettings(username: string) {
     try {
       const userId = await this.userIdFor(username);
-      await this.ensureSettingsTable();
       const [row] = await this.db
         .select({ defaultCurrency: userSettings.defaultCurrency, defaultMarketId: userSettings.defaultMarketId })
         .from(userSettings)
@@ -143,7 +145,6 @@ export class LoginService {
   async updateSettings(username: string, { defaultCurrency, defaultMarketId }: UpdateSettingsDto) {
     try {
       const userId = await this.userIdFor(username);
-      await this.ensureSettingsTable();
       const values = { defaultCurrency, defaultMarketId: defaultMarketId ?? null };
       await this.db
         .insert(userSettings)
@@ -161,15 +162,6 @@ export class LoginService {
       throw new UnauthorizedException('Invalid or expired access token.');
     }
     return user.userId;
-  }
-
-  // Lets databases created before user_settings existed keep working.
-  private async ensureSettingsTable(): Promise<void> {
-    await this.db.execute(sql`CREATE TABLE IF NOT EXISTS user_settings (
-      user_id UUID PRIMARY KEY REFERENCES users(user_id),
-      default_currency VARCHAR NOT NULL CHECK (default_currency IN ('USD', 'GBP', 'INR')),
-      default_market_id UUID
-    )`);
   }
 
   async createInvestorAccount(username: string, accountName: string) {
@@ -218,7 +210,7 @@ export class LoginService {
   async login(username: string, password: string, ip: string): Promise<TokenResponse> {
     const who = `username=${this.safe(username)} ip=${this.safe(ip)}`;
     try {
-      this.attempts.assertNotLocked(ip, username);
+      await this.attempts.assertNotLocked(ip, username);
     } catch (err) {
       this.logger.warn(`Login blocked (locked out) ${who}`);
       throw err;
@@ -227,7 +219,7 @@ export class LoginService {
     let user: { username: string; passwordHash: string } | undefined;
     try {
       [user] = await this.db
-        .select({ username: users.username, passwordHash: users.passwordHash })
+        .select({ username: users.username, passwordHash: users.passwordHash, sessionVersion: users.sessionVersion })
         .from(users)
         .where(or(eq(users.username, username), eq(users.email, username)));
     } catch (err) {
@@ -236,7 +228,7 @@ export class LoginService {
 
     const valid = await compare(password, user?.passwordHash ?? this.dummyHash);
     if (!user || !valid) {
-      const result = this.attempts.recordFailure(ip, username);
+      const result = await this.attempts.recordFailure(ip, username);
       const reason = user ? 'bad password' : 'unknown user';
       this.logger.warn(`Login failed (${reason}) ${who}`);
       if (result.lockedForSeconds) {
@@ -251,7 +243,7 @@ export class LoginService {
       throw new UnauthorizedException('Invalid username or password.');
     }
 
-    this.attempts.recordSuccess(ip, username);
+    await this.attempts.recordSuccess(ip, username);
     this.logger.log(`Login succeeded ${who}`);
     return this.issueToken(user.username);
   }
@@ -271,9 +263,31 @@ export class LoginService {
     return new ServiceUnavailableException('The service is temporarily unavailable. Please try again later.');
   }
 
-  private issueToken(username: string): TokenResponse {
+  async isSessionCurrent(username: string, version: unknown): Promise<boolean> {
+    if (typeof version !== 'number' || !Number.isInteger(version)) {
+      return false;
+    }
+    try {
+      const [user] = await this.db
+        .select({ sessionVersion: users.sessionVersion })
+        .from(users)
+        .where(eq(users.username, username));
+      return !!user && Number(user.sessionVersion) === version;
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  private async issueToken(username: string): Promise<TokenResponse> {
+    const [user] = await this.db
+      .select({ sessionVersion: users.sessionVersion })
+      .from(users)
+      .where(eq(users.username, username));
+    if (!user) {
+      throw new UnauthorizedException('Invalid or expired access token.');
+    }
     return {
-      accessToken: sign({ sub: username }, getJwtSecret(), {
+      accessToken: sign({ sub: username, ver: Number(user.sessionVersion) }, getJwtSecret(), {
         algorithm: 'HS256',
         expiresIn: TOKEN_TTL_SECONDS,
       }),

@@ -2,6 +2,7 @@ package com.neueda.leap.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.neueda.leap.entity.User;
 import com.neueda.leap.repo.UserRepo;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -43,11 +44,18 @@ public class CurrentUserProvider {
         if (header == null || !header.regionMatches(true, 0, BEARER, 0, BEARER.length())) {
             throw unauthorized();
         }
-        String username = verifyAndGetSubject(header.substring(BEARER.length()).trim());
-        return userRepo.findByUsername(username).stream()
+        String token = header.substring(BEARER.length()).trim();
+        if (token.isBlank()) throw unauthorized();
+        String username = verifyAndGetSubject(token);
+        JsonNode payload = decodePayload(token.split("\\.")[1]);
+        int tokenVersion = payload.path("ver").asInt(-1);
+        User user = userRepo.findByUsername(username).stream()
                 .findFirst()
-                .orElseThrow(CurrentUserProvider::unauthorized)
-                .getUserId();
+            .orElseThrow(CurrentUserProvider::unauthorized);
+        if (tokenVersion < 0 || tokenVersion != user.getSessionVersion()) {
+            throw unauthorized();
+        }
+        return user.getUserId();
     }
 
     private String verifyAndGetSubject(String token) {
@@ -67,13 +75,21 @@ public class CurrentUserProvider {
             if (!"HS256".equals(headerJson.path("alg").asText()) || !MessageDigest.isEqual(expected, actual)) {
                 throw unauthorized();
             }
-            JsonNode payload = objectMapper.readTree(Base64.getUrlDecoder().decode(parts[1]));
+            JsonNode payload = decodePayload(parts[1]);
             if (!payload.hasNonNull("exp") || payload.get("exp").asLong() <= System.currentTimeMillis() / 1000
                     || !payload.hasNonNull("sub")) {
                 throw unauthorized();
             }
             return payload.get("sub").asText();
         } catch (GeneralSecurityException | IllegalArgumentException | java.io.IOException e) {
+            throw unauthorized();
+        }
+    }
+
+    private JsonNode decodePayload(String token) {
+        try {
+            return objectMapper.readTree(Base64.getUrlDecoder().decode(token));
+        } catch (java.io.IOException | IllegalArgumentException e) {
             throw unauthorized();
         }
     }

@@ -7,9 +7,17 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="icon" type="image/x-icon" href="favicon.png">
   <script>
-    // Bootstrap 5.3 has no "auto" theme; follow the OS setting.
+    // Apply the stored choice before Angular starts; Auto follows the browser/OS setting.
+    const themeKey = 'nasduq.themePreference';
     const media = matchMedia('(prefers-color-scheme: dark)');
-    const applyTheme = () => document.documentElement.setAttribute('data-bs-theme', media.matches ? 'dark' : 'light');
+    const getTheme = () => {
+      try {
+        const preference = localStorage.getItem(themeKey);
+        if (preference === 'light' || preference === 'dark') return preference;
+      } catch { /* Continue with the browser preference when storage is unavailable. */ }
+      return media.matches ? 'dark' : 'light';
+    };
+    const applyTheme = () => document.documentElement.setAttribute('data-bs-theme', getTheme());
     applyTheme();
     media.addEventListener('change', applyTheme);
   </script>

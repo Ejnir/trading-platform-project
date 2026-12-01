@@ -1,18 +1,3 @@
-<<<<<<< HEAD
-import { TestBed } from '@angular/core/testing';
-import { Auth } from './auth.service';
-
-describe('Auth', () => {
-  let service: Auth;
-
-  beforeEach(() => {
-    TestBed.configureTestingModule({});
-    service = TestBed.inject(Auth);
-  });
-
-  it('should be created', () => {
-    expect(service).toBeTruthy();
-=======
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -51,6 +36,7 @@ describe('AuthService account preference', () => {
     httpTesting.expectOne('/auth/login').flush({ accessToken: 'token-one', expiresIn: 30, username: 'demo' });
     httpTesting.expectOne('/auth/accounts').flush(accounts);
     expect(auth.selectedAccountId()).toBe(preferredAccountId);
+    expect(sessionStorage.getItem('nasduq.session')).toContain('token-one');
 
     auth.selectAccount(firstAccountId);
     auth.logout();
@@ -72,6 +58,5 @@ describe('AuthService account preference', () => {
 
     expect(auth.selectedAccountId()).toBe(firstAccountId);
     expect(localStorage.getItem(preferenceKey)).toBe(firstAccountId);
->>>>>>> dev
   });
 });

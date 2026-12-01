@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { Home } from './Home/home';
-import { authGuard, hasAccountGuard } from './auth/auth.guard';
+import { authGuard, guestGuard, hasAccountGuard } from './auth/auth.guard';
 
 const protectedRoutes: Routes = [
     {
@@ -52,7 +52,9 @@ const protectedRoutes: Routes = [
 export const routes: Routes = [
     {
         path: "",
-        redirectTo: 'login', pathMatch: 'full'
+        pathMatch: 'full',
+        canActivate: [guestGuard],
+        loadComponent: () => import('./welcome/welcome').then((m) => m.Welcome)
     },
     {
         path: "login",

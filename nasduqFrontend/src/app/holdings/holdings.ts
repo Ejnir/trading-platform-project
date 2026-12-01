@@ -5,10 +5,12 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map, of, switchMap, timeout } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
+import { Footer } from '../footer/footer';
 
 interface HoldingDto {
   holdingId: string;
   instrumentId: string;
+  marketId: string;
   instrumentSymbol: string;
   exchangeName: string | null;
   companyName: string | null;
@@ -43,7 +45,7 @@ interface HoldingsResult {
 }
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink, Footer],
   selector: 'app-holdings',
   styleUrl: './holdings.css',
   templateUrl: './holdings.html',
@@ -161,7 +163,14 @@ export class Holdings implements OnInit {
             return of<HoldingsResult>({ rows: [], lastUpdated: new Date() });
           }
           const ids = [...new Set(holdings.map((h) => h.instrumentId))];
-          return forkJoin(ids.map((id) => this.http.get<PriceDto>(`/instruments/${id}/price`))).pipe(
+          const marketById = new Map(holdings.map((h) => [h.instrumentId, h.marketId]));
+          return forkJoin(
+            ids.map((id) =>
+              this.http.get<PriceDto>(
+                `/markets/${encodeURIComponent(marketById.get(id)!)}/instruments/${encodeURIComponent(id)}/price`,
+              ),
+            ),
+          ).pipe(
             map((prices): HoldingsResult => {
               const byId = new Map(ids.map((id, i) => [id, prices[i]]));
               const rows = holdings.map((h) => {
