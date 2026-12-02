@@ -13,7 +13,9 @@ public class DataRetrievalService {
     private final String API_URL;
 
     private static final String BASE_STOCK_QUOTES_URI = "/v1/quotes";
+    private static final String BASE_CANDLES_URI = "/v1/candles";
     private final RestClient restClient;
+    private final RestClient candleRestClient;
     private final RestClient ukRestClient;
 
     public DataRetrievalService(
@@ -32,6 +34,11 @@ public class DataRetrievalService {
                 .baseUrl(yfinanceUrl)
                 .requestFactory(factory)
                 .build();
+        this.candleRestClient = builder.clone()
+                .baseUrl(API_URL)
+                .defaultHeader("X-Api-Key", API_KEY)
+                .requestFactory(factory)
+                .build();
         this.restClient = builder
                 .baseUrl(API_URL)
                 .defaultHeader("X-Api-Key", API_KEY)
@@ -45,6 +52,28 @@ public class DataRetrievalService {
                 .uri(uriBuilder -> uriBuilder
                         .path("/quotes")
                         .queryParam("symbols", queryParamSymbols)
+                        .build())
+                .retrieve()
+                .body(String.class);
+    }
+
+    // Defaults to the year ending today; the response is large so the read timeout is raised.
+    public String getCandles(String symbol) {
+        return candleRestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path(BASE_CANDLES_URI + "/{symbol}")
+                        .queryParam("interval", "1d")
+                        .build(symbol))
+                .retrieve()
+                .body(String.class);
+    }
+
+    // Symbol must already carry the .L suffix.
+    public String getUkCandles(String symbol) {
+        return ukRestClient.get()
+                .uri(uriBuilder -> uriBuilder
+                        .path("/candles")
+                        .queryParam("symbol", symbol)
                         .build())
                 .retrieve()
                 .body(String.class);
