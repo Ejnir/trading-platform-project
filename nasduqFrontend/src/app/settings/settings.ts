@@ -1,8 +1,11 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { bootstrapVolumeDown, bootstrapVolumeMute, bootstrapVolumeUp } from '@ng-icons/bootstrap-icons';
 import { AuthService, UserSettings } from '../auth/auth.service';
 import { ThemePreferenceService } from '../theme-preference.service';
+import { VolumePreferenceService } from '../volume-preference.service';
 
 interface MarketOption {
   marketId: string;
@@ -10,7 +13,8 @@ interface MarketOption {
 }
 
 @Component({
-  imports: [FormsModule],
+  imports: [FormsModule, NgIcon],
+  providers: [provideIcons({ bootstrapVolumeDown, bootstrapVolumeMute, bootstrapVolumeUp })],
   selector: 'app-settings',
   styleUrl: '../profile/profile.css',
   templateUrl: './settings.html',
@@ -20,6 +24,7 @@ export class Settings implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
   readonly themePreference = inject(ThemePreferenceService);
+  readonly volumePreference = inject(VolumePreferenceService);
 
   readonly currencies = ['USD', 'GBP', 'INR'];
   markets: MarketOption[] = [];
