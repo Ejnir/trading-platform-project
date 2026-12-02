@@ -98,12 +98,11 @@
 				</li>
 				<li class="field-row">
 					<label for="jumpscares" class="field-label">Jumpscares</label>
-					<div class="form-check form-switch mb-0">
-						<input id="jumpscares" type="checkbox" role="switch" class="form-check-input" name="jumpscares"
+					<div class="form-check form-switch d-flex justify-content-end mb-0 ps-0">
+						<input id="jumpscares" type="checkbox" role="switch" class="form-check-input float-none ms-0" name="jumpscares"
 							[ngModel]="jumpscares.enabled()"
 							(ngModelChange)="jumpscares.setEnabled($event)" />
 					</div>
-					<span class="field-help">Occasionally shows something unexpected while you are logged in.</span>
 				</li>
 			</ul>
 		</section>
