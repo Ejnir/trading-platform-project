@@ -91,6 +91,15 @@ CREATE TABLE cash_movements (
 	order_id UUID REFERENCES orders(order_id) UNIQUE NOT NULL
 );
 
+CREATE TABLE news_articles (
+	news_id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+	headline VARCHAR NOT NULL,
+	source VARCHAR NOT NULL,
+	published_at TIMESTAMPTZ NOT NULL,
+	url VARCHAR
+);
+CREATE INDEX news_articles_published_at_idx ON news_articles(published_at DESC);
+
 CREATE TABLE order_events(
 	event_id UUID PRIMARY KEY NOT NULL, 
 	account_id UUID REFERENCES accounts(account_id),

@@ -1,42 +1,47 @@
-<div class="container py-4">
-  <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+<div class="container dash py-3">
+  <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
-      <h1 class="h3 mb-1">Welcome back, Investor</h1>
-      <p class="text-body-secondary mb-0">Here is an overview of your investments.</p>
+      <h1 class="h4 mb-0">Welcome back, Investor</h1>
+      <p class="text-body-secondary small mb-0">Here is an overview of your investments.</p>
     </div>
-    <a class="btn btn-primary" routerLink="/orders/new">Place Order</a>
+    <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" routerLink="/orders/new">
+      <ng-icon name="bootstrapPlusCircle" size="1.1em" color="currentColor"></ng-icon> Place Order
+    </a>
   </div>
 
-  <div class="row g-3 mb-4">
+  <div class="row g-2 mb-3">
     <div class="col-12 col-md-4">
-      <div class="card h-100"><div class="card-body">
-        <div class="text-body-secondary small">Total Account Value</div>
-        <div class="fs-3 fw-semibold">{{ totalValue() | currency }}</div>
+      <div class="card stat"><div class="card-body d-flex align-items-center gap-3">
+        <span class="stat-icon bg-primary-subtle text-primary"><ng-icon name="bootstrapBank" size="1.2em" color="currentColor"></ng-icon></span>
+        <div><div class="text-body-secondary small">Total Account Value</div>
+          <div class="fs-5 fw-semibold">{{ totalValue() | currency }}</div></div>
       </div></div>
     </div>
     <div class="col-12 col-md-4">
-      <div class="card h-100"><div class="card-body">
-        <div class="text-body-secondary small">Available Cash</div>
-        <div class="fs-3 fw-semibold">{{ cash() | currency }}</div>
+      <div class="card stat"><div class="card-body d-flex align-items-center gap-3">
+        <span class="stat-icon bg-success-subtle text-success"><ng-icon name="bootstrapCashStack" size="1.2em" color="currentColor"></ng-icon></span>
+        <div><div class="text-body-secondary small">Available Cash</div>
+          <div class="fs-5 fw-semibold">{{ cash() | currency }}</div></div>
       </div></div>
     </div>
     <div class="col-12 col-md-4">
-      <div class="card h-100"><div class="card-body">
-        <div class="text-body-secondary small">Holdings Value</div>
-        <div class="fs-3 fw-semibold">{{ holdingsValue() | currency }}</div>
+      <div class="card stat"><div class="card-body d-flex align-items-center gap-3">
+        <span class="stat-icon bg-warning-subtle text-warning"><ng-icon name="bootstrapPieChart" size="1.2em" color="currentColor"></ng-icon></span>
+        <div><div class="text-body-secondary small">Holdings Value</div>
+          <div class="fs-5 fw-semibold">{{ holdingsValue() | currency }}</div></div>
       </div></div>
     </div>
   </div>
 
-  <div class="card mb-4">
-    <div class="card-body">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-        <div>
-          <h2 class="h5 mb-0">Portfolio Performance</h2>
+  <div class="card mb-3">
+    <div class="card-body py-2">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h2 class="h6 mb-0 d-flex align-items-center gap-2">
+          <ng-icon name="bootstrapGraphUp" size="1.1em" color="currentColor"></ng-icon> Portfolio Performance
           <small [class]="change() >= 0 ? 'text-success' : 'text-danger'">
-            {{ change() >= 0 ? '▲' : '▼' }} {{ change() | number: '1.2-2' }}%
+            {{ change() >= 0 ? '▲' : '▼' }} {{ change() < 0 ? -change() : change() | number: '1.2-2' }}%
           </small>
-        </div>
+        </h2>
         <div class="btn-group btn-group-sm" role="group" aria-label="Chart range">
           @for (r of ranges; track r.key) {
             <button type="button" class="btn"
@@ -46,29 +51,45 @@
           }
         </div>
       </div>
-      <svg class="perf-chart" [attr.viewBox]="'0 0 ' + chartW + ' ' + chartH" preserveAspectRatio="none"
-        role="img" aria-label="Portfolio performance chart">
-        <path [attr.d]="areaPath()" [attr.fill]="change() >= 0 ? 'rgba(25,135,84,.15)' : 'rgba(220,53,69,.15)'" />
-        <path [attr.d]="linePath()" fill="none" stroke-width="2" vector-effect="non-scaling-stroke"
-          [attr.stroke]="change() >= 0 ? '#198754' : '#dc3545'" />
-      </svg>
-      <div class="d-flex justify-content-between small text-body-secondary mt-1">
-        <span>Low: {{ minValue() | currency }}</span>
-        <span>High: {{ maxValue() | currency }}</span>
-      </div>
+
+      <div class="chart-total fw-semibold small">Total: {{ totalValue() | currency }}</div>
+      @if (series().length) {
+        <svg class="perf-chart" [attr.viewBox]="'0 0 ' + chartW + ' ' + chartH" role="img"
+          aria-label="Portfolio performance chart">
+          @for (t of yTicks(); track $index) {
+            <line [attr.x1]="plotLeft" [attr.x2]="plotRight" [attr.y1]="t.pos" [attr.y2]="t.pos" class="grid" />
+            <text [attr.x]="plotLeft - 6" [attr.y]="t.pos + 3" text-anchor="end" class="axis-label">{{ t.label }}</text>
+          }
+          <line [attr.x1]="plotLeft" [attr.x2]="plotLeft" y1="12" [attr.y2]="plotBottom" class="axis" />
+          <line [attr.x1]="plotLeft" [attr.x2]="plotRight" [attr.y1]="plotBottom" [attr.y2]="plotBottom" class="axis" />
+          <path [attr.d]="areaPath()" [attr.fill]="change() >= 0 ? 'rgba(25,135,84,.15)' : 'rgba(220,53,69,.15)'" />
+          <path [attr.d]="linePath()" fill="none" stroke-width="2"
+            [attr.stroke]="change() >= 0 ? '#198754' : '#dc3545'" />
+          @for (t of xTicks(); track $index) {
+            <text [attr.x]="t.pos" [attr.y]="plotBottom + 16" text-anchor="middle" class="axis-label">{{ t.label }}</text>
+          }
+        </svg>
+      } @else {
+        <p class="text-body-secondary small my-4 text-center">No performance history available yet.</p>
+      }
     </div>
   </div>
 
-  <div class="row g-3">
+  <div class="row g-2">
     <div class="col-12 col-lg-6">
-      <div class="card h-100"><div class="card-body">
-        <h2 class="h5">Holdings Summary</h2>
-        <table class="table table-sm align-middle mb-0">
+      <div class="card h-100"><div class="card-body py-2">
+        <div class="panel-head">
+          <h2 class="h6 mb-0"><ng-icon name="bootstrapWallet2" size="1.1em" color="currentColor"></ng-icon> Holdings Summary</h2>
+          <a routerLink="/holdings" class="small">View all <ng-icon name="bootstrapArrowRight" size="1em" color="currentColor"></ng-icon></a>
+        </div>
+        <table class="table table-sm small align-middle mb-0">
           <thead><tr><th>Symbol</th><th class="text-end">Quantity</th><th class="text-end">Market Value</th></tr></thead>
           <tbody>
-            @for (h of holdings; track h.symbol) {
+            @for (h of holdings().slice(0, 5); track h.symbol) {
               <tr><td class="fw-semibold">{{ h.symbol }}</td><td class="text-end">{{ h.quantity }}</td>
                 <td class="text-end">{{ h.marketValue | currency }}</td></tr>
+            } @empty {
+              <tr><td colspan="3" class="text-center text-body-secondary">No holdings yet.</td></tr>
             }
           </tbody>
         </table>
@@ -76,15 +97,20 @@
     </div>
 
     <div class="col-12 col-lg-6">
-      <div class="card h-100"><div class="card-body">
-        <h2 class="h5">Recent Orders</h2>
-        <table class="table table-sm align-middle mb-0">
+      <div class="card h-100"><div class="card-body py-2">
+        <div class="panel-head">
+          <h2 class="h6 mb-0"><ng-icon name="bootstrapClockHistory" size="1.1em" color="currentColor"></ng-icon> Recent Orders</h2>
+          <a routerLink="/orders" class="small">View all <ng-icon name="bootstrapArrowRight" size="1em" color="currentColor"></ng-icon></a>
+        </div>
+        <table class="table table-sm small align-middle mb-0">
           <thead><tr><th>Order</th><th>Status</th><th class="text-end">Submitted At</th></tr></thead>
           <tbody>
-            @for (o of recentOrders; track $index) {
-              <tr><td>{{ o.order }}</td>
-                <td><span class="badge" [ngClass]="statusClass(o.status)">{{ o.status }}</span></td>
-                <td class="text-end">{{ o.submittedAt | date: 'MMM d, h:mm a' }}</td></tr>
+            @for (o of orders(); track o.orderId) {
+              <tr><td>{{ o.side === 'BUY' ? 'Buy' : 'Sell' }} {{ o.quantity }} {{ o.instrumentSymbol }}</td>
+                <td><span class="badge" [ngClass]="statusClass(o.status)">{{ statusLabel(o.status) }}</span></td>
+                <td class="text-end">{{ o.tradeDate | date: 'MMM d, h:mm a' }}</td></tr>
+            } @empty {
+              <tr><td colspan="3" class="text-center text-body-secondary">No orders yet.</td></tr>
             }
           </tbody>
         </table>
@@ -92,31 +118,42 @@
     </div>
 
     <div class="col-12 col-lg-6">
-      <div class="card h-100"><div class="card-body">
-        <h2 class="h5">Market Snapshot</h2>
-        <ul class="list-group list-group-flush">
-          @for (q of market; track q.symbol) {
-            <li class="list-group-item d-flex justify-content-between align-items-center px-0">
+      <div class="card h-100"><div class="card-body py-2">
+        <div class="panel-head">
+          <h2 class="h6 mb-0"><ng-icon name="bootstrapGraphUp" size="1.1em" color="currentColor"></ng-icon> Market Snapshot</h2>
+          <a routerLink="/markets" class="small">View all <ng-icon name="bootstrapArrowRight" size="1em" color="currentColor"></ng-icon></a>
+        </div>
+        <ul class="list-group list-group-flush small">
+          @for (q of market().slice(0, 5); track q.symbol) {
+            <li class="list-group-item d-flex justify-content-between align-items-center px-0 py-1">
               <span class="fw-semibold">{{ q.symbol }}</span>
-              <span>{{ q.price | currency }}</span>
-              <span class="fw-semibold" [class.text-success]="q.changePercent >= 0" [class.text-danger]="q.changePercent < 0">
-                {{ q.changePercent >= 0 ? '▲' : '▼' }} {{ absChange(q) | number: '1.2-2' }}%
+              <span>{{ q.price | currency: q.currency }}</span>
+              <span class="fw-semibold d-inline-flex align-items-center" [class.text-success]="q.changePercent >= 0" [class.text-danger]="q.changePercent < 0">
+                <ng-icon [name]="q.changePercent >= 0 ? 'bootstrapCaretUpFill' : 'bootstrapCaretDownFill'" size="0.9em" color="currentColor"></ng-icon>
+                {{ absChange(q) | number: '1.2-2' }}%
               </span>
             </li>
+          } @empty {
+            <li class="list-group-item px-0 text-center text-body-secondary">No market data.</li>
           }
         </ul>
       </div></div>
     </div>
 
     <div class="col-12 col-lg-6">
-      <div class="card h-100"><div class="card-body">
-        <h2 class="h5">Market News</h2>
-        <ul class="list-group list-group-flush">
-          @for (n of news; track n.title) {
-            <li class="list-group-item px-0">
-              <div class="fw-semibold">{{ n.title }}</div>
-              <small class="text-body-secondary">{{ n.source }} · {{ n.time }}</small>
+      <div class="card h-100"><div class="card-body py-2">
+        <div class="panel-head">
+          <h2 class="h6 mb-0"><ng-icon name="bootstrapNewspaper" size="1.1em" color="currentColor"></ng-icon> Market News</h2>
+          <a routerLink="/news" class="small">View all <ng-icon name="bootstrapArrowRight" size="1em" color="currentColor"></ng-icon></a>
+        </div>
+        <ul class="list-group list-group-flush small">
+          @for (n of news().slice(0, 4); track n.newsId) {
+            <li class="list-group-item px-0 py-1">
+              <div class="fw-semibold">{{ n.headline }}</div>
+              <span class="text-body-secondary">{{ n.source }} · {{ timeAgo(n.publishedAt) }}</span>
             </li>
+          } @empty {
+            <li class="list-group-item px-0 text-center text-body-secondary">No news available.</li>
           }
         </ul>
       </div></div>
