@@ -6,6 +6,7 @@ import { bootstrapVolumeDown, bootstrapVolumeMute, bootstrapVolumeUp } from '@ng
 import { AuthService, UserSettings } from '../auth/auth.service';
 import { ThemePreferenceService } from '../theme-preference.service';
 import { VolumePreferenceService } from '../volume-preference.service';
+import { JumpscareService } from '../jumpscare.service';
 
 interface MarketOption {
   marketId: string;
@@ -25,6 +26,7 @@ export class Settings implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   readonly themePreference = inject(ThemePreferenceService);
   readonly volumePreference = inject(VolumePreferenceService);
+  readonly jumpscares = inject(JumpscareService);
 
   readonly currencies = ['USD', 'GBP', 'INR'];
   markets: MarketOption[] = [];

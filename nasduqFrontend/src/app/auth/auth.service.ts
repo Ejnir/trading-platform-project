@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
-import { Observable, finalize, shareReplay, tap } from 'rxjs';
+import { Observable, finalize, shareReplay, switchMap, tap } from 'rxjs';
 import { LoginDto } from './login/login.dto';
 
 interface LoginResponse {
@@ -24,6 +24,9 @@ export interface UserProfile {
 export interface UserSettings {
   defaultCurrency: string;
   defaultMarketId: string | null;
+  jumpscares?: boolean;
+  volume?: number;
+  muted?: boolean;
 }
 
 interface StoredSession {
@@ -147,6 +150,11 @@ export class AuthService {
 
   updateSettings(settings: UserSettings): Observable<UserSettings> {
     return this.http.put<UserSettings>('/auth/settings', settings);
+  }
+
+  // Re-reads first so a stale copy of the other fields is never written back.
+  patchSettings(patch: Partial<UserSettings>): Observable<UserSettings> {
+    return this.getSettings().pipe(switchMap((current) => this.updateSettings({ ...current, ...patch })));
   }
 
   selectAccount(accountId: string): void {

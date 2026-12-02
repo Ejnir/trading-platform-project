@@ -1,7 +1,9 @@
-import { Component, HostListener, OnDestroy, effect, signal } from '@angular/core';
+import { Component, HostListener, OnDestroy, effect, inject, signal } from '@angular/core';
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthService } from './auth/auth.service';
 import { Header } from './header/header';
+import { JumpscareService } from './jumpscare.service';
+import { VolumePreferenceService } from './volume-preference.service';
 
 const WARN_AFTER_MS = 3 * 60 * 1000;
 const LOGOUT_AFTER_MS = 5 * 60 * 1000;
@@ -23,6 +25,9 @@ const CLICK_REFRESH_AFTER_MS = 5 * 1000;
       <router-outlet></router-outlet>
     </section>
   </main>
+  @if (jumpscare.visible()) {
+    <img class="jumpscare" src="digiduq_tpose_playblast_compressed.gif" alt="" aria-hidden="true" />
+  }
   `,
   styleUrls: ['./app.css']
 })
@@ -30,6 +35,8 @@ export class App implements OnDestroy {
   protected readonly title = signal('NasDuq');
   protected readonly secondsLeft = signal<number | null>(null);
   private readonly timer = setInterval(() => this.tick(), 1000);
+  protected readonly jumpscare = inject(JumpscareService);
+  private readonly volume = inject(VolumePreferenceService);
 
   constructor(private readonly auth: AuthService, router: Router) {
     effect(() => {
