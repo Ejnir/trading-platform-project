@@ -84,6 +84,11 @@ public class OrderEvent {
         return instrument == null ? null : instrument.getSymbol();
     }
 
+    @JsonProperty("instrumentId")
+    public UUID getInstrumentId() {
+        return instrument == null ? null : instrument.getInstrumentId();
+    }
+
     public OrderEvent(Instant tradeDate, OrderStatus status, Side side, int quantity, Instrument instrument, Account account) {
         this.account = account;
         this.tradeDate = tradeDate;
