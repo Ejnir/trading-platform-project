@@ -1,4 +1,4 @@
-import { bigint, integer, numeric, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
+import { bigint, boolean, integer, numeric, pgTable, uuid, varchar } from 'drizzle-orm/pg-core';
 
 export const users = pgTable('users', {
   userId: uuid('user_id').primaryKey(),
@@ -12,6 +12,9 @@ export const userSettings = pgTable('user_settings', {
   userId: uuid('user_id').primaryKey(),
   defaultCurrency: varchar('default_currency').notNull(),
   defaultMarketId: uuid('default_market_id'),
+  jumpscares: boolean('jumpscares').notNull().default(false),
+  volume: integer('volume').notNull().default(80),
+  muted: boolean('muted').notNull().default(false),
 });
 
 export const loginAttempts = pgTable('login_attempts', {
