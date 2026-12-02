@@ -126,6 +126,43 @@ describe('Orders', () => {
     httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, marketId, quantity: 3 }]);
   });
 
+  const placeBuyOrder = () => {
+    component.onInstrumentSelected({ instrumentId, marketId });
+    httpTesting.expectOne(`/markets/${marketId}/instruments/${instrumentId}/price`).flush({ price: 10, currency: 'USD', asOf: null });
+    component.side = 'BUY';
+    component.quantity = 1;
+    component.placeOrder();
+    httpTesting.expectOne(`/accounts/${accountId}/orders`).flush({
+      orderId: 'e0a80123-4567-489a-8abc-1234567890ab',
+      accountId,
+      instrumentId,
+      side: 'BUY',
+      quantity: 1,
+      status: 'FILLED',
+      tradeDate: '2026-11-17T00:00:00Z',
+    });
+    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 990, buyingPower: 990 });
+    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([]);
+  };
+
+  it('sets the order market as the default when none is selected', () => {
+    component.defaultMarketId = '';
+
+    placeBuyOrder();
+
+    const request = httpTesting.expectOne('/auth/settings');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ defaultCurrency: 'USD', defaultMarketId: marketId });
+    request.flush({ defaultCurrency: 'USD', defaultMarketId: marketId });
+    expect(component.defaultMarketId).toBe(marketId);
+  });
+
+  it('keeps an existing default market when placing an order', () => {
+    placeBuyOrder();
+
+    expect(component.defaultMarketId).toBe(marketId);
+  });
+
   it('does not show sell validation before an instrument is selected', () => {
     component.side = 'SELL';
     fixture.detectChanges();
