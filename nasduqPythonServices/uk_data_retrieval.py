@@ -1,4 +1,5 @@
 import logging
+import math
 import re
 import threading
 import time
@@ -79,9 +80,78 @@ def _fetch_quote(symbol: str) -> dict:
     raise last_error
 
 
+def _fetch_candles(symbol: str) -> tuple[str, list[dict]]:
+    last_error = None
+    for attempt in range(RETRIES + 1):
+        try:
+            ticker = yf.Ticker(symbol)
+            frame = ticker.history(period="1y", interval="1d", auto_adjust=False)
+            if frame.empty:
+                raise ValueError("no candles returned")
+            currency = ticker.fast_info["currency"]
+
+            # LSE prices come back in pence ("GBp"); normalise to pounds.
+            scale = 1.0
+            if currency == "GBp":
+                scale = 0.01
+                currency = "GBP"
+
+            candles = []
+            for timestamp, row in frame.iterrows():
+                if any(math.isnan(row[c]) for c in ("Open", "High", "Low", "Close", "Adj Close")):
+                    continue
+                candles.append({
+                    "date": timestamp.strftime("%Y-%m-%d"),
+                    "open": row["Open"] * scale,
+                    "high": row["High"] * scale,
+                    "low": row["Low"] * scale,
+                    "close": row["Close"] * scale,
+                    "adjclose": row["Adj Close"] * scale,
+                    "volume": int(row["Volume"]),
+                    "synthetic": False,
+                })
+            if not candles:
+                raise ValueError("no valid candles")
+            return currency, candles
+        except Exception as exc:
+            last_error = exc
+            if attempt < RETRIES:
+                time.sleep(BACKOFF_SECONDS * (2 ** attempt))
+    raise last_error
+
+
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+# Response envelope matches fauxnance /v1/candles so the Java parser is shared.
+@app.get("/candles")
+def candles(symbol: str = Query(..., description="UK symbol, e.g. HSBA.L")):
+    symbol = symbol.strip().upper()
+    if not SYMBOL_PATTERN.match(symbol):
+        raise HTTPException(status_code=400, detail="Invalid UK symbol")
+
+    if _breaker_open():
+        raise HTTPException(status_code=503, detail="yfinance temporarily unavailable")
+
+    try:
+        currency, rows = _fetch_candles(symbol)
+    except Exception as exc:
+        logger.warning("Candle fetch failed for %s: %s", symbol, type(exc).__name__)
+        _record_batch(False)
+        raise HTTPException(status_code=502, detail="yfinance returned no data")
+
+    _record_batch(True)
+    return {
+        "data": {"symbol": symbol, "interval": "1d", "currency": currency, "candles": rows},
+        "meta": {
+            "asOf": datetime.now(timezone.utc).isoformat(),
+            "disclaimer": "Data from Yahoo Finance",
+            "symbol": symbol,
+            "source": "yfinance",
+        },
+    }
 
 
 # Keep the quote response envelope compatible with the existing Java parser.
