@@ -19,6 +19,11 @@
     "secure": false,
     "changeOrigin": true
   },
+  "/insights": {
+    "target": "http://localhost:8081",
+    "secure": false,
+    "changeOrigin": true
+  },
   "/markets": {
     "target": "http://localhost:8081",
     "secure": false,

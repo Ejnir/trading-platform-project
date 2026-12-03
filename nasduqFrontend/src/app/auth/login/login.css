@@ -55,7 +55,8 @@
     font-weight: 650;
 }
 
-.form-group input {
+.form-group input,
+.form-group select {
     padding: 0.65rem 0.85rem;
     border: 1px solid #dce5dc;
     border-radius: 0.75rem;
@@ -64,7 +65,8 @@
     font-size: 0.95rem;
 }
 
-.form-group input:focus {
+.form-group input:focus,
+.form-group select:focus {
     outline: none;
     border-color: #70a765;
     box-shadow: 0 0 0 0.22rem rgba(54, 135, 39, 0.13);
@@ -150,7 +152,8 @@ button[type="submit"]:focus-visible {
     color: var(--bs-secondary-color);
 }
 
-:host-context([data-bs-theme="dark"]) .form-group input {
+:host-context([data-bs-theme="dark"]) .form-group input,
+:host-context([data-bs-theme="dark"]) .form-group select {
     background: var(--bs-body-bg);
     border-color: var(--bs-border-color);
     color: var(--bs-body-color);

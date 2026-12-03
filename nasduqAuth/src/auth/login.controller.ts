@@ -74,6 +74,6 @@ export class LoginController {
   @Post('accounts')
   @UseGuards(JwtAuthGuard)
   createAccount(@Req() request: AuthenticatedRequest, @Body() body: CreateAccountDto) {
-    return this.loginService.createInvestorAccount(request.username!, body.accountName);
+    return this.loginService.createAccount(request.username!, body.accountName, body.role);
   }
 }

@@ -1,4 +1,6 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { Insights } from './insights';
 
 describe('Insights', () => {
@@ -8,6 +10,7 @@ describe('Insights', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Insights],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Insights);
@@ -17,5 +20,44 @@ describe('Insights', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('shows the empty state when no data is returned', () => {
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne((r) => r.url === '/insights/daily-volume').flush({ labels: [], orderCount: [], totalAmount: [] });
+    expect(component.state).toBe('empty');
+  });
+
+  it('requests a single stock when one is selected and all stocks otherwise', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const body = { labels: ['2026-01-01'], orderCount: [1], totalAmount: [5], symbols: ['AAPL', 'MSFT'] };
+    http.expectOne((r) => r.url === '/insights/daily-volume').flush(body);
+    expect(component.symbols).toEqual(['AAPL', 'MSFT']);
+
+    component.setSymbol('AAPL');
+    http.expectOne((r) => r.url === '/insights/daily-volume' && r.params.get('symbol') === 'AAPL').flush(body);
+
+    component.setSymbol('');
+    http.expectOne((r) => r.url === '/insights/daily-volume' && !r.params.has('symbol')).flush(body);
+  });
+
+  it('loads buyer types for the selected stock independently of the volume chart', () => {
+    const http = TestBed.inject(HttpTestingController);
+    http.expectOne((r) => r.url === '/insights/daily-volume').flush({ labels: [], orderCount: [], totalAmount: [], symbols: [] });
+    http
+      .expectOne((r) => r.url === '/insights/buyer-types')
+      .flush({ labels: ['2026-01-01'], newCustomers: [1], returningCustomers: [2], symbols: ['AAPL'] });
+    expect(component.buyerState).toBe('ready');
+    expect(component.buyerSymbols).toEqual(['AAPL']);
+
+    component.setBuyerSymbol('AAPL');
+    http.expectOne((r) => r.url === '/insights/buyer-types' && r.params.get('symbol') === 'AAPL').flush({
+      labels: [],
+      newCustomers: [],
+      returningCustomers: [],
+      symbols: [],
+    });
+    expect(component.buyerState).toBe('empty');
+    http.expectNone((r) => r.url === '/insights/daily-volume');
   });
 });
