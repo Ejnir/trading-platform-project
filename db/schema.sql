@@ -81,7 +81,7 @@ CREATE TABLE orders (
 	instrument_id UUID REFERENCES instruments(instrument_id) NOT NULL, 
 	side VARCHAR CHECK (side IN ('BUY', 'SELL', 'UNKNOWN')) NOT NULL, 
 	quantity INT NOT NULL,
-	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL,
+	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'PARTIALLY_FILLED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL,
 	trade_date TIMESTAMPTZ NOT NULL
 
 );
@@ -95,8 +95,18 @@ CREATE TABLE order_events(
 	instrument_id UUID REFERENCES instruments(instrument_id) NOT NULL,
 	quantity INT NOT NULL, 
 	side VARCHAR CHECK (side IN ('BUY', 'SELL', 'UNKNOWN')) NOT NULL, 
-	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL
+	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'PARTIALLY_FILLED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL,
+	order_id UUID
 );
+
+-- No FK on order_id: the orders row is deleted once the order reaches a final state.
+CREATE TABLE order_status_history (
+	history_id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	order_id UUID NOT NULL,
+	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'PARTIALLY_FILLED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL,
+	changed_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX idx_order_status_history_order ON order_status_history(order_id);
 
 CREATE TABLE cash_movements (
 	movement_id UUID PRIMARY KEY, 

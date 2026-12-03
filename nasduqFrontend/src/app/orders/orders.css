@@ -31,6 +31,21 @@
 	--o-ok-border: #d3e9cf;
 	--o-ok-c: #254c27;
 	--o-ok-muted: #466d48;
+	--o-st-pending-bg: #ffe69c;
+	--o-st-pending-c: #664d03;
+	--o-st-pending-b: #e0a800;
+	--o-st-partial-bg: #b6d4fe;
+	--o-st-partial-c: #0a2f7a;
+	--o-st-partial-b: #6ea8fe;
+	--o-st-filled-bg: #a3d99a;
+	--o-st-filled-c: #143d0d;
+	--o-st-filled-b: #5fae52;
+	--o-st-cancelled-bg: #ced4da;
+	--o-st-cancelled-c: #212529;
+	--o-st-cancelled-b: #9aa3ab;
+	--o-st-rejected-bg: #f5b7b1;
+	--o-st-rejected-c: #6b1018;
+	--o-st-rejected-b: #e06c75;
 }
 
 :host-context([data-bs-theme="dark"]) {
@@ -65,6 +80,21 @@
 	--o-ok-border: #205116;
 	--o-ok-c: #d4f1cd;
 	--o-ok-muted: #b5dcab;
+	--o-st-pending-bg: #665100;
+	--o-st-pending-c: #ffe69c;
+	--o-st-pending-b: #ffc107;
+	--o-st-partial-bg: #1e3a8a;
+	--o-st-partial-c: #bfdbfe;
+	--o-st-partial-b: #6ea8fe;
+	--o-st-filled-bg: #1f5c16;
+	--o-st-filled-c: #d4f8cd;
+	--o-st-filled-b: #6fcf5e;
+	--o-st-cancelled-bg: #495057;
+	--o-st-cancelled-c: #f1f3f5;
+	--o-st-cancelled-b: #adb5bd;
+	--o-st-rejected-bg: #7a1d26;
+	--o-st-rejected-c: #ffd0d4;
+	--o-st-rejected-b: #ea868f;
 }
 
 .orders-page {
@@ -428,6 +458,30 @@
 	overflow-wrap: anywhere;
 }
 
+.status-badge {
+        display: inline-block;
+        padding: 0.15rem 0.6rem;
+        border-radius: 999px;
+        font-size: 0.8rem;
+        font-weight: 650;
+        line-height: 1.4;
+        white-space: nowrap;
+        border: 1px solid transparent;
+        cursor: help;
+}
+
+.status-pending { color: var(--o-st-pending-c); background: var(--o-st-pending-bg); border-color: var(--o-st-pending-b); }
+.status-partial { color: var(--o-st-partial-c); background: var(--o-st-partial-bg); border-color: var(--o-st-partial-b); }
+.status-filled { color: var(--o-st-filled-c); background: var(--o-st-filled-bg); border-color: var(--o-st-filled-b); }
+.status-cancelled { color: var(--o-st-cancelled-c); background: var(--o-st-cancelled-bg); border-color: var(--o-st-cancelled-b); }
+.status-rejected { color: var(--o-st-rejected-c); background: var(--o-st-rejected-bg); border-color: var(--o-st-rejected-b); }
+
+.status-badge:focus-visible,
+.cancel-order-button:focus-visible {
+        outline: 3px solid var(--bs-body-color);
+        outline-offset: 2px;
+}
+
 .side-option:focus-visible,
 .submit-button:focus-visible {
 	outline: 3px solid var(--bs-body-color);
@@ -438,6 +492,19 @@
 	.page-heading {
 		align-items: flex-start;
 	}
+}
+
+@media (min-width: 768px) {
+        /* Same fixed widths on both tables keep their columns aligned. */
+        .stack-table { table-layout: fixed; }
+        .stack-table code { overflow-wrap: anywhere; }
+        .stack-table .col-date { width: 11%; }
+        .stack-table .col-status { width: 12%; }
+        .stack-table .col-id { width: 18%; }
+        .stack-table .col-symbol { width: 10%; }
+        .stack-table .col-side { width: 7%; }
+        .stack-table .col-num { width: 10%; }
+        .stack-table .col-action { width: 11%; }
 }
 
 @media (max-width: 767.98px) {

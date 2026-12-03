@@ -1,7 +1,10 @@
-import { HttpInterceptorFn } from '@angular/common/http';
+import { HttpContextToken, HttpInterceptorFn } from '@angular/common/http';
 import { inject } from '@angular/core';
 import { catchError, switchMap, throwError } from 'rxjs';
 import { AuthService } from './auth.service';
+
+// Background polling must not count as user activity, or it would keep the session alive.
+export const BACKGROUND_REQUEST = new HttpContextToken<boolean>(() => false);
 
 const isPublic = (url: string) => url.startsWith('/auth/login') || url.startsWith('/auth/register');
 
@@ -14,7 +17,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       : next(r);
   };
 
-  if (isPublic(req.url) || req.url.startsWith('/auth/refresh') || !auth.needsRefresh()) {
+  if (req.context.get(BACKGROUND_REQUEST) || isPublic(req.url) || req.url.startsWith('/auth/refresh') || !auth.needsRefresh()) {
     return send(req);
   }
   // Rotate the token before sending so activity keeps the session alive.

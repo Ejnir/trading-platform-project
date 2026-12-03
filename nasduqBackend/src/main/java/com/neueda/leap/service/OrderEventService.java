@@ -12,12 +12,13 @@ import java.util.List;
 public class OrderEventService {
 
     private final OrderEventRepo orderEventRepo;
+    private final OrderStatusHistoryService historyService;
 
     public List<OrderEvent> getAllOrderEvents() {
         return orderEventRepo.findAll();
     }
 
     public List<OrderEvent> getOrderEventsByAccountId(java.util.UUID accountId) {
-        return orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(accountId);
+        return historyService.attachHistory(orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(accountId));
     }
 }

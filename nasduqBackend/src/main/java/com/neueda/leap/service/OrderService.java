@@ -10,6 +10,7 @@ import com.neueda.leap.enums.OrderStatus;
 import com.neueda.leap.repo.OrderEventRepo;
 import com.neueda.leap.repo.OrderRepo;
 import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionSynchronization;
@@ -18,10 +19,13 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.EnumSet;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
 
+@Slf4j
 @AllArgsConstructor
 @Service
 public class OrderService {
@@ -33,6 +37,7 @@ public class OrderService {
     private final HoldingService holdingService;
     private final PriceService priceService;
     private final OrderRejectionRecorder rejectionRecorder;
+    private final OrderStatusHistoryService historyService;
 
     public Stream<Order> findByAccountAccountId(UUID accountId) {
         verifyInvestorAccount(accountId);
@@ -54,16 +59,58 @@ public class OrderService {
         }
         order.setAccount(account);
         order.setInstrument(instrument);
-        BigDecimal marketPrice = fetchUnitPrice(instrument, heldInstruments(account));
-        if (order.getSide() == Side.BUY) {
-            BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
-            if (orderTotal.compareTo(getBuyingPower(account)) > 0) {
-                rejectInsufficientBuyingPower(order, orderTotal);
-            }
-        }
+        order.setStatus(OrderStatus.SUBMITTED);
         orderRepo.save(order);
-        executeOrder(order, marketPrice);
+        historyService.record(order.getOrderId(), OrderStatus.SUBMITTED);
         return order;
+    }
+
+    // Validates and fills a submitted order; called by the scheduler once the validation delay has elapsed.
+    @Transactional
+    public void processOrder(UUID orderId) {
+        Order loaded = orderRepo.findById(orderId).orElse(null);
+        if (loaded == null) {
+            return;
+        }
+        Investor account = verifyInvestorAccountForUpdate(loaded.getAccount().getAccountId());
+        // Re-check after taking the account lock: a concurrent cancel may have removed the order.
+        if (!orderRepo.existsById(orderId) || loaded.getStatus() != OrderStatus.SUBMITTED) {
+            return;
+        }
+        Order order = loaded;
+        order.setAccount(account);
+        BigDecimal marketPrice = fetchUnitPrice(order.getInstrument(), heldInstruments(account));
+        BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
+
+        boolean insufficient = order.getSide() == Side.BUY
+                ? orderTotal.compareTo(getBuyingPower(account, order.getOrderId())) > 0
+                : heldQuantity(account, order.getInstrument()) < order.getQuantity();
+        if (insufficient) {
+            rejectOrder(order, orderTotal);
+            return;
+        }
+        order.setStatus(OrderStatus.ACCEPTED);
+        historyService.record(order.getOrderId(), OrderStatus.ACCEPTED);
+        executeOrder(order, marketPrice);
+    }
+
+    private int heldQuantity(Investor account, Instrument instrument) {
+        return account.getHoldings().stream()
+                .filter(h -> h.getInstrument().getInstrumentId().equals(instrument.getInstrumentId()))
+                .mapToInt(Holding::getQuantity)
+                .sum();
+    }
+
+    private void rejectOrder(Order order, BigDecimal orderTotal) {
+        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.REJECTED, order.getSide(),
+                order.getQuantity(), order.getInstrument(), order.getAccount());
+        event.setAmount(orderTotal);
+        event.setOrderId(order.getOrderId());
+        orderEventRepo.save(event);
+        historyService.record(order.getOrderId(), OrderStatus.REJECTED);
+        orderRepo.delete(order);
+        log.info("Order {} rejected: {} of {} could not be covered", order.getOrderId(), order.getSide(),
+                order.getInstrument().getSymbol());
     }
 
     @Transactional
@@ -104,6 +151,8 @@ public class OrderService {
         order.setStatus(OrderStatus.FILLED);
         OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), instrument, account);
         event.setAmount(orderTotal);
+        event.setOrderId(order.getOrderId());
+        historyService.record(order.getOrderId(), OrderStatus.FILLED);
         orderRepo.delete(order);
         OrderEvent savedEvent = orderEventRepo.save(event);
 
@@ -118,12 +167,20 @@ public class OrderService {
     }
 
     public BigDecimal getBuyingPower(Investor account) {
+        return getBuyingPower(account, null);
+    }
+
+    // Excluding an order lets it be validated without reserving funds against itself
+    public BigDecimal getBuyingPower(Investor account, UUID excludedOrderId) {
         BigDecimal cashBalance = account.getCashBalance() == null ? BigDecimal.ZERO : account.getCashBalance();
         BigDecimal reserved = BigDecimal.ZERO;
         List<Order> pendingBuys = orderRepo.findByAccountAccountIdAndSideAndStatusIn(
                 account.getAccountId(), Side.BUY, List.of(OrderStatus.SUBMITTED, OrderStatus.ACCEPTED));
         if (pendingBuys != null) {
             for (Order pending : pendingBuys) {
+                if (pending.getOrderId() != null && pending.getOrderId().equals(excludedOrderId)) {
+                    continue;
+                }
                 try {
                     BigDecimal price = fetchUnitPrice(pending.getInstrument());
                     reserved = reserved.add(price.multiply(BigDecimal.valueOf(pending.getQuantity())));
@@ -179,20 +236,39 @@ public class OrderService {
         }
     }
 
+    private static final Set<OrderStatus> CANCELLABLE =
+            EnumSet.of(OrderStatus.SUBMITTED, OrderStatus.ACCEPTED, OrderStatus.PARTIALLY_FILLED);
+
+    @Transactional
     public OrderEvent userCancelOrder(UUID orderId) {
         Order order = orderRepo.findById(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
-        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.USER_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
-        OrderEvent saved = orderEventRepo.save(event);
-        orderRepo.delete(order);
+        // Same account lock as processOrder so a cancel and a fill can't both succeed
+        accountRepo.findByIdForUpdate(order.getAccount().getAccountId());
+        if (!orderRepo.existsById(orderId) || !CANCELLABLE.contains(order.getStatus())) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Order has already been executed or cancelled");
+        }
+        OrderEvent saved = cancelOrder(order, OrderStatus.USER_CANCELLED);
+        log.info("Order {} cancelled by user", orderId);
         return saved;
     }
 
+    @Transactional
     public OrderEvent systemCancelOrder(UUID orderId) {
         Order order = orderRepo.findById(orderId)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found"));
-        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.SYSTEM_CANCELLED, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
+        OrderEvent saved = cancelOrder(order, OrderStatus.SYSTEM_CANCELLED);
+        log.info("Order {} cancelled by system", orderId);
+        return saved;
+    }
+
+    private OrderEvent cancelOrder(Order order, OrderStatus status) {
+        OrderEvent event = new OrderEvent(order.getTradeDate(), status, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
+        // Nothing was traded, so there is no amount to report
+        event.setAmount(BigDecimal.ZERO);
+        event.setOrderId(order.getOrderId());
         OrderEvent saved = orderEventRepo.save(event);
+        historyService.record(order.getOrderId(), status);
         orderRepo.delete(order);
         return saved;
     }
