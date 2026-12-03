@@ -60,4 +60,34 @@
       </div>
     }
   }
+
+  <h5 class="mt-5">Most active trading times</h5>
+  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
+    <div class="btn-group" role="group" aria-label="Trading times range">
+      @for (d of dayOptions; track d) {
+        <button type="button" class="btn btn-outline-primary btn-sm" [class.active]="d === hoursDays" (click)="setHoursDays(d)">
+          {{ d }} days
+        </button>
+      }
+    </div>
+    @if (hoursMarkets.length) {
+      <select class="form-select form-select-sm w-auto" aria-label="Market" (change)="setHoursMarket($any($event.target).value)">
+        <option value="" [selected]="!hoursMarket">All markets</option>
+        @for (m of hoursMarkets; track m) {
+          <option [value]="m" [selected]="m === hoursMarket">{{ m }}</option>
+        }
+      </select>
+    }
+  </div>
+
+  @switch (hoursState) {
+    @case ('loading') { <p>Loading…</p> }
+    @case ('error') { <p class="text-danger">Could not load trading times. Please try again later.</p> }
+    @case ('empty') { <p>No orders in this period.</p> }
+    @case ('ready') {
+      <div class="chart-wrapper">
+        <canvas baseChart type="bar" [data]="hoursChartData" [options]="hoursChartOptions"></canvas>
+      </div>
+    }
+  }
 </div>

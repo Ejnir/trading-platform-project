@@ -53,21 +53,30 @@ export class Header {
     return this.auth.accounts().find((a) => a.accountId === this.auth.selectedAccountId());
   }
 
+  switchAccount(accountId: string) {
+    this.auth.selectAccount(accountId);
+    this.router.navigate(['/dashboard']);
+  }
+
   signOut(offcanvas: { dismiss: () => void }) {
     offcanvas.dismiss();
     this.auth.logout();
     this.router.navigate(['/login']);
   }
-  menuLinks = [
+  private allMenuLinks = [
     { label: 'Dashboard', icon: 'bootstrapHouse', url: '/dashboard' },
     { label: 'Accounts', icon: 'bootstrapPeople', url: '/accounts' },
-    { label: 'Holdings', icon: 'bootstrapWallet2', url: '/holdings' },
+    { label: 'Holdings', icon: 'bootstrapWallet2', url: '/holdings', investorOnly: true },
     { label: 'Deposit', icon: 'bootstrapCashCoin', url: '/deposit' },
-    { label: 'Orders', icon: 'bootstrapClockHistory', url: '/orders' },
+    { label: 'Orders', icon: 'bootstrapClockHistory', url: '/orders', investorOnly: true },
     { label: 'Insights', icon: 'bootstrapLightbulbFill', url: '/insights' },
     { label: 'Instruments', icon: 'bootstrapGraphUp', url: '/instruments' },
     { label: 'News', icon: 'bootstrapNewspaper', url: '/news'},
   ];
+
+  get menuLinks() {
+    return this.allMenuLinks.filter((l) => !('investorOnly' in l) || this.auth.isInvestor());
+  }
 
   profileMenuLinks = [
     { label: 'Profile Information', icon: 'bootstrapPerson', url: '/profile' },

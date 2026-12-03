@@ -60,4 +60,15 @@ describe('Insights', () => {
     expect(component.buyerState).toBe('empty');
     http.expectNone((r) => r.url === '/insights/daily-volume');
   });
+
+  it('requests trading hours for the selected market only', () => {
+    const http = TestBed.inject(HttpTestingController);
+    const body = { labels: ['09:00'], orderCount: [3], markets: ['US', 'UK'] };
+    http.expectOne((r) => r.url === '/insights/trading-hours' && !r.params.has('market')).flush(body);
+    expect(component.hoursState).toBe('ready');
+    expect(component.hoursMarkets).toEqual(['US', 'UK']);
+
+    component.setHoursMarket('UK');
+    http.expectOne((r) => r.url === '/insights/trading-hours' && r.params.get('market') === 'UK').flush(body);
+  });
 });

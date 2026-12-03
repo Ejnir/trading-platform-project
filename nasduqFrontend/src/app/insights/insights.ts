@@ -17,6 +17,12 @@ interface BuyerTypes {
   symbols: string[];
 }
 
+interface TradingHours {
+  labels: string[];
+  orderCount: number[];
+  markets: string[];
+}
+
 @Component({
   imports: [BaseChartDirective],
   providers: [provideCharts(withDefaultRegisterables())],
@@ -74,9 +80,55 @@ export class Insights implements OnInit {
     },
   };
 
+  hoursDays = 30;
+  hoursMarkets: string[] = [];
+  hoursMarket = '';
+  hoursState: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
+
+  hoursChartData: ChartConfiguration<'bar'>['data'] = { labels: [], datasets: [] };
+  readonly hoursChartOptions: ChartConfiguration<'bar'>['options'] = {
+    responsive: true,
+    maintainAspectRatio: false,
+    scales: {
+      x: { type: 'category', title: { display: true, text: 'Hour of day (UTC)' }, ticks: { autoSkip: false, minRotation: 45, maxRotation: 90 } },
+      y: { type: 'linear', beginAtZero: true, title: { display: true, text: 'Orders' }, ticks: { precision: 0 } },
+    },
+  };
+
   ngOnInit(): void {
     this.load();
     this.loadBuyers();
+    this.loadHours();
+  }
+
+  setHoursDays(days: number): void {
+    this.hoursDays = days;
+    this.loadHours();
+  }
+
+  setHoursMarket(market: string): void {
+    this.hoursMarket = market;
+    this.loadHours();
+  }
+
+  private loadHours(): void {
+    this.hoursState = 'loading';
+    const params: Record<string, string | number> = { days: this.hoursDays };
+    if (this.hoursMarket) {
+      params['market'] = this.hoursMarket;
+    }
+    this.http.get<TradingHours>('/insights/trading-hours', { params }).subscribe({
+      next: (data) => {
+        this.hoursMarkets = data.markets ?? [];
+        this.hoursChartData = { labels: data.labels, datasets: [{ label: 'Orders', data: data.orderCount }] };
+        this.hoursState = data.labels.length ? 'ready' : 'empty';
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.hoursState = 'error';
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   setBuyerDays(days: number): void {
