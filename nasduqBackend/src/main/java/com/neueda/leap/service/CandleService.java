@@ -86,15 +86,8 @@ public class CandleService {
                 return cached;
             }
 
-            CandleHistory fetched;
-            try {
-                fetched = fetch(apiSymbol, instrument, today);
-            } catch (RestClientException e) {
-                // The exception message can contain the request URL (and API key), so only the type is logged.
-                log.warn("Candle source failed ({}), serving stale cache", e.getClass().getSimpleName());
-                if (cached == null) {
-                    throw e;
-                }
+            CandleHistory fetched = fetchUnlessSourceFails(apiSymbol, instrument, today, cached);
+            if (fetched == null) {
                 return cached;
             }
 
@@ -108,6 +101,21 @@ public class CandleService {
             throw new IllegalStateException("Interrupted while contacting Valkey: ", e);
         } catch (JsonProcessingException e) {
             throw new IllegalStateException("Could not process candle data: ", e);
+        }
+    }
+
+    // Returns null when the source fails and the stale cached entry should be served instead.
+    private CandleHistory fetchUnlessSourceFails(
+            String apiSymbol, Instrument instrument, String today, CandleHistory cached) throws JsonProcessingException {
+        try {
+            return fetch(apiSymbol, instrument, today);
+        } catch (RestClientException e) {
+            // The exception message can contain the request URL (and API key), so only the type is logged.
+            log.warn("Candle source failed ({}), serving stale cache", e.getClass().getSimpleName());
+            if (cached == null) {
+                throw e;
+            }
+            return null;
         }
     }
 

@@ -57,34 +57,35 @@ public class PriceService {
     }
 
     public List<String> reformatSymbols(List<String> symbols, Region region, AssetClass assetClass, Currency currency) {
-        List<String> reformattedSymbols = new ArrayList<>();
         if (assetClass == AssetClass.EQUITY) {
-            if (region == Region.US) {
-                reformattedSymbols.addAll(symbols);
-            } else if (region == Region.IN) {
-                for (String symbol : symbols) {
-                    reformattedSymbols.add(String.format("%s.NS", symbol));
-                    reformattedSymbols.add(String.format("%s.BO", symbol));
-                }
-            } else if (region == Region.UK) {
-                for (String symbol : symbols) {
-                    reformattedSymbols.add(String.format("%s.L", symbol));
-                }
-            } else {
-                throw new IllegalArgumentException("Invalid Region for requested data. Must be 'US', 'UK' or 'IN'");
-            }
-        } else if (assetClass == AssetClass.CRYPTO) {
-            for (String symbol : symbols) {
-                reformattedSymbols.add(String.format("X:%s-%s", symbol, currency));
-            }
-        } else if (assetClass == AssetClass.FX) {
-            for (String symbol : symbols) {
-                reformattedSymbols.add(String.format("FX:%s", symbol));
-            }
-        } else {
-            throw new IllegalArgumentException("Invalid AssetClass for requested data. Must be 'EQUITY', 'CRYPTO', or 'FX'");
+            return reformatEquitySymbols(symbols, region);
         }
-        return reformattedSymbols;
+        if (assetClass == AssetClass.CRYPTO) {
+            return mapSymbols(symbols, s -> List.of(String.format("X:%s-%s", s, currency)));
+        }
+        if (assetClass == AssetClass.FX) {
+            return mapSymbols(symbols, s -> List.of("FX:" + s));
+        }
+        throw new IllegalArgumentException("Invalid AssetClass for requested data. Must be 'EQUITY', 'CRYPTO', or 'FX'");
+    }
+
+    private List<String> reformatEquitySymbols(List<String> symbols, Region region) {
+        if (region == Region.US) {
+            return new ArrayList<>(symbols);
+        }
+        if (region == Region.IN) {
+            return mapSymbols(symbols, s -> List.of(s + ".NS", s + ".BO"));
+        }
+        if (region == Region.UK) {
+            return mapSymbols(symbols, s -> List.of(s + ".L"));
+        }
+        throw new IllegalArgumentException("Invalid Region for requested data. Must be 'US', 'UK' or 'IN'");
+    }
+
+    private List<String> mapSymbols(List<String> symbols, java.util.function.Function<String, List<String>> mapper) {
+        List<String> result = new ArrayList<>();
+        symbols.forEach(s -> result.addAll(mapper.apply(s)));
+        return result;
     }
 
     private boolean isCachedJsonFresh(String json) {
@@ -139,53 +140,26 @@ public class PriceService {
 
         // UK quotes come from the yfinance service, so filler would not save any API quota.
         boolean useFiller = fillerEnabled && !fillerSymbols.isEmpty() && region != Region.UK;
-        List<String> fillerApiSymbols = List.of();
-        if (useFiller) {
-            List<String> rawFiller = fillerSymbols.stream()
-                    .filter(s -> !Arrays.asList(sorted).contains(s))
-                    .distinct()
-                    .toList();
-            fillerApiSymbols = reformatSymbols(rawFiller, region, assetClass, currency);
-        }
+        List<String> fillerApiSymbols = useFiller
+                ? reformatSymbols(
+                        fillerSymbols.stream().filter(s -> !Arrays.asList(sorted).contains(s)).distinct().toList(),
+                        region, assetClass, currency)
+                : List.of();
         try {
             List<String> lookupKeys = new ArrayList<>(apiSymbols);
             lookupKeys.addAll(fillerApiSymbols);
             String[] cachedJsons = valkey.mget(lookupKeys.toArray(String[]::new)).get();
 
-            for (int i = 0; i < apiSymbols.size(); i++) {
-                String apiSymbol = apiSymbols.get(i);
-                String cachedJson = cachedJsons[i];
-                if (cachedJson == null) {
-                    uncachedApiSymbols.add(apiSymbol);
-                    continue;
-                }
-                Quote cachedQuote = objectMapper.readValue(cachedJson, Quote.class);
-                if (isCacheFresh(cachedQuote)) {
-                    quotes.put(apiSymbol, cachedQuote);
-                } else {
-                    uncachedApiSymbols.add(apiSymbol);
-                    staleQuotes.put(apiSymbol, cachedQuote);
-                }
-            }
+            classifyCached(apiSymbols, cachedJsons, quotes, uncachedApiSymbols, staleQuotes);
             if (uncachedApiSymbols.isEmpty()) {
                 return quotes;
             }
 
-            Set<String> requestedApiSymbols = new HashSet<>(uncachedApiSymbols);
-            List<String> fetchList = new ArrayList<>(uncachedApiSymbols);
-            for (int i = 0; i < fillerApiSymbols.size() && fetchList.size() < MAX_SYMBOLS_PER_REQUEST; i++) {
-                String cachedJson = cachedJsons[apiSymbols.size() + i];
-                if (cachedJson == null || !isCachedJsonFresh(cachedJson)) {
-                    fetchList.add(fillerApiSymbols.get(i));
-                }
-            }
+            List<String> fetchList = buildFetchList(uncachedApiSymbols, fillerApiSymbols, cachedJsons, apiSymbols.size());
 
-            String[] toFetch = fetchList.toArray(String[]::new);
             String data;
             try {
-                data = region == Region.UK && assetClass == AssetClass.EQUITY
-                        ? dataRetrievalService.getUkItems(toFetch)
-                        : dataRetrievalService.getItems(toFetch);
+                data = fetchData(fetchList, region, assetClass);
             } catch (RestClientException e) {
                 // The exception message can contain the request URL (and API key), so only the type is logged.
                 log.warn("Quote source failed ({}), serving stale cache", e.getClass().getSimpleName());
@@ -201,38 +175,7 @@ public class PriceService {
                 throw new IllegalStateException("Quote API returned an incomplete response");
             }
 
-            Set<String> fetched = new HashSet<>(fetchList);
-            List<CompletableFuture<String>> writes = new ArrayList<>();
-            for (QuoteResult result : response.getData().getQuotes()) {
-                if (result == null) {
-                    continue;
-                }
-                Quote quote = result.getQuote();
-                if (quote == null) {
-                    continue;
-                }
-
-                String cacheKey = quote.getSymbol();
-                if (cacheKey == null || !fetched.contains(cacheKey)) {
-                    cacheKey = result.getSymbol();
-                }
-                if (cacheKey == null || !fetched.contains(cacheKey)) {
-                    continue;
-                }
-
-                String quoteJson = objectMapper.writeValueAsString(quote);
-                writes.add(valkey.set(
-                        cacheKey,
-                        quoteJson,
-                        SetOptions.builder().expiry(Expiry.Seconds(ttlSeconds)).build()
-                ));
-                if (requestedApiSymbols.contains(cacheKey)) {
-                    quotes.put(cacheKey, quote);
-                }
-            }
-            for (CompletableFuture<String> write : writes) {
-                write.get();
-            }
+            cacheFetchedQuotes(response.getData().getQuotes(), fetchList, new HashSet<>(uncachedApiSymbols), quotes);
             staleQuotes.forEach(quotes::putIfAbsent);
 
         } catch (ExecutionException e) {
@@ -244,6 +187,82 @@ public class PriceService {
             throw new RuntimeException("Symbol does not exist in Valkey cache: ", e);
         }
         return quotes;
+    }
+
+    private void classifyCached(
+            List<String> apiSymbols, String[] cachedJsons, Map<String, Quote> quotes,
+            List<String> uncachedApiSymbols, Map<String, Quote> staleQuotes) throws JsonProcessingException {
+        for (int i = 0; i < apiSymbols.size(); i++) {
+            String apiSymbol = apiSymbols.get(i);
+            if (cachedJsons[i] == null) {
+                uncachedApiSymbols.add(apiSymbol);
+                continue;
+            }
+            Quote cachedQuote = objectMapper.readValue(cachedJsons[i], Quote.class);
+            if (isCacheFresh(cachedQuote)) {
+                quotes.put(apiSymbol, cachedQuote);
+            } else {
+                uncachedApiSymbols.add(apiSymbol);
+                staleQuotes.put(apiSymbol, cachedQuote);
+            }
+        }
+    }
+
+    private List<String> buildFetchList(
+            List<String> uncachedApiSymbols, List<String> fillerApiSymbols, String[] cachedJsons, int fillerOffset) {
+        List<String> fetchList = new ArrayList<>(uncachedApiSymbols);
+        for (int i = 0; i < fillerApiSymbols.size() && fetchList.size() < MAX_SYMBOLS_PER_REQUEST; i++) {
+            String cachedJson = cachedJsons[fillerOffset + i];
+            if (cachedJson == null || !isCachedJsonFresh(cachedJson)) {
+                fetchList.add(fillerApiSymbols.get(i));
+            }
+        }
+        return fetchList;
+    }
+
+    private String fetchData(List<String> fetchList, Region region, AssetClass assetClass) {
+        String[] toFetch = fetchList.toArray(String[]::new);
+        return region == Region.UK && assetClass == AssetClass.EQUITY
+                ? dataRetrievalService.getUkItems(toFetch)
+                : dataRetrievalService.getItems(toFetch);
+    }
+
+    private void cacheFetchedQuotes(
+            List<QuoteResult> results, List<String> fetchList, Set<String> requestedApiSymbols,
+            Map<String, Quote> quotes) throws JsonProcessingException, ExecutionException, InterruptedException {
+        Set<String> fetched = new HashSet<>(fetchList);
+        List<CompletableFuture<String>> writes = new ArrayList<>();
+        for (QuoteResult result : results) {
+            if (result == null || result.getQuote() == null) {
+                continue;
+            }
+            Quote quote = result.getQuote();
+            String cacheKey = resolveCacheKey(result, fetched);
+            if (cacheKey == null) {
+                continue;
+            }
+            writes.add(valkey.set(
+                    cacheKey,
+                    objectMapper.writeValueAsString(quote),
+                    SetOptions.builder().expiry(Expiry.Seconds(ttlSeconds)).build()
+            ));
+            if (requestedApiSymbols.contains(cacheKey)) {
+                quotes.put(cacheKey, quote);
+            }
+        }
+        for (CompletableFuture<String> write : writes) {
+            write.get();
+        }
+    }
+
+    // Returns the quote's own symbol if it was fetched, else the result's symbol, else null.
+    private static String resolveCacheKey(QuoteResult result, Set<String> fetched) {
+        String key = result.getQuote().getSymbol();
+        if (key != null && fetched.contains(key)) {
+            return key;
+        }
+        key = result.getSymbol();
+        return key != null && fetched.contains(key) ? key : null;
     }
 
     public Quote getInstrumentQuote(Instrument instrument) {

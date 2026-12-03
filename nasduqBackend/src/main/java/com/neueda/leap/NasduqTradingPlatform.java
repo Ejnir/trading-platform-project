@@ -8,7 +8,6 @@ import org.springframework.scheduling.annotation.EnableScheduling;
 @SpringBootApplication
 public class NasduqTradingPlatform {
     public static void main(String[] args) {
-        System.out.println("Hello world from Team rm rf's trading platform, NasDuq!");
         SpringApplication.run(NasduqTradingPlatform.class, args);
     }
 }
