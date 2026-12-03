@@ -224,7 +224,7 @@ export class Home {
       this.market.set(q);
       this.cdr.markForCheck();
     });
-    this.http.get<NewsItem[]>('/markets/news', { params: { limit: 5 } }).pipe(catchError(() => of([]))).subscribe((n) => {
+    this.http.get<NewsItem[]>('/markets/headlines', { params: { limit: 5 } }).pipe(catchError(() => of([]))).subscribe((n) => {
       this.news.set(n);
       this.cdr.markForCheck();
     });

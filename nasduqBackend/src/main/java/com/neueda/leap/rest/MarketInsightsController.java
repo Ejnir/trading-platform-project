@@ -22,7 +22,7 @@ public class MarketInsightsController {
         return marketInsightsService.getSnapshot();
     }
 
-    @GetMapping("/news")
+    @GetMapping("/headlines")
     public List<NewsResponse> getNews(@RequestParam(defaultValue = "10") int limit) {
         return marketInsightsService.getNews(limit);
     }
