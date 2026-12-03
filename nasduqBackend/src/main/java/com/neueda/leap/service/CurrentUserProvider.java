@@ -31,7 +31,10 @@ public class CurrentUserProvider {
     private final ObjectMapper objectMapper = new ObjectMapper();
     private final String secret;
 
-    public CurrentUserProvider(UserRepo userRepo, @Value("${jwt.secret:}") String secret) {
+    public CurrentUserProvider(UserRepo userRepo, @Value("${jwt.secret}") String secret) {
+        if (secret == null || secret.isBlank() || secret.getBytes(StandardCharsets.UTF_8).length < 32) {
+            throw new IllegalStateException("JWT_SECRET must be set and contain at least 32 bytes");
+        }
         this.userRepo = userRepo;
         this.secret = secret;
     }
