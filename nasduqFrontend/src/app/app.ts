@@ -2,6 +2,7 @@ import { Component, HostListener, OnDestroy, effect, inject, signal } from '@ang
 import { Router, RouterOutlet } from '@angular/router';
 import { AuthService } from './auth/auth.service';
 import { Header } from './header/header';
+import { OrderNotificationService } from './order-notification.service';
 import { JumpscareService } from './jumpscare.service';
 import { VolumePreferenceService } from './volume-preference.service';
 
@@ -20,6 +21,17 @@ const CLICK_REFRESH_AFTER_MS = 5 * 1000;
       Are you still there? You will be logged out in {{ secondsLeft() }}s for being idle. Click here to stay logged in.
     </button>
   }
+  @if (orderNotices.pollError()) {
+    <div class="order-poll-error" role="alert">{{ orderNotices.pollError() }}</div>
+  }
+  <div class="order-toasts" role="status" aria-live="polite">
+    @for (notice of orderNotices.notifications(); track notice.id) {
+      <div class="order-toast" [class]="'order-toast order-toast-' + notice.kind">
+        <span>{{ notice.message }}</span>
+        <button type="button" class="order-toast-close" aria-label="Dismiss notification" (click)="orderNotices.dismiss(notice.id)">×</button>
+      </div>
+    }
+  </div>
   <main>
     <section class="content">
       <router-outlet></router-outlet>
@@ -37,6 +49,7 @@ export class App implements OnDestroy {
   private readonly timer = setInterval(() => this.tick(), 1000);
   protected readonly jumpscare = inject(JumpscareService);
   private readonly volume = inject(VolumePreferenceService);
+  protected readonly orderNotices = inject(OrderNotificationService);
 
   constructor(private readonly auth: AuthService, router: Router) {
     effect(() => {

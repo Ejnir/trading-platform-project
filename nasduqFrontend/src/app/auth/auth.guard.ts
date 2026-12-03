@@ -5,7 +5,8 @@ import { AuthService } from './auth.service';
 
 export const authGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
-  return auth.isLoggedIn() ? true : inject(Router).createUrlTree(['/']);
+  // isLoggedIn() detects an expired session, so sessionExpired must be read after it.
+  return auth.isLoggedIn() ? true : inject(Router).createUrlTree([auth.sessionExpired() ? '/login' : '/']);
 };
 
 export const guestGuard: CanActivateFn = () => {
