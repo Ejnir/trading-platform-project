@@ -1,4 +1,23 @@
+.insights-shell {
+  max-width: 1000px;
+}
+
+.eyebrow {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  color: var(--bs-secondary-color);
+}
+
+.insights-card {
+  background: var(--bs-body-bg);
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+
 .chart-wrapper {
   position: relative;
-  height: 400px;
+  height: 280px;
 }

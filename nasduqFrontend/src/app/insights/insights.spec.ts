@@ -1,7 +1,8 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { Insights } from './insights';
+import { provideRouter } from '@angular/router';
+import { Insights, bucketSeries } from './insights';
 
 describe('Insights', () => {
   let component: Insights;
@@ -10,7 +11,7 @@ describe('Insights', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [Insights],
-      providers: [provideHttpClient(), provideHttpClientTesting()],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
 
     fixture = TestBed.createComponent(Insights);
@@ -70,5 +71,55 @@ describe('Insights', () => {
 
     component.setHoursMarket('UK');
     http.expectOne((r) => r.url === '/insights/trading-hours' && r.params.get('market') === 'UK').flush(body);
+  });
+});
+
+describe('bucketSeries', () => {
+  const dates = (n: number) =>
+    Array.from({ length: n }, (_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10));
+
+  it('keeps 7 days daily', () => {
+    const labels = dates(8);
+    const result = bucketSeries(labels, [labels.map(() => 1)], 7);
+    expect(result.labels).toEqual(labels);
+    expect(result.series[0]).toEqual(labels.map(() => 1));
+  });
+
+  it('groups 30 days into 10 three-day buckets ending on the last day', () => {
+    const labels = dates(31);
+    const values = labels.map((_, i) => i);
+    const result = bucketSeries(labels, [values], 30);
+    expect(result.labels.length).toBe(10);
+    // The oldest leftover day is dropped, so buckets start on day index 1 and end on index 30.
+    expect(result.labels[0]).toBe(labels[1]);
+    expect(result.ranges[0]).toBe(`${labels[1]} – ${labels[3]}`);
+    expect(result.ranges[9]).toBe(`${labels[28]} – ${labels[30]}`);
+    expect(result.series[0][0]).toBe(1 + 2 + 3);
+    expect(result.series[0][9]).toBe(28 + 29 + 30);
+  });
+
+  it('groups 90 days into 10 nine-day buckets and sums every series', () => {
+    const labels = dates(91);
+    const result = bucketSeries(labels, [labels.map(() => 2), labels.map(() => 0.5)], 90);
+    expect(result.labels.length).toBe(10);
+    expect(result.series[0]).toEqual(Array(10).fill(18));
+    expect(result.series[1]).toEqual(Array(10).fill(4.5));
+  });
+
+  it('shows 10 points on the volume chart when 30 days are selected', () => {
+    TestBed.configureTestingModule({
+      imports: [Insights],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const http = TestBed.inject(HttpTestingController);
+    const fixture = TestBed.createComponent(Insights);
+    fixture.detectChanges();
+    const component = fixture.componentInstance;
+    const labels = dates(31);
+    const body = { labels, orderCount: labels.map(() => 1), totalAmount: labels.map(() => 10), symbols: [] };
+    http.expectOne((r) => r.url === '/insights/daily-volume').flush(body);
+    expect(component.chartData.labels?.length).toBe(10);
+    expect(component.chartData.datasets[1].data).toEqual(Array(10).fill(3));
+    http.match(() => true);
   });
 });

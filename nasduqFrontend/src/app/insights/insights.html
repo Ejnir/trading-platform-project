@@ -1,93 +1,113 @@
-<div class="container py-4">
-  <h2>Insights</h2>
+<main class="insights-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+  <div class="insights-shell mx-auto">
+    <header class="mb-4">
+      <p class="eyebrow mb-2">ANALYTICS</p>
+      <h2 class="mb-2">Insights</h2>
+      <p class="text-body-secondary mb-0">Order activity across every account.</p>
+    </header>
 
-  <h5 class="mt-3">Daily order volume</h5>
-  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-    <div class="btn-group" role="group" aria-label="Time range">
-      @for (d of dayOptions; track d) {
-        <button type="button" class="btn btn-outline-primary btn-sm" [class.active]="d === days" (click)="setDays(d)">
-          {{ d }} days
-        </button>
-      }
-    </div>
-    @if (symbols.length) {
-      <select class="form-select form-select-sm w-auto" aria-label="Stock" (change)="setSymbol($any($event.target).value)">
-        <option value="" [selected]="!symbol">All stocks</option>
-        @for (s of symbols; track s) {
-          <option [value]="s" [selected]="s === symbol">{{ s }}</option>
-        }
-      </select>
-    }
-  </div>
-
-  @switch (state) {
-    @case ('loading') { <p>Loading…</p> }
-    @case ('error') { <p class="text-danger">Could not load insights. Please try again later.</p> }
-    @case ('empty') { <p>No orders in this period.</p> }
-    @case ('ready') {
-      <div class="chart-wrapper">
-        <canvas baseChart type="line" [data]="chartData" [options]="chartOptions"></canvas>
+    <section class="insights-card" aria-labelledby="volume-title">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h3 id="volume-title" class="h5 mb-0">Daily order volume</h3>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Time range">
+            @for (d of dayOptions; track d) {
+              <button type="button" class="btn" [class.btn-primary]="d === days" [class.btn-outline-primary]="d !== days" (click)="setDays(d)">
+                {{ d }} days
+              </button>
+            }
+          </div>
+          @if (symbols.length) {
+            <select class="form-select form-select-sm w-auto" aria-label="Stock" (change)="setSymbol($any($event.target).value)">
+              <option value="" [selected]="!symbol">All stocks</option>
+              @for (s of symbols; track s) {
+                <option [value]="s" [selected]="s === symbol">{{ s }}</option>
+              }
+            </select>
+          }
+        </div>
       </div>
-    }
-  }
 
-  <h5 class="mt-5">New vs returning buyers</h5>
-  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-    <div class="btn-group" role="group" aria-label="Buyer time range">
-      @for (d of dayOptions; track d) {
-        <button type="button" class="btn btn-outline-primary btn-sm" [class.active]="d === buyerDays" (click)="setBuyerDays(d)">
-          {{ d }} days
-        </button>
-      }
-    </div>
-    @if (buyerSymbols.length) {
-      <select class="form-select form-select-sm w-auto" aria-label="Buyer stock" (change)="setBuyerSymbol($any($event.target).value)">
-        <option value="" [selected]="!buyerSymbol">All stocks</option>
-        @for (s of buyerSymbols; track s) {
-          <option [value]="s" [selected]="s === buyerSymbol">{{ s }}</option>
+      @switch (state) {
+        @case ('loading') { <p class="text-body-secondary mb-0" role="status">Loading…</p> }
+        @case ('error') { <p class="text-danger mb-0" role="alert">Could not load insights. Please try again later.</p> }
+        @case ('empty') { <p class="text-body-secondary mb-0">No orders in this period.</p> }
+        @case ('ready') {
+          <div class="chart-wrapper">
+            <canvas baseChart type="line" [data]="chartData" [options]="chartOptions"></canvas>
+          </div>
         }
-      </select>
-    }
-  </div>
-
-  @switch (buyerState) {
-    @case ('loading') { <p>Loading…</p> }
-    @case ('error') { <p class="text-danger">Could not load buyer insights. Please try again later.</p> }
-    @case ('empty') { <p>No buy orders in this period.</p> }
-    @case ('ready') {
-      <div class="chart-wrapper">
-        <canvas baseChart type="bar" [data]="buyerChartData" [options]="buyerChartOptions"></canvas>
-      </div>
-    }
-  }
-
-  <h5 class="mt-5">Most active trading times</h5>
-  <div class="d-flex flex-wrap align-items-center gap-3 mb-3">
-    <div class="btn-group" role="group" aria-label="Trading times range">
-      @for (d of dayOptions; track d) {
-        <button type="button" class="btn btn-outline-primary btn-sm" [class.active]="d === hoursDays" (click)="setHoursDays(d)">
-          {{ d }} days
-        </button>
       }
-    </div>
-    @if (hoursMarkets.length) {
-      <select class="form-select form-select-sm w-auto" aria-label="Market" (change)="setHoursMarket($any($event.target).value)">
-        <option value="" [selected]="!hoursMarket">All markets</option>
-        @for (m of hoursMarkets; track m) {
-          <option [value]="m" [selected]="m === hoursMarket">{{ m }}</option>
-        }
-      </select>
-    }
-  </div>
+    </section>
 
-  @switch (hoursState) {
-    @case ('loading') { <p>Loading…</p> }
-    @case ('error') { <p class="text-danger">Could not load trading times. Please try again later.</p> }
-    @case ('empty') { <p>No orders in this period.</p> }
-    @case ('ready') {
-      <div class="chart-wrapper">
-        <canvas baseChart type="bar" [data]="hoursChartData" [options]="hoursChartOptions"></canvas>
+    <section class="insights-card" aria-labelledby="buyers-title">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h3 id="buyers-title" class="h5 mb-0">New vs returning buyers</h3>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Buyer time range">
+            @for (d of dayOptions; track d) {
+              <button type="button" class="btn" [class.btn-primary]="d === buyerDays" [class.btn-outline-primary]="d !== buyerDays" (click)="setBuyerDays(d)">
+                {{ d }} days
+              </button>
+            }
+          </div>
+          @if (buyerSymbols.length) {
+            <select class="form-select form-select-sm w-auto" aria-label="Buyer stock" (change)="setBuyerSymbol($any($event.target).value)">
+              <option value="" [selected]="!buyerSymbol">All stocks</option>
+              @for (s of buyerSymbols; track s) {
+                <option [value]="s" [selected]="s === buyerSymbol">{{ s }}</option>
+              }
+            </select>
+          }
+        </div>
       </div>
-    }
-  }
-</div>
+
+      @switch (buyerState) {
+        @case ('loading') { <p class="text-body-secondary mb-0" role="status">Loading…</p> }
+        @case ('error') { <p class="text-danger mb-0" role="alert">Could not load buyer insights. Please try again later.</p> }
+        @case ('empty') { <p class="text-body-secondary mb-0">No buy orders in this period.</p> }
+        @case ('ready') {
+          <div class="chart-wrapper">
+            <canvas baseChart type="bar" [data]="buyerChartData" [options]="buyerChartOptions"></canvas>
+          </div>
+        }
+      }
+    </section>
+
+    <section class="insights-card" aria-labelledby="hours-title">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h3 id="hours-title" class="h5 mb-0">Most active trading times</h3>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Trading times range">
+            @for (d of dayOptions; track d) {
+              <button type="button" class="btn" [class.btn-primary]="d === hoursDays" [class.btn-outline-primary]="d !== hoursDays" (click)="setHoursDays(d)">
+                {{ d }} days
+              </button>
+            }
+          </div>
+          @if (hoursMarkets.length) {
+            <select class="form-select form-select-sm w-auto" aria-label="Market" (change)="setHoursMarket($any($event.target).value)">
+              <option value="" [selected]="!hoursMarket">All markets</option>
+              @for (m of hoursMarkets; track m) {
+                <option [value]="m" [selected]="m === hoursMarket">{{ m }}</option>
+              }
+            </select>
+          }
+        </div>
+      </div>
+
+      @switch (hoursState) {
+        @case ('loading') { <p class="text-body-secondary mb-0" role="status">Loading…</p> }
+        @case ('error') { <p class="text-danger mb-0" role="alert">Could not load trading times. Please try again later.</p> }
+        @case ('empty') { <p class="text-body-secondary mb-0">No orders in this period.</p> }
+        @case ('ready') {
+          <div class="chart-wrapper">
+            <canvas baseChart type="bar" [data]="hoursChartData" [options]="hoursChartOptions"></canvas>
+          </div>
+        }
+      }
+    </section>
+  </div>
+</main>
+
+<app-footer></app-footer>
