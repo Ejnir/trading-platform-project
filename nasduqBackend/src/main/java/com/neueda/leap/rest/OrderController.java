@@ -2,6 +2,7 @@ package com.neueda.leap.rest;
 
 import com.neueda.leap.DTOs.OrderCreateRequest;
 import com.neueda.leap.DTOs.OrderResponse;
+import com.neueda.leap.entity.Investor;
 import com.neueda.leap.entity.Order;
 import com.neueda.leap.entity.OrderEvent;
 import jakarta.validation.Valid;
@@ -34,7 +35,7 @@ public class OrderController {
 
     @GetMapping
     public List<OrderResponse> getOrdersByAccountId(@PathVariable("accountId") UUID accountId) {
-        requireOwnedAccount(accountId);
+        accountService.getOwnedAccount(accountId, currentUserProvider.getCurrentUserId(), Investor.class);
         List<Order> orders = orderService.findByAccountAccountId(accountId).toList();
         Map<UUID, List<StatusChange>> history = historyService.historyByOrder(
                 orders.stream().map(Order::getOrderId).toList());

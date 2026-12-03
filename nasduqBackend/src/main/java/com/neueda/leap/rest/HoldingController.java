@@ -1,6 +1,7 @@
 package com.neueda.leap.rest;
 
 import com.neueda.leap.DTOs.HoldingResponse;
+import com.neueda.leap.entity.Investor;
 import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.HoldingService;
@@ -20,7 +21,7 @@ public class HoldingController {
 
     @GetMapping
     public List<HoldingResponse> getHoldingsByAccountId(@PathVariable("accountId") UUID accountId) {
-        accountService.getOwnedAccount(accountId, currentUserProvider.getCurrentUserId());
+        accountService.getOwnedAccount(accountId, currentUserProvider.getCurrentUserId(), Investor.class);
         return holdingService.getHoldingsByAccountId(accountId).map(HoldingResponse::from).toList();
     }
 

@@ -1,6 +1,7 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, finalize, shareReplay, switchMap, tap } from 'rxjs';
+import { landingPathFor } from './access';
 import { LoginDto } from './login/login.dto';
 
 interface LoginResponse {
@@ -53,9 +54,10 @@ export class AuthService {
   readonly sessionExpired = signal(false);
   readonly accounts = signal<UserAccount[]>([]);
   readonly selectedAccountId = signal<string | null>(null);
-  readonly isInvestor = computed(
-    () => this.accounts().find((a) => a.accountId === this.selectedAccountId())?.role === 'INVESTOR',
+  readonly selectedRole = computed(
+    () => this.accounts().find((a) => a.accountId === this.selectedAccountId())?.role ?? null,
   );
+  readonly isInvestor = computed(() => this.selectedRole() === 'INVESTOR');
 
   constructor() {
     const session = this.readSession();
@@ -100,6 +102,10 @@ export class AuthService {
       shareReplay({ bufferSize: 1, refCount: false }),
     );
     return this.refreshing;
+  }
+
+  landingPath(): string {
+    return landingPathFor(this.selectedRole());
   }
 
   // Milliseconds since the current token was issued, or null when logged out.

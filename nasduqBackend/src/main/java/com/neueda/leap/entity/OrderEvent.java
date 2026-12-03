@@ -90,6 +90,16 @@ public class OrderEvent {
     @Transient
     private List<StatusChange> statusHistory;
 
+    @JsonProperty("accountId")
+    public UUID getAccountId() {
+        return account == null ? null : account.getAccountId();
+    }
+
+    @JsonProperty("accountName")
+    public String getAccountName() {
+        return account == null ? null : account.getAccountName();
+    }
+
     @JsonProperty("instrumentSymbol")
     public String getInstrumentSymbol() {
         return instrument == null ? null : instrument.getSymbol();

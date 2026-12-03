@@ -1,6 +1,7 @@
 package com.neueda.leap.service;
 
 import com.neueda.leap.entity.Account;
+import com.neueda.leap.entity.Analyst;
 import com.neueda.leap.entity.Investor;
 import com.neueda.leap.entity.User;
 import com.neueda.leap.enums.AccountStatus;
@@ -15,6 +16,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
@@ -58,6 +60,31 @@ public class AccountServiceTest {
 
         assertEquals(account, accountService.getOwnedAccount(ACCOUNT, USER));
         assertThrows(ResponseStatusException.class, () -> accountService.getOwnedAccount(WRONG_ACCOUNT, USER));
+    }
+
+    @Test
+    void testGetOwnedAccountOfRequiredTypeReturnsIt() {
+        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+
+        assertSame(account, accountService.getOwnedAccount(ACCOUNT, USER, Investor.class));
+    }
+
+    @Test
+    void testGetOwnedAccountOfWrongTypeIsForbidden() {
+        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> accountService.getOwnedAccount(ACCOUNT, USER, Analyst.class));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+    }
+
+    @Test
+    void testGetOwnedAccountOfTypeStillHidesOtherUsersAccounts() {
+        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> accountService.getOwnedAccount(ACCOUNT, WRONG_USER, Investor.class));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
     @Test

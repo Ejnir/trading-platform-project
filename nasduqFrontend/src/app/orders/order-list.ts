@@ -2,7 +2,7 @@ import { DatePipe, formatDate } from '@angular/common';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, LOCALE_ID, OnDestroy, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin, TimeoutError, timeout } from 'rxjs';
+import { forkJoin, of, TimeoutError, timeout } from 'rxjs';
 import { BACKGROUND_REQUEST } from '../auth/auth.interceptor';
 import { AuthService, UserAccount } from '../auth/auth.service';
 import { Footer } from '../footer/footer';
@@ -40,6 +40,7 @@ interface OrderEventRow {
   side: 'BUY' | 'SELL';
   quantity: number;
   statusHistory?: StatusChange[] | null;
+  accountName?: string | null;
 }
 
 @Component({
@@ -60,6 +61,11 @@ export class OrderList implements OnDestroy {
 
   get selectedAccount(): UserAccount | undefined {
     return this.auth.accounts().find((account) => account.accountId === this.auth.selectedAccountId());
+  }
+
+  // Trading head accounts see every account's order history instead of placing and cancelling their own orders.
+  get isTradingHead(): boolean {
+    return this.selectedAccount?.role === 'TRADING_HEAD';
   }
 
   orders: OrderRow[] = [];
@@ -190,7 +196,7 @@ export class OrderList implements OnDestroy {
     }
     const context = new HttpContext().set(BACKGROUND_REQUEST, silent);
     forkJoin({
-      orders: this.http.get<OrderRow[]>(`/accounts/${id}/orders`, { context }),
+      orders: this.isTradingHead ? of<OrderRow[]>([]) : this.http.get<OrderRow[]>(`/accounts/${id}/orders`, { context }),
       events: this.http.get<OrderEventRow[]>('/order-events', { params: { accountId: id }, context }),
     })
       .pipe(timeout({ first: 30000 }))

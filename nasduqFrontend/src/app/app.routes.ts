@@ -1,20 +1,22 @@
 import { Routes } from '@angular/router';
 import { Home } from './Home/home';
-import { authGuard, guestGuard, hasAccountGuard, investorGuard } from './auth/auth.guard';
+import { PAGE_ROLES } from './auth/access';
+import { authGuard, guestGuard, hasAccountGuard, roleGuard } from './auth/auth.guard';
 
 const protectedRoutes: Routes = [
     {
         path: "dashboard",
+        canActivate: [roleGuard(PAGE_ROLES.dashboard)],
         component: Home
     },
     {
         path: "orders",
-        canActivate: [investorGuard],
+        canActivate: [roleGuard(PAGE_ROLES.orders)],
         loadComponent: () => import('./orders/order-list').then((m) => m.OrderList)
     },
     {
         path: "orders/new",
-        canActivate: [investorGuard],
+        canActivate: [roleGuard(PAGE_ROLES.newOrder)],
         loadComponent: () => import('./orders/orders').then((m) => m.Orders)
     },
     {
@@ -23,19 +25,22 @@ const protectedRoutes: Routes = [
     },
     {
         path: "holdings",
-        canActivate: [investorGuard],
+        canActivate: [roleGuard(PAGE_ROLES.holdings)],
         loadComponent: () => import('./holdings/holdings').then((m) => m.Holdings)
     },
     {
         path: "insights",
+        canActivate: [roleGuard(PAGE_ROLES.insights)],
         loadComponent: () => import('./insights/insights').then((m) => m.Insights)
     },
     {
         path: "deposit",
+        canActivate: [roleGuard(PAGE_ROLES.deposit)],
         loadComponent: () => import('./deposit/deposit').then((m) => m.Deposit)
     },
     {
         path: "instruments",
+        canActivate: [roleGuard(PAGE_ROLES.instruments)],
         loadComponent: () => import('./instruments/instruments').then((m) => m.Instruments)
     },
     {
@@ -44,6 +49,7 @@ const protectedRoutes: Routes = [
     },
     {
         path: "news",
+        canActivate: [roleGuard(PAGE_ROLES.news)],
         loadComponent: () => import('./news/news').then((m) => m.News)
     },
     {
