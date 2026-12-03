@@ -1,14 +1,20 @@
 package com.neueda.leap.service;
 
 import com.neueda.leap.entity.Account;
+import com.neueda.leap.entity.CashMovement;
+import com.neueda.leap.entity.Investor;
+import com.neueda.leap.enums.AccountStatus;
 import com.neueda.leap.entity.User;
 import com.neueda.leap.repo.AccountRepo;
+import com.neueda.leap.repo.CashMovementRepo;
 import com.neueda.leap.repo.UserRepo;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 import java.util.stream.Stream;
 
@@ -18,6 +24,8 @@ public class AccountService {
     private final AccountRepo accountRepo;
 
     private final UserRepo userRepo;
+
+    private final CashMovementRepo cashMovementRepo;
 
     public Stream<Account> getAccountsForUser(UUID userId) {
         return accountRepo.findByUserUserId(userId).stream();
@@ -35,6 +43,30 @@ public class AccountService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found: " + accountId);
         }
         return account;
+    }
+
+    @Transactional
+    public Investor deposit(UUID accountId, UUID userId, BigDecimal amount) {
+        // Lock the row so concurrent deposits and orders don't overwrite each other's balance
+        Account account = accountRepo.findByIdForUpdate(accountId)
+                .filter(a -> a.getUser().getUserId().equals(userId))
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found: " + accountId));
+        if (!(account instanceof Investor investor)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only investor accounts can receive deposits.");
+        }
+        if (investor.getAccountStatus() != AccountStatus.ACTIVE) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "Account is not active.");
+        }
+        BigDecimal current = investor.getCashBalance() == null ? BigDecimal.ZERO : investor.getCashBalance();
+        investor.setCashBalance(current.add(amount));
+        Investor saved = accountRepo.save(investor);
+
+        CashMovement movement = new CashMovement();
+        movement.setAccount(saved);
+        movement.setMovementType("DEPOSIT");
+        movement.setAmount(amount);
+        cashMovementRepo.save(movement);
+        return saved;
     }
 
     public Account addAccount(Account account, UUID currentUserId) {

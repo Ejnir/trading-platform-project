@@ -1,7 +1,7 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { provideRouter } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
 import { Orders } from './orders';
 
@@ -126,6 +126,43 @@ describe('Orders', () => {
     httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, marketId, quantity: 3 }]);
   });
 
+  const placeBuyOrder = () => {
+    component.onInstrumentSelected({ instrumentId, marketId });
+    httpTesting.expectOne(`/markets/${marketId}/instruments/${instrumentId}/price`).flush({ price: 10, currency: 'USD', asOf: null });
+    component.side = 'BUY';
+    component.quantity = 1;
+    component.placeOrder();
+    httpTesting.expectOne(`/accounts/${accountId}/orders`).flush({
+      orderId: 'e0a80123-4567-489a-8abc-1234567890ab',
+      accountId,
+      instrumentId,
+      side: 'BUY',
+      quantity: 1,
+      status: 'FILLED',
+      tradeDate: '2026-11-17T00:00:00Z',
+    });
+    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 990, buyingPower: 990 });
+    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([]);
+  };
+
+  it('sets the order market as the default when none is selected', () => {
+    component.defaultMarketId = '';
+
+    placeBuyOrder();
+
+    const request = httpTesting.expectOne('/auth/settings');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ defaultCurrency: 'USD', defaultMarketId: marketId });
+    request.flush({ defaultCurrency: 'USD', defaultMarketId: marketId });
+    expect(component.defaultMarketId).toBe(marketId);
+  });
+
+  it('keeps an existing default market when placing an order', () => {
+    placeBuyOrder();
+
+    expect(component.defaultMarketId).toBe(marketId);
+  });
+
   it('does not show sell validation before an instrument is selected', () => {
     component.side = 'SELL';
     fixture.detectChanges();
@@ -156,47 +193,5 @@ describe('Orders', () => {
     const submit = fixture.nativeElement.querySelector('.submit-button') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
     expect(fixture.nativeElement.querySelector('.order-action-panel .text-danger')?.textContent).toContain('You have 5 units available to sell');
-  });
-});
-
-describe('Orders opened from holdings', () => {
-  const accountId = 'c0a80123-4567-489a-8abc-1234567890ab';
-  const instrumentId = 'd0a80123-4567-489a-8abc-1234567890ab';
-  const marketId = 'a0a80123-4567-489a-8abc-1234567890ab';
-
-  it('preselects the instrument and side from the query params', async () => {
-    await TestBed.configureTestingModule({
-      imports: [Orders],
-      providers: [
-        provideHttpClient(),
-        provideHttpClientTesting(),
-        provideRouter([]),
-        {
-          provide: ActivatedRoute,
-          useValue: {
-            snapshot: { queryParamMap: convertToParamMap({ instrumentId, marketId, side: 'SELL', symbol: 'AAPL', companyName: 'Apple Inc.', assetClass: 'STOCK', exchangeName: 'NASDAQ' }) },
-          },
-        },
-      ],
-    }).compileComponents();
-    const httpTesting = TestBed.inject(HttpTestingController);
-    const auth = TestBed.inject(AuthService);
-    auth.accounts.set([{ accountId, accountName: 'Demo Investor', role: 'INVESTOR', status: 'ACTIVE' }]);
-    auth.selectedAccountId.set(accountId);
-
-    const fixture = TestBed.createComponent(Orders);
-    fixture.detectChanges();
-    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 1000 });
-    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([]);
-    httpTesting.expectOne(`/markets/${marketId}/instruments/${instrumentId}/price`).flush({ price: 10, currency: 'USD', asOf: null });
-    httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: null });
-    fixture.detectChanges();
-    httpTesting.expectOne('/markets').flush([]);
-    fixture.detectChanges();
-
-    expect(fixture.componentInstance.side).toBe('SELL');
-    expect(fixture.componentInstance.instrumentId).toBe(instrumentId);
-    expect((fixture.nativeElement.querySelector('.instrument-symbol') as HTMLElement).textContent).toBe('AAPL');
-    httpTesting.verify();
   });
 });

@@ -35,6 +35,8 @@ public class PriceServiceTest {
     private GlideClient valkey;
     @Mock
     private DataRetrievalService dataRetrievalService;
+    @Mock
+    private PopularSymbolProvider popularSymbolProvider;
 
     private ObjectMapper objectMapper;
     private PriceService priceService;
@@ -42,7 +44,7 @@ public class PriceServiceTest {
     @BeforeEach
     void setUp() {
         objectMapper = new ObjectMapper().findAndRegisterModules();
-        priceService = new PriceService(valkey, dataRetrievalService, 300, objectMapper);
+        priceService = new PriceService(valkey, dataRetrievalService, 300, objectMapper, popularSymbolProvider, true);
     }
 
     private Quote quote(String symbol, Instant asOf) {
@@ -86,7 +88,8 @@ public class PriceServiceTest {
     @Test
     void testGetStockInfoFreshCacheSkipsApi() throws Exception {
         Quote cached = quote("AAPL", Instant.now());
-        when(valkey.get("AAPL")).thenReturn(CompletableFuture.completedFuture(objectMapper.writeValueAsString(cached)));
+        when(valkey.mget(any(String[].class))).thenReturn(CompletableFuture.completedFuture(
+            new String[] {objectMapper.writeValueAsString(cached)}));
 
         Map<String, Quote> quotes = priceService.getStockInfo(
                 new String[] {"AAPL"}, Region.US, AssetClass.EQUITY, Currency.USD);
@@ -98,7 +101,8 @@ public class PriceServiceTest {
     @Test
     void testGetStockInfoStaleCacheFetchesFromApi() throws Exception {
         Quote stale = quote("AAPL", Instant.now().minusSeconds(3600));
-        when(valkey.get("AAPL")).thenReturn(CompletableFuture.completedFuture(objectMapper.writeValueAsString(stale)));
+        when(valkey.mget(any(String[].class))).thenReturn(CompletableFuture.completedFuture(
+            new String[] {objectMapper.writeValueAsString(stale)}));
         String apiJson = "{\"data\":{\"quotes\":[{\"symbol\":\"AAPL\",\"quote\":"
                 + objectMapper.writeValueAsString(quote("AAPL", Instant.now())) + "}]}}";
         when(dataRetrievalService.getItems(any())).thenReturn(apiJson);
@@ -123,7 +127,8 @@ public class PriceServiceTest {
         instrument.setAssetClass(AssetClass.EQUITY);
         instrument.setCurrency(Currency.USD);
         Quote cached = quote("AAPL", Instant.now());
-        when(valkey.get("AAPL")).thenReturn(CompletableFuture.completedFuture(objectMapper.writeValueAsString(cached)));
+        when(valkey.mget(any(String[].class))).thenReturn(CompletableFuture.completedFuture(
+            new String[] {objectMapper.writeValueAsString(cached)}));
 
         assertEquals(cached, priceService.getInstrumentQuote(instrument));
     }

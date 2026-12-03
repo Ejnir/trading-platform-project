@@ -1,0 +1,6 @@
+fastapi==0.115.6
+uvicorn==0.34.0
+pandas>=2.2
+matplotlib>=3.9
+SQLAlchemy>=2.0
+psycopg[binary]>=3.2

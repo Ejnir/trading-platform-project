@@ -15,6 +15,7 @@ export class CreateAccount {
   private auth = inject(AuthService);
 
   accountName = '';
+  role: 'INVESTOR' | 'ANALYST' = 'INVESTOR';
   error = signal('');
   submitting = signal(false);
 
@@ -33,7 +34,7 @@ export class CreateAccount {
 
     this.error.set('');
     this.submitting.set(true);
-    this.auth.createAccount(this.accountName.trim()).subscribe({
+    this.auth.createAccount(this.accountName.trim(), this.role).subscribe({
       next: () => this.router.navigate(['/dashboard']),
       error: (err: HttpErrorResponse) => {
         this.submitting.set(false);

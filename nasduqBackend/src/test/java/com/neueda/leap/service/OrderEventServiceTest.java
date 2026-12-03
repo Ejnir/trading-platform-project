@@ -2,6 +2,10 @@ package com.neueda.leap.service;
 
 import com.neueda.leap.entity.OrderEvent;
 import com.neueda.leap.repo.OrderEventRepo;
+import com.neueda.leap.repo.OrderStatusHistoryRepo;
+import com.neueda.leap.entity.OrderStatusHistory;
+import com.neueda.leap.enums.OrderStatus;
+import java.time.Instant;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -21,6 +25,8 @@ public class OrderEventServiceTest {
 
     @Mock
     private OrderEventRepo orderEventRepo;
+    @Mock
+    private OrderStatusHistoryRepo historyRepo;
 
     private List<OrderEvent> events;
     private OrderEventService orderEventService;
@@ -28,7 +34,7 @@ public class OrderEventServiceTest {
     @BeforeEach
     void setUp() {
         events = List.of(new OrderEvent(), new OrderEvent());
-        orderEventService = new OrderEventService(orderEventRepo);
+        orderEventService = new OrderEventService(orderEventRepo, new OrderStatusHistoryService(historyRepo));
     }
 
     @Test
@@ -43,5 +49,31 @@ public class OrderEventServiceTest {
         when(orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(ACCOUNT)).thenReturn(events);
 
         assertEquals(events, orderEventService.getOrderEventsByAccountId(ACCOUNT));
+    }
+
+    @Test
+    void testEventsCarryStatusHistory() {
+        UUID orderId = new UUID(1, 2);
+        Instant submitted = Instant.parse("2026-01-01T00:00:00Z");
+        Instant filled = Instant.parse("2026-01-01T00:00:30Z");
+        OrderEvent event = new OrderEvent();
+        event.setOrderId(orderId);
+        when(orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(ACCOUNT)).thenReturn(List.of(event));
+        when(historyRepo.findByOrderIdInOrderByChangedAtAsc(List.of(orderId))).thenReturn(List.of(
+                new OrderStatusHistory(orderId, OrderStatus.SUBMITTED, submitted),
+                new OrderStatusHistory(orderId, OrderStatus.FILLED, filled)));
+
+        OrderEvent result = orderEventService.getOrderEventsByAccountId(ACCOUNT).get(0);
+
+        assertEquals(2, result.getStatusHistory().size());
+        assertEquals(OrderStatus.SUBMITTED, result.getStatusHistory().get(0).status());
+        assertEquals(filled, result.getStatusHistory().get(1).changedAt());
+    }
+
+    @Test
+    void testLegacyEventsWithoutOrderIdHaveNoHistory() {
+        when(orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(ACCOUNT)).thenReturn(events);
+
+        assertEquals(null, orderEventService.getOrderEventsByAccountId(ACCOUNT).get(0).getStatusHistory());
     }
 }

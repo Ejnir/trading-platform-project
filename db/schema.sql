@@ -9,7 +9,10 @@ CREATE TABLE users (
 CREATE TABLE user_settings (
 	user_id UUID PRIMARY KEY REFERENCES users(user_id),
 	default_currency VARCHAR NOT NULL CHECK (default_currency IN ('USD', 'GBP', 'INR')),
-	default_market_id UUID
+	default_market_id UUID,
+	jumpscares BOOLEAN NOT NULL DEFAULT FALSE,
+	volume INTEGER NOT NULL DEFAULT 80 CHECK (volume BETWEEN 0 AND 100),
+	muted BOOLEAN NOT NULL DEFAULT FALSE
 );
 CREATE TABLE login_attempts (
 	attempt_key VARCHAR(64) PRIMARY KEY,
@@ -78,17 +81,9 @@ CREATE TABLE orders (
 	instrument_id UUID REFERENCES instruments(instrument_id) NOT NULL, 
 	side VARCHAR CHECK (side IN ('BUY', 'SELL', 'UNKNOWN')) NOT NULL, 
 	quantity INT NOT NULL,
-	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL,
+	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'PARTIALLY_FILLED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL,
 	trade_date TIMESTAMPTZ NOT NULL
 
-);
-
-CREATE TABLE cash_movements (
-	movement_id UUID PRIMARY KEY, 
-	account_id UUID REFERENCES accounts(account_id) NOT NULL,
-	movement_type VARCHAR NOT NULL, 
-    amount NUMERIC NOT NULL,
-	order_id UUID REFERENCES orders(order_id) UNIQUE NOT NULL
 );
 
 CREATE TABLE news_articles (
@@ -109,7 +104,25 @@ CREATE TABLE order_events(
 	instrument_id UUID REFERENCES instruments(instrument_id) NOT NULL,
 	quantity INT NOT NULL, 
 	side VARCHAR CHECK (side IN ('BUY', 'SELL', 'UNKNOWN')) NOT NULL, 
-	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL
+	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'PARTIALLY_FILLED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL,
+	order_id UUID
+);
+
+-- No FK on order_id: the orders row is deleted once the order reaches a final state.
+CREATE TABLE order_status_history (
+	history_id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+	order_id UUID NOT NULL,
+	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'PARTIALLY_FILLED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL,
+	changed_at TIMESTAMPTZ NOT NULL
+);
+CREATE INDEX idx_order_status_history_order ON order_status_history(order_id);
+
+CREATE TABLE cash_movements (
+	movement_id UUID PRIMARY KEY, 
+	account_id UUID REFERENCES accounts(account_id) NOT NULL,
+	movement_type VARCHAR NOT NULL, 
+    amount NUMERIC NOT NULL,
+	order_event_id UUID REFERENCES order_events(event_id) UNIQUE
 );
 
 

@@ -9,6 +9,8 @@ import com.neueda.leap.repo.OrderRepo;
 import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.OrderService;
+import com.neueda.leap.service.OrderStatusHistoryService;
+import com.neueda.leap.DTOs.StatusChange;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -17,6 +19,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -27,12 +30,17 @@ public class OrderController {
     private final OrderService orderService;
     private final AccountService accountService;
     private final CurrentUserProvider currentUserProvider;
+    private final OrderStatusHistoryService historyService;
 
     @GetMapping
     public List<OrderResponse> getOrdersByAccountId(@PathVariable("accountId") UUID accountId) {
         requireOwnedAccount(accountId);
-        return orderService.findByAccountAccountId(accountId)
-                .map(order -> OrderResponse.from(order, orderService.getUnitPrice(order.getInstrument())))
+        List<Order> orders = orderService.findByAccountAccountId(accountId).toList();
+        Map<UUID, List<StatusChange>> history = historyService.historyByOrder(
+                orders.stream().map(Order::getOrderId).toList());
+        return orders.stream()
+                .map(order -> OrderResponse.from(order, orderService.getUnitPrice(order.getInstrument()),
+                        history.getOrDefault(order.getOrderId(), List.of())))
                 .toList();
     }
 

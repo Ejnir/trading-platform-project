@@ -6,6 +6,7 @@ import com.neueda.leap.enums.Side;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 public record OrderResponse(
@@ -17,13 +18,14 @@ public record OrderResponse(
         int quantity,
         OrderStatus status,
         Instant tradeDate,
-        BigDecimal price
+        BigDecimal price,
+        List<StatusChange> statusHistory
 ) {
     public static OrderResponse from(Order order) {
-        return from(order, null);
+        return from(order, null, List.of());
     }
 
-    public static OrderResponse from(Order order, BigDecimal price) {
+    public static OrderResponse from(Order order, BigDecimal price, List<StatusChange> statusHistory) {
         return new OrderResponse(
                 order.getOrderId(),
                 order.getAccount().getAccountId(),
@@ -33,7 +35,8 @@ public record OrderResponse(
                 order.getQuantity(),
                 order.getStatus(),
                 order.getTradeDate(),
-                price
+                price,
+                statusHistory
         );
     }
 }

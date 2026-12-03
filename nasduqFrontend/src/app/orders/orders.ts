@@ -5,7 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { TimeoutError, timeout } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
 import { ActivatedRoute, RouterLink } from '@angular/router';
-import { InstrumentPicker, TradableInstrument } from '../instrument-picker/instrument-picker';
+import { InstrumentPicker } from '../instrument-picker/instrument-picker';
 
 type OrderSide = 'BUY' | 'SELL';
 
@@ -47,6 +47,8 @@ export class Orders implements OnInit {
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
+  readonly requestedMarketId = this.route.snapshot.queryParamMap.get('marketId') ?? '';
+  readonly requestedInstrumentId = this.route.snapshot.queryParamMap.get('instrumentId') ?? '';
   private readonly requestTimeoutMs = 30000;
   private readonly uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -59,7 +61,6 @@ export class Orders implements OnInit {
   }
 
   instrumentId = '';
-  initialInstrument: TradableInstrument | null = null;
   instrumentMarketId = '';
   side: OrderSide = 'BUY';
   quantity = 1;
@@ -138,7 +139,6 @@ export class Orders implements OnInit {
   }
 
   ngOnInit(): void {
-    this.applyRoutePreselection();
     this.auth.getSettings().subscribe({
       next: (settings) => {
         this.defaultMarketId = settings.defaultMarketId ?? '';
@@ -151,30 +151,6 @@ export class Orders implements OnInit {
         this.cdr.markForCheck();
       },
     });
-  }
-
-  // Holdings links here with the instrument and side already chosen.
-  private applyRoutePreselection(): void {
-    const params = this.route.snapshot.queryParamMap;
-    const instrumentId = params.get('instrumentId')?.trim() ?? '';
-    const marketId = params.get('marketId')?.trim() ?? '';
-    if (!this.uuidPattern.test(instrumentId) || !this.uuidPattern.test(marketId)) {
-      return;
-    }
-    const side = params.get('side');
-    if (side === 'BUY' || side === 'SELL') {
-      this.side = side;
-    }
-    this.initialInstrument = {
-      instrumentId,
-      symbol: params.get('symbol') ?? '',
-      exchangeName: params.get('exchangeName') ?? '',
-      companyName: params.get('companyName'),
-      assetClass: params.get('assetClass') ?? '',
-      currency: '',
-      latestPrice: null,
-    };
-    this.onInstrumentSelected({ instrumentId, marketId });
   }
 
   placeOrder(): void {
@@ -209,6 +185,7 @@ export class Orders implements OnInit {
         next: (order) => {
           this.placedOrder = order;
           this.placingOrder = false;
+          this.setDefaultMarketIfUnset();
           this.loadAccountSnapshot(this.accountId);
           this.cdr.markForCheck();
         },
@@ -264,6 +241,19 @@ export class Orders implements OnInit {
           this.cdr.markForCheck();
         },
       });
+  }
+
+  private setDefaultMarketIfUnset(): void {
+    if (!this.settingsLoaded || this.defaultMarketId || !this.instrumentMarketId) {
+      return;
+    }
+    const marketId = this.instrumentMarketId;
+    this.auth.updateSettings({ defaultCurrency: this.defaultCurrency, defaultMarketId: marketId }).subscribe({
+      next: () => {
+        this.defaultMarketId = marketId;
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   private loadAccountSnapshot(accountId: string): void {

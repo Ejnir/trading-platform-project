@@ -90,6 +90,28 @@ class AccountControllerTest {
     }
 
     @Test
+    void testDeposit() throws Exception {
+        account.setCashBalance(new java.math.BigDecimal("125.50"));
+        when(accountService.deposit(ACCOUNT, USER, new java.math.BigDecimal("25.50"))).thenReturn(account);
+
+        mockMvc.perform(post("/accounts/" + ACCOUNT + "/deposits")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"amount\":25.50}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.cashBalance").value(125.50));
+    }
+
+    @Test
+    void testDepositRejectsInvalidAmounts() throws Exception {
+        for (String body : new String[] {"{}", "{\"amount\":0}", "{\"amount\":-5}", "{\"amount\":1.005}"}) {
+            mockMvc.perform(post("/accounts/" + ACCOUNT + "/deposits")
+                            .contentType(MediaType.APPLICATION_JSON)
+                            .content(body))
+                    .andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
     void testAddAnalystAccountIsForbidden() throws Exception {
         mockMvc.perform(post("/accounts")
                         .contentType(MediaType.APPLICATION_JSON)

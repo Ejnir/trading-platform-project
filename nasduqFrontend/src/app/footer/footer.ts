@@ -1,5 +1,6 @@
-import { Component } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NewsService } from '../news/news.service';
 
 @Component({
   imports: [RouterLink],
@@ -8,10 +9,22 @@ import { RouterLink } from '@angular/router';
   templateUrl: './footer.html',
 })
 export class Footer {
-  readonly stories = [
-    { title: 'Markets open higher', summary: 'Investors weigh upcoming earnings reports.' },
-    { title: 'Tech leads the gains', summary: 'Energy stocks lag behind the broader market.' },
-    { title: 'Rates held steady', summary: 'Central bank signals no change next quarter.' },
-    { title: 'Oil prices slip', summary: 'Supply concerns ease as inventories build.' },
-  ];
+  private readonly news = inject(NewsService);
+
+  readonly stories = computed(() => this.news.articles().slice(0, 15));
+  readonly error = this.news.error;
+  readonly loading = this.news.loading;
+  // Longer lists scroll slower so the reading pace stays constant.
+  readonly duration = computed(() => `${Math.max(40, this.stories().length * 8)}s`);
+
+  constructor() {
+    this.news.load();
+  }
+
+  ago(unixSeconds: number): string {
+    const minutes = Math.max(0, Math.floor((Date.now() / 1000 - unixSeconds) / 60));
+    if (minutes < 60) return `${minutes}m ago`;
+    const hours = Math.floor(minutes / 60);
+    return hours < 24 ? `${hours}h ago` : `${Math.floor(hours / 24)}d ago`;
+  }
 }
