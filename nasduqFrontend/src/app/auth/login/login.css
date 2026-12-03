@@ -1,3 +1,32 @@
+/* Theme colours are variables so dark mode is one override instead of per-rule selectors. */
+:host {
+    --l-bg: radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.13), transparent 28rem), #f6f8f5;
+    --l-card-bg: #fff;
+    --l-border: #e8ede7;
+    --l-eyebrow: #2d6a20;
+    --l-head: #1b2b1d;
+    --l-muted: #566259;
+    --l-field: #dce5dc;
+    --l-input-c: #1d2b20;
+    --l-warn: #b02a37;
+    --l-err-c: #842029;
+    --l-err-bg: #f8d7da;
+}
+
+:host-context([data-bs-theme="dark"]) {
+    --l-bg: radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.08), transparent 28rem), var(--bs-body-bg);
+    --l-card-bg: var(--bs-body-bg);
+    --l-border: var(--bs-border-color);
+    --l-eyebrow: #8bdb7c;
+    --l-head: var(--bs-body-color);
+    --l-muted: var(--bs-secondary-color);
+    --l-field: var(--bs-border-color);
+    --l-input-c: var(--bs-body-color);
+    --l-warn: #ea868f;
+    --l-err-c: #ea868f;
+    --l-err-bg: rgba(220, 53, 69, 0.15);
+}
+
 .login-container {
     display: flex;
     justify-content: center;
@@ -5,24 +34,22 @@
     min-height: calc(100vh - 86px);
     min-height: calc(100dvh - 86px);
     padding: 1.5rem;
-    background:
-        radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.13), transparent 28rem),
-        #f6f8f5;
+    background: var(--l-bg);
 }
 
 .login-card {
     width: 100%;
     max-width: 420px;
     padding: clamp(1.5rem, 3vw, 2rem);
-    background: #fff;
-    border: 1px solid #e8ede7;
+    background: var(--l-card-bg);
+    border: 1px solid var(--l-border);
     border-radius: 1.2rem;
     box-shadow: 0 14px 40px rgba(30, 55, 32, 0.055);
 }
 
 .eyebrow {
     margin: 0 0 0.5rem;
-    color: #2d6a20;
+    color: var(--l-eyebrow);
     font-size: 0.72rem;
     font-weight: 800;
     letter-spacing: 0.16em;
@@ -30,7 +57,7 @@
 
 .login-card h2 {
     margin: 0 0 0.4rem;
-    color: #17241a;
+    color: var(--l-head);
     font-size: 1.8rem;
     font-weight: 750;
     letter-spacing: -0.045em;
@@ -38,7 +65,7 @@
 
 .subtitle {
     margin: 0 0 1.6rem;
-    color: #566259;
+    color: var(--l-muted);
     line-height: 1.6;
 }
 
@@ -50,23 +77,21 @@
 
 .form-group label {
     margin-bottom: 0.45rem;
-    color: #26352a;
+    color: var(--l-head);
     font-size: 0.9rem;
     font-weight: 650;
 }
 
-.form-group input,
-.form-group select {
+.form-group input {
     padding: 0.65rem 0.85rem;
-    border: 1px solid #dce5dc;
+    border: 1px solid var(--l-field);
     border-radius: 0.75rem;
-    color: #1d2b20;
-    background: #fff;
+    color: var(--l-input-c);
+    background: var(--l-card-bg);
     font-size: 0.95rem;
 }
 
-.form-group input:focus,
-.form-group select:focus {
+.form-group input:focus {
     outline: none;
     border-color: #70a765;
     box-shadow: 0 0 0 0.22rem rgba(54, 135, 39, 0.13);
@@ -74,15 +99,15 @@
 
 .field-warning {
     margin-top: 0.35rem;
-    color: #b02a37;
+    color: var(--l-warn);
     font-size: 0.8rem;
 }
 
 .error {
     margin: 0 0 1rem;
     padding: 0.6rem 0.85rem;
-    color: #842029;
-    background: #f8d7da;
+    color: var(--l-err-c);
+    background: var(--l-err-bg);
     border-radius: 0.75rem;
     font-size: 0.88rem;
 }
@@ -117,55 +142,13 @@ button[type="submit"]:focus-visible {
 .switch-link {
     margin: 1.3rem 0 0;
     text-align: center;
-    color: #566259;
+    color: var(--l-muted);
     font-size: 0.88rem;
 }
 
 .switch-link a {
-    color: #2d6a20;
+    color: var(--l-eyebrow);
     font-weight: 650;
-}
-
-:host-context([data-bs-theme="dark"]) .login-container {
-    background:
-        radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.08), transparent 28rem),
-        var(--bs-body-bg);
-}
-
-:host-context([data-bs-theme="dark"]) .login-card {
-    background: var(--bs-body-bg);
-    border-color: var(--bs-border-color);
-}
-
-:host-context([data-bs-theme="dark"]) .eyebrow,
-:host-context([data-bs-theme="dark"]) .switch-link a {
-    color: #8bdb7c;
-}
-
-:host-context([data-bs-theme="dark"]) .login-card h2,
-:host-context([data-bs-theme="dark"]) .form-group label {
-    color: var(--bs-body-color);
-}
-
-:host-context([data-bs-theme="dark"]) .subtitle,
-:host-context([data-bs-theme="dark"]) .switch-link {
-    color: var(--bs-secondary-color);
-}
-
-:host-context([data-bs-theme="dark"]) .form-group input,
-:host-context([data-bs-theme="dark"]) .form-group select {
-    background: var(--bs-body-bg);
-    border-color: var(--bs-border-color);
-    color: var(--bs-body-color);
-}
-
-:host-context([data-bs-theme="dark"]) .field-warning {
-    color: #ea868f;
-}
-
-:host-context([data-bs-theme="dark"]) .error {
-    color: #ea868f;
-    background: rgba(220, 53, 69, 0.15);
 }
 
 @media (max-height: 700px) {

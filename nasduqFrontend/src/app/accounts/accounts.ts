@@ -7,6 +7,7 @@ import { AuthService, UserAccount } from '../auth/auth.service';
 
 interface HoldingRow {
   instrumentId: string;
+  marketId: string;
   quantity: number;
 }
 
@@ -18,6 +19,11 @@ interface PriceRow {
 interface CurrencyTotal {
   currency: string;
   total: number;
+}
+
+interface AccountBalance {
+  state: 'loading' | 'ready' | 'error';
+  amount: number | null;
 }
 
 interface AccountValue {
@@ -39,12 +45,24 @@ export class Accounts implements OnInit {
   loading = true;
   loadError = false;
   values: Record<string, AccountValue> = {};
+  balances: Record<string, AccountBalance> = {};
+  currency = 'USD';
 
   ngOnInit(): void {
+    this.auth.getSettings().subscribe({
+      next: (settings) => {
+        this.currency = settings.defaultCurrency || 'USD';
+        this.cdr.markForCheck();
+      },
+      error: () => undefined,
+    });
     this.auth.fetchAccounts().subscribe({
       next: (accounts) => {
         this.loading = false;
-        accounts.filter((a) => a.role === 'INVESTOR').forEach((a) => this.loadValue(a));
+        accounts.filter((a) => a.role === 'INVESTOR').forEach((a) => {
+          this.loadBalance(a);
+          this.loadValue(a);
+        });
         this.cdr.markForCheck();
       },
       error: () => {
@@ -59,6 +77,20 @@ export class Accounts implements OnInit {
     this.auth.selectAccount(account.accountId);
   }
 
+  private loadBalance(account: UserAccount): void {
+    this.balances[account.accountId] = { state: 'loading', amount: null };
+    this.http.get<{ cashBalance: number | null }>(`/accounts/${encodeURIComponent(account.accountId)}`).subscribe({
+      next: (res) => {
+        this.balances[account.accountId] = { state: 'ready', amount: res.cashBalance ?? 0 };
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.balances[account.accountId] = { state: 'error', amount: null };
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
   private loadValue(account: UserAccount): void {
     this.values[account.accountId] = { state: 'loading', totals: [] };
     this.http
@@ -68,10 +100,11 @@ export class Accounts implements OnInit {
           if (holdings.length === 0) {
             return of<CurrencyTotal[]>([]);
           }
-          const ids = [...new Set(holdings.map((h) => h.instrumentId))];
-          return forkJoin(ids.map((id) => this.http.get<PriceRow>(`/instruments/${id}/price`))).pipe(
+          return forkJoin(holdings.map((holding) => this.http.get<PriceRow>(
+            `/markets/${encodeURIComponent(holding.marketId)}/instruments/${encodeURIComponent(holding.instrumentId)}/price`,
+          ))).pipe(
             map((prices) => {
-              const byId = new Map(ids.map((id, i) => [id, prices[i]]));
+              const byId = new Map(holdings.map((holding, i) => [holding.instrumentId, prices[i]]));
               const totals = new Map<string, number>();
               for (const h of holdings) {
                 const p = byId.get(h.instrumentId)!;

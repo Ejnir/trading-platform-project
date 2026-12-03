@@ -1,6 +1,6 @@
 import { Routes } from '@angular/router';
 import { Home } from './Home/home';
-import { authGuard, guestGuard, hasAccountGuard, investorGuard } from './auth/auth.guard';
+import { authGuard, guestGuard, hasAccountGuard } from './auth/auth.guard';
 
 const protectedRoutes: Routes = [
     {
@@ -9,12 +9,10 @@ const protectedRoutes: Routes = [
     },
     {
         path: "orders",
-        canActivate: [investorGuard],
         loadComponent: () => import('./orders/order-list').then((m) => m.OrderList)
     },
     {
         path: "orders/new",
-        canActivate: [investorGuard],
         loadComponent: () => import('./orders/orders').then((m) => m.Orders)
     },
     {
@@ -23,12 +21,27 @@ const protectedRoutes: Routes = [
     },
     {
         path: "holdings",
-        canActivate: [investorGuard],
         loadComponent: () => import('./holdings/holdings').then((m) => m.Holdings)
     },
     {
         path: "insights",
         loadComponent: () => import('./insights/insights').then((m) => m.Insights)
+    },
+    {
+        path: "deposit",
+        loadComponent: () => import('./deposit/deposit').then((m) => m.Deposit)
+    },
+    {
+        path: "instruments",
+        loadComponent: () => import('./instruments/instruments').then((m) => m.Instruments)
+    },
+    {
+        path: "markets",
+        loadComponent: () => import('./markets/markets').then((m) => m.Markets)
+    },
+    {
+        path: "news",
+        loadComponent: () => import('./news/news').then((m) => m.News)
     },
     {
         path: "profile",

@@ -79,7 +79,7 @@
 
 								<div class="mb-4">
 									@if (settingsLoaded) {
-										<app-instrument-picker [defaultMarketId]="defaultMarketId" (instrumentSelected)="onInstrumentSelected($event)" />
+										<app-instrument-picker [defaultMarketId]="requestedMarketId || defaultMarketId" [initialInstrumentId]="requestedInstrumentId" (instrumentSelected)="onInstrumentSelected($event)" />
 									}
 								</div>
 
@@ -113,10 +113,10 @@
 
 							<div class="col-12 col-lg-5">
 								<div class="order-action-panel">
-									<section class="mb-4 p-3 border rounded bg-body-tertiary" aria-label="Account balance and holdings">
+									<section class="mb-4 p-3 border rounded bg-body-tertiary" aria-label="Buying power and holdings">
 										<h4 class="h6 mb-3">Account snapshot</h4>
 										<div class="d-flex justify-content-between gap-3 mb-2">
-											<span class="text-body-secondary">Account balance</span>
+											<span class="text-body-secondary">Buying power</span>
 											<strong>
 												@if (accountBalanceLoading) { Loading… }
 												@else if (accountBalance !== null) { {{ accountBalance | currency: defaultCurrency }} }

@@ -29,8 +29,8 @@ describe('Orders', () => {
     fixture = TestBed.createComponent(Orders);
     component = fixture.componentInstance;
     fixture.detectChanges();
-    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 1000 });
-    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, quantity: 5 }]);
+    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 1000, buyingPower: 1000 });
+    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, marketId, quantity: 5 }]);
     httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: marketId });
     fixture.detectChanges();
     httpTesting.expectOne('/markets').flush([{ marketId, marketSymbol: 'US' }]);
@@ -73,8 +73,8 @@ describe('Orders', () => {
   });
 
   it('sends the order-create contract to the selected account', () => {
-    component.onInstrumentSelected(instrumentId);
-    const priceRequest = httpTesting.expectOne(`/instruments/${instrumentId}/price`);
+    component.onInstrumentSelected({ instrumentId, marketId });
+    const priceRequest = httpTesting.expectOne(`/markets/${marketId}/instruments/${instrumentId}/price`);
     expect(priceRequest.request.method).toBe('GET');
     priceRequest.flush({ price: 123.45, currency: 'USD', asOf: '2026-11-17T00:00:00Z' });
     expect(component.instrumentPrice?.price).toBe(123.45);
@@ -96,11 +96,13 @@ describe('Orders', () => {
       tradeDate: '2026-11-17T00:00:00Z',
     });
     expect(component.placedOrder?.status).toBe('FILLED');
+    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 629.65, buyingPower: 629.65 });
+    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, marketId, quantity: 8 }]);
   });
 
   it('sends a sell order to the selected account and reports execution', () => {
-    component.onInstrumentSelected(instrumentId);
-    httpTesting.expectOne(`/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
+    component.onInstrumentSelected({ instrumentId, marketId });
+    httpTesting.expectOne(`/markets/${marketId}/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
     component.side = 'SELL';
     component.quantity = 2;
 
@@ -120,6 +122,45 @@ describe('Orders', () => {
     });
     expect(component.placedOrder?.side).toBe('SELL');
     expect(component.placedOrder?.status).toBe('FILLED');
+    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 1246.9, buyingPower: 1246.9 });
+    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([{ instrumentId, marketId, quantity: 3 }]);
+  });
+
+  const placeBuyOrder = () => {
+    component.onInstrumentSelected({ instrumentId, marketId });
+    httpTesting.expectOne(`/markets/${marketId}/instruments/${instrumentId}/price`).flush({ price: 10, currency: 'USD', asOf: null });
+    component.side = 'BUY';
+    component.quantity = 1;
+    component.placeOrder();
+    httpTesting.expectOne(`/accounts/${accountId}/orders`).flush({
+      orderId: 'e0a80123-4567-489a-8abc-1234567890ab',
+      accountId,
+      instrumentId,
+      side: 'BUY',
+      quantity: 1,
+      status: 'FILLED',
+      tradeDate: '2026-11-17T00:00:00Z',
+    });
+    httpTesting.expectOne(`/accounts/${accountId}`).flush({ role: 'INVESTOR', cashBalance: 990, buyingPower: 990 });
+    httpTesting.expectOne(`/accounts/${accountId}/holdings`).flush([]);
+  };
+
+  it('sets the order market as the default when none is selected', () => {
+    component.defaultMarketId = '';
+
+    placeBuyOrder();
+
+    const request = httpTesting.expectOne('/auth/settings');
+    expect(request.request.method).toBe('PUT');
+    expect(request.request.body).toEqual({ defaultCurrency: 'USD', defaultMarketId: marketId });
+    request.flush({ defaultCurrency: 'USD', defaultMarketId: marketId });
+    expect(component.defaultMarketId).toBe(marketId);
+  });
+
+  it('keeps an existing default market when placing an order', () => {
+    placeBuyOrder();
+
+    expect(component.defaultMarketId).toBe(marketId);
   });
 
   it('does not show sell validation before an instrument is selected', () => {
@@ -131,20 +172,20 @@ describe('Orders', () => {
   });
 
   it('blocks a buy that exceeds the account balance with an explanation', () => {
-    component.onInstrumentSelected(instrumentId);
-    httpTesting.expectOne(`/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
+    component.onInstrumentSelected({ instrumentId, marketId });
+    httpTesting.expectOne(`/markets/${marketId}/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
     component.side = 'BUY';
     component.quantity = 9;
     fixture.detectChanges();
 
     const submit = fixture.nativeElement.querySelector('.submit-button') as HTMLButtonElement;
     expect(submit.disabled).toBe(true);
-    expect(fixture.nativeElement.querySelector('.order-action-panel .text-danger')?.textContent).toContain('above your account balance');
+    expect(fixture.nativeElement.querySelector('.order-action-panel .text-danger')?.textContent).toContain('above your buying power');
   });
 
   it('blocks a sell quantity above the units held with an explanation', () => {
-    component.onInstrumentSelected(instrumentId);
-    httpTesting.expectOne(`/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
+    component.onInstrumentSelected({ instrumentId, marketId });
+    httpTesting.expectOne(`/markets/${marketId}/instruments/${instrumentId}/price`).flush({ price: 123.45, currency: 'USD', asOf: null });
     component.side = 'SELL';
     component.quantity = 6;
     fixture.detectChanges();

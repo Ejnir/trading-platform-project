@@ -2,6 +2,7 @@ import { CanActivate, ExecutionContext, Injectable, UnauthorizedException } from
 import type { Request } from 'express';
 import { verify, type JwtPayload } from 'jsonwebtoken';
 import { getJwtSecret } from './jwt-secret';
+import { LoginService } from './login.service';
 
 export type AuthenticatedRequest = Request & { username?: string };
 
@@ -12,17 +13,20 @@ export const IDLE_TIMEOUT_SECONDS = 300;
 export class JwtAuthGuard implements CanActivate {
   protected readonly allowExpired: boolean = false;
 
-  canActivate(context: ExecutionContext): boolean {
+  constructor(private readonly loginService: LoginService) {}
+
+  async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<AuthenticatedRequest>();
     const authorization = request.header('authorization');
-    const match = authorization?.match(/^Bearer\s+(.+)$/i);
+    const token = authorization?.match(/^Bearer\s+(.+)$/i)?.[1];
 
-    if (!match) {
+    if (!token) {
       throw new UnauthorizedException('A bearer token is required.');
     }
 
+    let payload: JwtPayload;
     try {
-      const payload = verify(match[1], getJwtSecret(), {
+      payload = verify(token, getJwtSecret(), {
         algorithms: ['HS256'],
         ignoreExpiration: this.allowExpired,
       }) as JwtPayload;
@@ -33,11 +37,14 @@ export class JwtAuthGuard implements CanActivate {
         throw new UnauthorizedException('Session expired.');
       }
 
-      request.username = payload.sub;
-      return true;
     } catch {
       throw new UnauthorizedException('Invalid or expired access token.');
     }
+    if (typeof payload.sub !== 'string' || !(await this.loginService.isSessionCurrent(payload.sub, payload.ver))) {
+      throw new UnauthorizedException('Invalid or expired access token.');
+    }
+    request.username = payload.sub;
+    return true;
   }
 }
 

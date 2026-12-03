@@ -47,7 +47,7 @@ export class LoginController {
   }
 
   @Put('password')
-  @HttpCode(HttpStatus.NO_CONTENT)
+  @HttpCode(HttpStatus.OK)
   @UseGuards(JwtAuthGuard)
   changePassword(@Req() request: AuthenticatedRequest, @Body() body: ChangePasswordDto) {
     return this.loginService.changePassword(request.username!, body.currentPassword, body.newPassword);
@@ -76,4 +76,5 @@ export class LoginController {
   createAccount(@Req() request: AuthenticatedRequest, @Body() body: CreateAccountDto) {
     return this.loginService.createAccount(request.username!, body.accountName, body.role);
   }
+
 }

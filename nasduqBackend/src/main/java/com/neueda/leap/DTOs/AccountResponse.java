@@ -16,16 +16,22 @@ public record AccountResponse(
         AccountStatus accountStatus,
         String role,
         UUID userId,
-        BigDecimal cashBalance
+        BigDecimal cashBalance,
+        BigDecimal buyingPower
 ) {
     public static AccountResponse from(Account account) {
+        return from(account, account instanceof Investor investor ? investor.getCashBalance() : null);
+    }
+
+    public static AccountResponse from(Account account, BigDecimal buyingPower) {
         return new AccountResponse(
                 account.getAccountId(),
                 account.getAccountName(),
                 account.getAccountStatus(),
                 roleOf(account),
                 account.getUser().getUserId(),
-                account instanceof Investor investor ? investor.getCashBalance() : null
+                account instanceof Investor investor ? investor.getCashBalance() : null,
+                buyingPower
         );
     }
 

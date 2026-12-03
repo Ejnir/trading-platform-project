@@ -44,3 +44,14 @@ SELECT gen_random_uuid(), e.exchange_id, 'HSBA', 'EQUITY', 'GBP', TRUE
 FROM stock_exchanges e
 WHERE e.name = 'LSE'
   AND NOT EXISTS (SELECT 1 FROM instruments i WHERE i.symbol = 'HSBA' AND i.exchange_id = e.exchange_id);
+
+INSERT INTO instruments (instrument_id, exchange_id, symbol, asset_class, currency, tradable)
+SELECT gen_random_uuid(), e.exchange_id, 'RELIANCE', 'EQUITY', 'INR', TRUE
+FROM stock_exchanges e
+WHERE e.name IN ('NSE', 'BSE')
+  AND NOT EXISTS (
+      SELECT 1
+      FROM instruments i
+      WHERE i.symbol = 'RELIANCE'
+        AND i.exchange_id = e.exchange_id
+  );

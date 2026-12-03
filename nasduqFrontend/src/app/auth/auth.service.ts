@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, finalize, shareReplay, tap } from 'rxjs';
+import { Injectable, inject, signal } from '@angular/core';
+import { Observable, finalize, shareReplay, switchMap, tap } from 'rxjs';
 import { LoginDto } from './login/login.dto';
 
 interface LoginResponse {
@@ -24,6 +24,9 @@ export interface UserProfile {
 export interface UserSettings {
   defaultCurrency: string;
   defaultMarketId: string | null;
+  jumpscares?: boolean;
+  volume?: number;
+  muted?: boolean;
 }
 
 interface StoredSession {
@@ -50,9 +53,6 @@ export class AuthService {
   readonly sessionExpired = signal(false);
   readonly accounts = signal<UserAccount[]>([]);
   readonly selectedAccountId = signal<string | null>(null);
-  readonly isInvestor = computed(
-    () => this.accounts().find((a) => a.accountId === this.selectedAccountId())?.role === 'INVESTOR',
-  );
 
   constructor() {
     const session = this.readSession();
@@ -138,8 +138,10 @@ export class AuthService {
     );
   }
 
-  changePassword(currentPassword: string, newPassword: string): Observable<void> {
-    return this.http.put<void>('/auth/password', { currentPassword, newPassword });
+  changePassword(currentPassword: string, newPassword: string): Observable<LoginResponse> {
+    return this.http.put<LoginResponse>('/auth/password', { currentPassword, newPassword }).pipe(
+      tap((res) => this.saveSession(res)),
+    );
   }
 
   getSettings(): Observable<UserSettings> {
@@ -148,6 +150,11 @@ export class AuthService {
 
   updateSettings(settings: UserSettings): Observable<UserSettings> {
     return this.http.put<UserSettings>('/auth/settings', settings);
+  }
+
+  // Re-reads first so a stale copy of the other fields is never written back.
+  patchSettings(patch: Partial<UserSettings>): Observable<UserSettings> {
+    return this.getSettings().pipe(switchMap((current) => this.updateSettings({ ...current, ...patch })));
   }
 
   selectAccount(accountId: string): void {
@@ -191,8 +198,8 @@ export class AuthService {
     );
   }
 
-  createAccount(accountName: string, role: 'INVESTOR' | 'ANALYST'): Observable<UserAccount> {
-    return this.http.post<UserAccount>('/auth/accounts', { accountName, role }).pipe(
+  createAccount(accountName: string): Observable<UserAccount> {
+    return this.http.post<UserAccount>('/auth/accounts', { accountName }).pipe(
       tap((account) => {
         this.accounts.update((list) => sortByName([...list, account]));
         this.selectAccount(account.accountId);
@@ -215,12 +222,12 @@ export class AuthService {
     this.selectedAccountId.set(null);
   }
 
-  get token(): string | null {
-    return this.readSession()?.token ?? null;
-  }
-
   get username(): string | null {
     return this.readSession()?.username ?? null;
+  }
+
+  get token(): string | null {
+    return this.readSession()?.token ?? null;
   }
 
   isLoggedIn(): boolean {
@@ -234,7 +241,9 @@ export class AuthService {
     }
     try {
       const session = JSON.parse(raw) as StoredSession;
-      if (typeof session.token === 'string' && session.expiresAt + (IDLE_TIMEOUT_MS - TOKEN_LIFETIME_MS) > Date.now()) {
+      if (typeof session.token === 'string' && typeof session.username === 'string' &&
+          typeof session.expiresAt === 'number' &&
+          session.expiresAt + (IDLE_TIMEOUT_MS - TOKEN_LIFETIME_MS) > Date.now()) {
         return session;
       }
     } catch {

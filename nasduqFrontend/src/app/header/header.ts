@@ -6,13 +6,16 @@ import {
   bootstrapList,
   bootstrapPersonCircle,
   bootstrapHouse,
+  bootstrapGraphUp,
   bootstrapWallet2,
   bootstrapClockHistory,
   bootstrapGear,
   bootstrapPerson,
   bootstrapPeople,
   bootstrapBoxArrowRight,
+  bootstrapNewspaper,
   bootstrapLightbulbFill,
+  bootstrapCashCoin,
 } from '@ng-icons/bootstrap-icons'
 
 import { AuthService } from '../auth/auth.service';
@@ -24,13 +27,16 @@ import { AuthService } from '../auth/auth.service';
       bootstrapList,
       bootstrapPersonCircle,
       bootstrapHouse,
+      bootstrapGraphUp,
       bootstrapWallet2,
       bootstrapClockHistory,
       bootstrapGear,
       bootstrapPerson,
       bootstrapPeople,
       bootstrapBoxArrowRight,
+      bootstrapNewspaper,
       bootstrapLightbulbFill,
+      bootstrapCashCoin,
     }),
   ],
   selector: 'app-header',
@@ -47,27 +53,21 @@ export class Header {
     return this.auth.accounts().find((a) => a.accountId === this.auth.selectedAccountId());
   }
 
-  switchAccount(accountId: string) {
-    this.auth.selectAccount(accountId);
-    this.router.navigate(['/dashboard']);
-  }
-
   signOut(offcanvas: { dismiss: () => void }) {
     offcanvas.dismiss();
     this.auth.logout();
     this.router.navigate(['/login']);
   }
-  private allMenuLinks = [
+  menuLinks = [
     { label: 'Dashboard', icon: 'bootstrapHouse', url: '/dashboard' },
     { label: 'Accounts', icon: 'bootstrapPeople', url: '/accounts' },
-    { label: 'Holdings', icon: 'bootstrapWallet2', url: '/holdings', investorOnly: true },
-    { label: 'Orders', icon: 'bootstrapClockHistory', url: '/orders', investorOnly: true },
+    { label: 'Holdings', icon: 'bootstrapWallet2', url: '/holdings' },
+    { label: 'Deposit', icon: 'bootstrapCashCoin', url: '/deposit' },
+    { label: 'Orders', icon: 'bootstrapClockHistory', url: '/orders' },
     { label: 'Insights', icon: 'bootstrapLightbulbFill', url: '/insights' },
+    { label: 'Instruments', icon: 'bootstrapGraphUp', url: '/instruments' },
+    { label: 'News', icon: 'bootstrapNewspaper', url: '/news'},
   ];
-
-  get menuLinks() {
-    return this.allMenuLinks.filter((l) => !('investorOnly' in l) || this.auth.isInvestor());
-  }
 
   profileMenuLinks = [
     { label: 'Profile Information', icon: 'bootstrapPerson', url: '/profile' },

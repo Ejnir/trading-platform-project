@@ -25,6 +25,7 @@ class InstrumentPriceControllerTest {
 
     private final UUID INSTRUMENT = new UUID(6767, 6767);
     private final UUID WRONG_INSTRUMENT = new UUID(67, 7);
+        private final UUID MARKET = new UUID(7, 6);
 
     @Autowired
     private MockMvc mockMvc;
@@ -35,10 +36,10 @@ class InstrumentPriceControllerTest {
 
     @Test
     void testGetPrice() throws Exception {
-        when(instrumentPriceService.getPrice(INSTRUMENT)).thenReturn(
+        when(instrumentPriceService.getPrice(MARKET, INSTRUMENT)).thenReturn(
                 new InstrumentPriceResponse(new BigDecimal("150.25"), "USD", Instant.parse("2026-01-01T00:00:00Z")));
 
-        mockMvc.perform(get("/instruments/" + INSTRUMENT + "/price"))
+        mockMvc.perform(get("/markets/" + MARKET + "/instruments/" + INSTRUMENT + "/price"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.price").value(150.25))
                 .andExpect(jsonPath("$.currency").value("USD"));
@@ -46,19 +47,19 @@ class InstrumentPriceControllerTest {
 
     @Test
     void testGetPriceUnknownInstrument() throws Exception {
-        when(instrumentPriceService.getPrice(WRONG_INSTRUMENT))
+        when(instrumentPriceService.getPrice(MARKET, WRONG_INSTRUMENT))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        mockMvc.perform(get("/instruments/" + WRONG_INSTRUMENT + "/price"))
+        mockMvc.perform(get("/markets/" + MARKET + "/instruments/" + WRONG_INSTRUMENT + "/price"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void testGetPriceUnavailable() throws Exception {
-        when(instrumentPriceService.getPrice(INSTRUMENT))
+        when(instrumentPriceService.getPrice(MARKET, INSTRUMENT))
                 .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
 
-        mockMvc.perform(get("/instruments/" + INSTRUMENT + "/price"))
+        mockMvc.perform(get("/markets/" + MARKET + "/instruments/" + INSTRUMENT + "/price"))
                 .andExpect(status().isServiceUnavailable());
     }
 }

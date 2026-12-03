@@ -24,6 +24,7 @@ public class CashMovement {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID movementId;
 
+    @Setter
     @ManyToOne 
     @JoinColumn(name = "account_id", nullable = false)
     private Account account;
@@ -38,6 +39,6 @@ public class CashMovement {
 
     @Setter 
     @OneToOne 
-    @JoinColumn(name = "order_event_id", nullable = false, unique = true)
+    @JoinColumn(name = "order_event_id", unique = true)
     private OrderEvent orderEvent;
 }
