@@ -29,8 +29,10 @@ import java.util.concurrent.CompletableFuture;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -157,7 +159,7 @@ class CandleServiceTest {
     }
 
     @Test
-    void testUkEquityUsesUkSource() throws Exception {
+    void testUkEquityUsesUkSource() {
         Instrument instrument = instrument("HSBA", Region.UK, AssetClass.EQUITY, "LSE");
         when(priceService.reformatSymbols(List.of("HSBA"), Region.UK, AssetClass.EQUITY, Currency.USD))
                 .thenReturn(List.of("HSBA.L"));
@@ -170,7 +172,7 @@ class CandleServiceTest {
     }
 
     @Test
-    void testIndianEquityPicksSuffixMatchingExchange() throws Exception {
+    void testIndianEquityPicksSuffixMatchingExchange() {
         Instrument bse = instrument("INFY", Region.IN, AssetClass.EQUITY, "BSE India");
         when(priceService.reformatSymbols(List.of("INFY"), Region.IN, AssetClass.EQUITY, Currency.USD))
                 .thenReturn(List.of("INFY.NS", "INFY.BO"));
@@ -182,7 +184,7 @@ class CandleServiceTest {
     }
 
     @Test
-    void testIndianEquityUnknownExchangeUsesFirstSymbol() throws Exception {
+    void testIndianEquityUnknownExchangeUsesFirstSymbol() {
         Instrument other = instrument("INFY", Region.IN, AssetClass.EQUITY, "Other");
         when(priceService.reformatSymbols(List.of("INFY"), Region.IN, AssetClass.EQUITY, Currency.USD))
                 .thenReturn(List.of("INFY.NS", "INFY.BO"));
@@ -239,5 +241,56 @@ class CandleServiceTest {
                 .thenReturn(Optional.of(instrument));
 
         assertEquals(cached, candleService.getCandles(marketId, instrumentId));
+    }
+
+    @Test
+    void testResponseStatusExceptionPassesThrough() {
+        UUID marketId = UUID.randomUUID();
+        UUID instrumentId = UUID.randomUUID();
+        Instrument instrument = instrument("AAPL", Region.US, AssetClass.EQUITY, "NASDAQ");
+        when(instrumentRepo.findByInstrumentIdAndExchange_Market_MarketId(instrumentId, marketId))
+                .thenReturn(Optional.of(instrument));
+        when(priceService.reformatSymbols(any(), any(), any(), any()))
+                .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST));
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class,
+                () -> candleService.getCandles(marketId, instrumentId));
+
+        assertEquals(HttpStatus.BAD_REQUEST, e.getStatusCode());
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void testInterruptedWhileContactingValkey() throws Exception {
+        CompletableFuture<String> future = mock(CompletableFuture.class);
+        when(future.get()).thenThrow(new InterruptedException());
+        when(valkey.get("candles:AAPL")).thenReturn(future);
+        Instrument instrument = usInstrument();
+
+        assertThrows(IllegalStateException.class, () -> candleService.getCandles(instrument));
+        assertTrue(Thread.interrupted());
+    }
+
+    @Test
+    void testMalformedCachedJson() {
+        when(valkey.get("candles:AAPL")).thenReturn(CompletableFuture.completedFuture("not json"));
+        Instrument instrument = usInstrument();
+
+        IllegalStateException e = assertThrows(IllegalStateException.class,
+                () -> candleService.getCandles(instrument));
+
+        assertTrue(e.getMessage().startsWith("Could not process candle data"));
+    }
+
+    @Test
+    void testIndianEquityPicksNseSuffixRegardlessOfOrder() {
+        Instrument nse = instrument("INFY", Region.IN, AssetClass.EQUITY, "NSE India");
+        when(priceService.reformatSymbols(List.of("INFY"), Region.IN, AssetClass.EQUITY, Currency.USD))
+                .thenReturn(List.of("INFY.BO", "INFY.NS"));
+        when(valkey.get("candles:INFY.NS")).thenReturn(CompletableFuture.completedFuture(null));
+        when(dataRetrievalService.getCandles("INFY.NS")).thenReturn(BODY);
+        mockSet();
+
+        assertEquals("INFY.NS", candleService.getCandles(nse).symbol());
     }
 }

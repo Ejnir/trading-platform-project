@@ -23,9 +23,8 @@ public class OrderRejectionRecorder {
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public void recordInsufficientBuyingPower(Order order, BigDecimal orderTotal) {
         OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.REJECTED, order.getSide(),
-            order.getQuantity(), instrumentRepo.getReferenceById(order.getInstrument().getInstrumentId()),
+            order.getQuantity(), orderTotal, instrumentRepo.getReferenceById(order.getInstrument().getInstrumentId()),
             accountRepo.getReferenceById(order.getAccount().getAccountId()));
-        event.setAmount(orderTotal);
         orderEventRepo.save(event);
     }
 }

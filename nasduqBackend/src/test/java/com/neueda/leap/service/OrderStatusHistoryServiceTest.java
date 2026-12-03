@@ -24,7 +24,7 @@ import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class OrderStatusHistoryServiceTest {
-    private final UUID ORDER = new UUID(1, 2);
+    private final UUID orderId = new UUID(1, 2);
 
     @Mock
     private OrderStatusHistoryRepo repo;
@@ -34,11 +34,11 @@ class OrderStatusHistoryServiceTest {
     @Test
     void recordsStatusWithTimestamp() {
         Instant before = Instant.now();
-        service.recordOrderStatus(ORDER, OrderStatus.SUBMITTED);
+        service.recordOrderStatus(orderId, OrderStatus.SUBMITTED);
 
         ArgumentCaptor<OrderStatusHistory> captor = ArgumentCaptor.forClass(OrderStatusHistory.class);
         verify(repo).save(captor.capture());
-        assertEquals(ORDER, captor.getValue().getOrderId());
+        assertEquals(orderId, captor.getValue().getOrderId());
         assertEquals(OrderStatus.SUBMITTED, captor.getValue().getStatus());
         assertTrue(!captor.getValue().getChangedAt().isBefore(before));
     }
@@ -47,14 +47,14 @@ class OrderStatusHistoryServiceTest {
     void groupsHistoryByOrderInChronologicalOrder() {
         Instant t1 = Instant.parse("2026-01-01T00:00:00Z");
         Instant t2 = Instant.parse("2026-01-01T00:00:30Z");
-        when(repo.findByOrderIdInOrderByChangedAtAsc(List.of(ORDER))).thenReturn(List.of(
-                new OrderStatusHistory(ORDER, OrderStatus.SUBMITTED, t1),
-                new OrderStatusHistory(ORDER, OrderStatus.USER_CANCELLED, t2)));
+        when(repo.findByOrderIdInOrderByChangedAtAsc(List.of(orderId))).thenReturn(List.of(
+                new OrderStatusHistory(orderId, OrderStatus.SUBMITTED, t1),
+                new OrderStatusHistory(orderId, OrderStatus.USER_CANCELLED, t2)));
 
-        Map<UUID, List<StatusChange>> result = service.historyByOrder(List.of(ORDER));
+        Map<UUID, List<StatusChange>> result = service.historyByOrder(List.of(orderId));
 
         assertEquals(List.of(new StatusChange(OrderStatus.SUBMITTED, t1),
-                new StatusChange(OrderStatus.USER_CANCELLED, t2)), result.get(ORDER));
+                new StatusChange(OrderStatus.USER_CANCELLED, t2)), result.get(orderId));
     }
 
     @Test

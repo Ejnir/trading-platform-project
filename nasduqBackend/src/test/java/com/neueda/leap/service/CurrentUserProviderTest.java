@@ -30,9 +30,9 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class CurrentUserProviderTest {
 
-    private final UUID USER = new UUID(6, 7);
-    private final String SECRET = "test-secret-test-secret-test-secret";
-    private final String USERNAME = "username1";
+    private final UUID userId = new UUID(6, 7);
+    private final String signingSecret = "test-secret-test-secret-test-secret";
+    private final String username = "username1";
 
     @Mock
     private UserRepo userRepo;
@@ -41,7 +41,7 @@ class CurrentUserProviderTest {
 
     @BeforeEach
     void setUp() {
-        provider = new CurrentUserProvider(userRepo, SECRET);
+        provider = new CurrentUserProvider(userRepo, signingSecret);
     }
 
     @AfterEach
@@ -64,8 +64,8 @@ class CurrentUserProviderTest {
 
     private String validToken() throws Exception {
         long exp = System.currentTimeMillis() / 1000 + 3600;
-        return token(SECRET, "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
-                "{\"sub\":\"" + USERNAME + "\",\"ver\":0,\"exp\":" + exp + "}");
+        return token(signingSecret, "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+                "{\"sub\":\"" + username + "\",\"ver\":0,\"exp\":" + exp + "}");
     }
 
     private void request(String authorization) {
@@ -78,11 +78,11 @@ class CurrentUserProviderTest {
 
     @Test
     void testGetCurrentUserId() throws Exception {
-        when(userRepo.findByUsername(USERNAME))
-                .thenReturn(List.of(new User(USER, USERNAME, "pw", "email")));
+        when(userRepo.findByUsername(username))
+                .thenReturn(List.of(new User(userId, username, "pw", "email")));
         request("Bearer " + validToken());
 
-        assertEquals(USER, provider.getCurrentUserId());
+        assertEquals(userId, provider.getCurrentUserId());
     }
 
     @Test
@@ -103,7 +103,7 @@ class CurrentUserProviderTest {
     void testWrongSignature() throws Exception {
         long exp = System.currentTimeMillis() / 1000 + 3600;
         request("Bearer " + token("another-secret-another-secret-12", "{\"alg\":\"HS256\"}",
-                "{\"sub\":\"" + USERNAME + "\",\"exp\":" + exp + "}"));
+                "{\"sub\":\"" + username + "\",\"exp\":" + exp + "}"));
 
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
     }
@@ -111,15 +111,15 @@ class CurrentUserProviderTest {
     @Test
     void testExpiredToken() throws Exception {
         long exp = System.currentTimeMillis() / 1000 - 10;
-        request("Bearer " + token(SECRET, "{\"alg\":\"HS256\"}",
-                "{\"sub\":\"" + USERNAME + "\",\"exp\":" + exp + "}"));
+        request("Bearer " + token(signingSecret, "{\"alg\":\"HS256\"}",
+                "{\"sub\":\"" + username + "\",\"exp\":" + exp + "}"));
 
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
     }
 
     @Test
     void testUnknownUser() throws Exception {
-        when(userRepo.findByUsername(USERNAME)).thenReturn(List.of());
+        when(userRepo.findByUsername(username)).thenReturn(List.of());
         request("Bearer " + validToken());
 
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
@@ -127,9 +127,9 @@ class CurrentUserProviderTest {
 
     @Test
     void testRevokedSessionVersion() throws Exception {
-        User user = new User(USER, USERNAME, "pw", "email");
+        User user = new User(userId, username, "pw", "email");
         user.setSessionVersion(1);
-        when(userRepo.findByUsername(USERNAME)).thenReturn(List.of(user));
+        when(userRepo.findByUsername(username)).thenReturn(List.of(user));
         request("Bearer " + validToken());
 
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());

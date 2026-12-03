@@ -91,7 +91,7 @@ public class OrderService {
         }
         order.setStatus(OrderStatus.ACCEPTED);
         historyService.recordOrderStatus(order.getOrderId(), OrderStatus.ACCEPTED);
-        executeOrder(order, marketPrice);
+        executeOrder(order, marketPrice, orderTotal);
     }
 
     private int heldQuantity(Investor account, Instrument instrument) {
@@ -103,8 +103,7 @@ public class OrderService {
 
     private void rejectOrder(Order order, BigDecimal orderTotal) {
         OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.REJECTED, order.getSide(),
-                order.getQuantity(), order.getInstrument(), order.getAccount());
-        event.setAmount(orderTotal);
+                order.getQuantity(), orderTotal, order.getInstrument(), order.getAccount());
         event.setOrderId(order.getOrderId());
         orderEventRepo.save(event);
         historyService.recordOrderStatus(order.getOrderId(), OrderStatus.REJECTED);
@@ -122,13 +121,12 @@ public class OrderService {
         if (order.getSide() == Side.BUY && orderTotal.compareTo(getBuyingPower(account)) > 0) {
             rejectInsufficientBuyingPower(order, orderTotal);
         }
-        return executeOrder(order, marketPrice);
+        return executeOrder(order, marketPrice, orderTotal);
     }
 
-    private OrderEvent executeOrder(Order order, BigDecimal marketPrice) {
+    private OrderEvent executeOrder(Order order, BigDecimal marketPrice, BigDecimal orderTotal) {
         Investor account = (Investor) order.getAccount();
         Instrument instrument = order.getInstrument();
-        BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
 
         if (order.getSide() == Side.BUY) {
             if (orderTotal.compareTo(account.getCashBalance()) > 0) {
@@ -148,9 +146,7 @@ public class OrderService {
         }
 
         accountRepo.save(account);
-        order.setStatus(OrderStatus.FILLED);
-        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), instrument, account);
-        event.setAmount(orderTotal);
+        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), orderTotal, instrument, account);
         event.setOrderId(order.getOrderId());
         historyService.recordOrderStatus(order.getOrderId(), OrderStatus.FILLED);
         orderRepo.delete(order);
@@ -263,9 +259,8 @@ public class OrderService {
     }
 
     private OrderEvent cancelOrder(Order order, OrderStatus status) {
-        OrderEvent event = new OrderEvent(order.getTradeDate(), status, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
         // Nothing was traded, so there is no amount to report
-        event.setAmount(BigDecimal.ZERO);
+        OrderEvent event = new OrderEvent(order.getTradeDate(), status, order.getSide(), order.getQuantity(), BigDecimal.ZERO, order.getInstrument(), order.getAccount());
         event.setOrderId(order.getOrderId());
         OrderEvent saved = orderEventRepo.save(event);
         historyService.recordOrderStatus(order.getOrderId(), status);

@@ -242,14 +242,11 @@ public class PriceService {
         Set<String> fetched = new HashSet<>(fetchList);
         List<CompletableFuture<String>> writes = new ArrayList<>();
         for (QuoteResult result : results) {
-            if (result == null || result.getQuote() == null) {
-                continue;
-            }
-            Quote quote = result.getQuote();
             String cacheKey = resolveCacheKey(result, fetched);
             if (cacheKey == null) {
                 continue;
             }
+            Quote quote = result.getQuote();
             writes.add(valkey.set(
                     cacheKey,
                     objectMapper.writeValueAsString(quote),
@@ -264,8 +261,11 @@ public class PriceService {
         }
     }
 
-    // Returns the quote's own symbol if it was fetched, else the result's symbol, else null.
+    // Returns the quote's own symbol if it was fetched, else the result's symbol, else null (also for a null result or quote).
     private static String resolveCacheKey(QuoteResult result, Set<String> fetched) {
+        if (result == null || result.getQuote() == null) {
+            return null;
+        }
         String key = result.getQuote().getSymbol();
         if (key != null && fetched.contains(key)) {
             return key;

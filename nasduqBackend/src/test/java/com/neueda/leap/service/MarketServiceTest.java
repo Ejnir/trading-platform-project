@@ -20,8 +20,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class MarketServiceTest {
 
-    private final UUID MARKET_1 = new UUID(1, 1);
-    private final UUID MARKET_2 = new UUID(2, 2);
+    private final UUID market1Id = new UUID(1, 1);
+    private final UUID market2Id = new UUID(2, 2);
 
     @Mock
     private MarketRepo marketRepo;
@@ -33,10 +33,10 @@ class MarketServiceTest {
     @BeforeEach
     void setUp() {
         market1 = new Market();
-        ReflectionTestUtils.setField(market1, "marketId", MARKET_1);
+        ReflectionTestUtils.setField(market1, "marketId", market1Id);
         market1.setMarketSymbol("NASDAQ");
         market2 = new Market();
-        ReflectionTestUtils.setField(market2, "marketId", MARKET_2);
+        ReflectionTestUtils.setField(market2, "marketId", market2Id);
         market2.setMarketSymbol("NYSE");
         marketService = new MarketService(marketRepo);
     }
@@ -46,7 +46,7 @@ class MarketServiceTest {
         when(marketRepo.findAllByOrderByMarketSymbolAsc()).thenReturn(List.of(market1, market2));
 
         assertEquals(
-                List.of(new MarketResponse(MARKET_1, "NASDAQ"), new MarketResponse(MARKET_2, "NYSE")),
+                List.of(new MarketResponse(market1Id, "NASDAQ"), new MarketResponse(market2Id, "NYSE")),
                 marketService.getMarkets());
     }
 

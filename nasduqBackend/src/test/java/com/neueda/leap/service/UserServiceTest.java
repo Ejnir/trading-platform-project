@@ -19,8 +19,8 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class UserServiceTest {
 
-    private final UUID USER = new UUID(6, 7);
-    private final UUID WRONG_USER = new UUID(67, 7);
+    private final UUID userId = new UUID(6, 7);
+    private final UUID wrongUserId = new UUID(67, 7);
 
     @Mock
     private UserRepo userRepo;
@@ -30,7 +30,7 @@ class UserServiceTest {
 
     @BeforeEach
     void setUp() {
-        user = new User(USER, "username", "pw", "email");
+        user = new User(userId, "username", "pw", "email");
         userService = new UserService(userRepo);
     }
 
@@ -43,9 +43,9 @@ class UserServiceTest {
 
     @Test
     void testGetUserById() {
-        when(userRepo.findById(USER)).thenReturn(Optional.of(user));
+        when(userRepo.findById(userId)).thenReturn(Optional.of(user));
 
-        assertEquals(List.of(user), userService.getUserById(USER).toList());
-        assertTrue(userService.getUserById(WRONG_USER).toList().isEmpty());
+        assertEquals(List.of(user), userService.getUserById(userId).toList());
+        assertTrue(userService.getUserById(wrongUserId).toList().isEmpty());
     }
 }

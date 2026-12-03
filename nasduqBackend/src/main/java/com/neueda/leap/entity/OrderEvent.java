@@ -95,15 +95,15 @@ public class OrderEvent {
         return instrument == null ? null : instrument.getSymbol();
     }
 
-    public OrderEvent(Instant tradeDate, OrderStatus status, Side side, int quantity, Instrument instrument, Account account) {
+    public OrderEvent(Instant tradeDate, OrderStatus status, Side side, int quantity, BigDecimal amount,
+            Instrument instrument, Account account) {
         this.account = account;
         this.tradeDate = tradeDate;
         this.settlementDate = Instant.now();
         this.status = status;
-        // TODO: Get market price and calculate based on quantity
-        this.amount = new BigDecimal("67.67");
         this.side = side;
         this.quantity = quantity;
+        this.amount = amount;
         this.instrument = instrument;
     }
 }

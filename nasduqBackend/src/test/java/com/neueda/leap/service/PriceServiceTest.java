@@ -28,6 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -248,7 +249,7 @@ class PriceServiceTest {
     }
 
     @Test
-    void testGetStockInfoFillerCappedAtMaxSymbolsPerRequest() throws Exception {
+    void testGetStockInfoFillerCappedAtMaxSymbolsPerRequest() {
         List<String> filler = new java.util.ArrayList<>();
         String[] cached = new String[31];
         for (int i = 0; i < 30; i++) {
@@ -373,7 +374,7 @@ class PriceServiceTest {
     }
 
     @Test
-    void testGetInstrumentQuoteReturnsNullWhenNoQuote() throws Exception {
+    void testGetInstrumentQuoteReturnsNullWhenNoQuote() {
         mockMget((String) null);
         when(dataRetrievalService.getItems(any())).thenReturn(apiJson());
 
@@ -421,5 +422,54 @@ class PriceServiceTest {
 
         assertEquals(stale, quotes.get("MSFT"));
         assertEquals(new BigDecimal("150.25"), quotes.get("AAPL").getPrice());
+    }
+
+    @Test
+    void testGetStockInfoMalformedCachedJson() {
+        mockMget("not json");
+        String[] symbols = {"AAPL"};
+
+        RuntimeException e = assertThrows(RuntimeException.class,
+                () -> priceService.getStockInfo(symbols, Region.US, AssetClass.EQUITY, Currency.USD));
+
+        assertTrue(e.getMessage().startsWith("Symbol does not exist"));
+    }
+
+    @Test
+    @SuppressWarnings("unchecked")
+    void testGetStockInfoInterruptedWhileContactingValkey() throws Exception {
+        CompletableFuture<String[]> future = mock(CompletableFuture.class);
+        when(future.get()).thenThrow(new InterruptedException());
+        when(valkey.mget(any(String[].class))).thenReturn(future);
+        String[] symbols = {"AAPL"};
+
+        assertThrows(IllegalStateException.class,
+                () -> priceService.getStockInfo(symbols, Region.US, AssetClass.EQUITY, Currency.USD));
+        assertTrue(Thread.interrupted());
+    }
+
+    @Test
+    void testGetStockInfoMalformedFillerCacheIsRefetched() throws Exception {
+        mockMget(null, "not json");
+        when(dataRetrievalService.getItems(any()))
+                .thenReturn(apiJson(apiEntry("AAPL", quote("AAPL", Instant.now()))));
+        mockSet();
+
+        priceService.getStockInfo(
+                new String[] {"AAPL"}, Region.US, AssetClass.EQUITY, Currency.USD, List.of("MSFT"));
+
+        verify(dataRetrievalService).getItems(new String[] {"AAPL", "MSFT"});
+    }
+
+    @Test
+    void testGetStockInfoCachedQuoteWithoutTimestampIsStale() throws Exception {
+        mockMget(objectMapper.writeValueAsString(quote("AAPL", null)));
+        when(dataRetrievalService.getItems(any()))
+                .thenReturn(apiJson(apiEntry("AAPL", quote("AAPL", Instant.now()))));
+        mockSet();
+
+        priceService.getStockInfo(new String[] {"AAPL"}, Region.US, AssetClass.EQUITY, Currency.USD);
+
+        verify(dataRetrievalService).getItems(new String[] {"AAPL"});
     }
 }

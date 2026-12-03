@@ -21,7 +21,7 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class OrderEventServiceTest {
 
-    private final UUID ACCOUNT = new UUID(7, 6);
+    private final UUID accountId = new UUID(7, 6);
 
     @Mock
     private OrderEventRepo orderEventRepo;
@@ -46,9 +46,9 @@ class OrderEventServiceTest {
 
     @Test
     void testGetOrderEventsByAccountId() {
-        when(orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(ACCOUNT)).thenReturn(events);
+        when(orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(accountId)).thenReturn(events);
 
-        assertEquals(events, orderEventService.getOrderEventsByAccountId(ACCOUNT));
+        assertEquals(events, orderEventService.getOrderEventsByAccountId(accountId));
     }
 
     @Test
@@ -58,12 +58,12 @@ class OrderEventServiceTest {
         Instant filled = Instant.parse("2026-01-01T00:00:30Z");
         OrderEvent event = new OrderEvent();
         event.setOrderId(orderId);
-        when(orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(ACCOUNT)).thenReturn(List.of(event));
+        when(orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(accountId)).thenReturn(List.of(event));
         when(historyRepo.findByOrderIdInOrderByChangedAtAsc(List.of(orderId))).thenReturn(List.of(
                 new OrderStatusHistory(orderId, OrderStatus.SUBMITTED, submitted),
                 new OrderStatusHistory(orderId, OrderStatus.FILLED, filled)));
 
-        OrderEvent result = orderEventService.getOrderEventsByAccountId(ACCOUNT).get(0);
+        OrderEvent result = orderEventService.getOrderEventsByAccountId(accountId).get(0);
 
         assertEquals(2, result.getStatusHistory().size());
         assertEquals(OrderStatus.SUBMITTED, result.getStatusHistory().get(0).status());
@@ -72,8 +72,8 @@ class OrderEventServiceTest {
 
     @Test
     void testLegacyEventsWithoutOrderIdHaveNoHistory() {
-        when(orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(ACCOUNT)).thenReturn(events);
+        when(orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(accountId)).thenReturn(events);
 
-        assertEquals(null, orderEventService.getOrderEventsByAccountId(ACCOUNT).get(0).getStatusHistory());
+        assertEquals(null, orderEventService.getOrderEventsByAccountId(accountId).get(0).getStatusHistory());
     }
 }

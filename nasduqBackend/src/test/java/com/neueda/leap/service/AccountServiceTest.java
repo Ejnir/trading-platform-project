@@ -28,10 +28,10 @@ import static org.mockito.Mockito.when;
 @ExtendWith(MockitoExtension.class)
 class AccountServiceTest {
 
-    private final UUID USER = new UUID(6, 7);
-    private final UUID WRONG_USER = new UUID(67, 7);
-    private final UUID ACCOUNT = new UUID(7, 6);
-    private final UUID WRONG_ACCOUNT = new UUID(67, 67);
+    private final UUID userId = new UUID(6, 7);
+    private final UUID wrongUserId = new UUID(67, 7);
+    private final UUID accountId = new UUID(7, 6);
+    private final UUID wrongAccountId = new UUID(67, 67);
 
     @Mock
     private AccountRepo accountRepo;
@@ -46,7 +46,7 @@ class AccountServiceTest {
 
     @BeforeEach
     void setUp() {
-        user = new User(USER, "username", "pw", "email");
+        user = new User(userId, "username", "pw", "email");
         account = new Investor();
         account.setUser(user);
         accountService = new AccountService(accountRepo, userRepo, cashMovementRepo);
@@ -54,39 +54,39 @@ class AccountServiceTest {
 
     @Test
     void testGetOwnedAccount() {
-        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.findById(accountId)).thenReturn(Optional.of(account));
 
-        assertEquals(account, accountService.getOwnedAccount(ACCOUNT, USER));
-        assertThrows(ResponseStatusException.class, () -> accountService.getOwnedAccount(WRONG_ACCOUNT, USER));
+        assertEquals(account, accountService.getOwnedAccount(accountId, userId));
+        assertThrows(ResponseStatusException.class, () -> accountService.getOwnedAccount(wrongAccountId, userId));
     }
 
     @Test
     void testAddAccount() {
         Account accountBefore = new Investor();
 
-        when(userRepo.findById(USER)).thenReturn(Optional.of(user));
+        when(userRepo.findById(userId)).thenReturn(Optional.of(user));
         when(accountRepo.save(accountBefore)).thenReturn(account);
 
-        assertEquals(account, accountService.addAccount(accountBefore, USER));
-        assertThrows(ResponseStatusException.class, () -> accountService.addAccount(accountBefore, WRONG_USER));
+        assertEquals(account, accountService.addAccount(accountBefore, userId));
+        assertThrows(ResponseStatusException.class, () -> accountService.addAccount(accountBefore, wrongUserId));
     }
 
     @Test
     void testGetAccountById() {
-        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.findById(accountId)).thenReturn(Optional.of(account));
 
-        assertEquals(account, accountService.getAccountById(ACCOUNT));
-        assertThrows(ResponseStatusException.class, () -> accountService.getAccountById(WRONG_ACCOUNT));
+        assertEquals(account, accountService.getAccountById(accountId));
+        assertThrows(ResponseStatusException.class, () -> accountService.getAccountById(wrongAccountId));
     }
 
     @Test
     void testDepositAddsToCashBalance() {
-        ReflectionTestUtils.setField(account, "accountId", ACCOUNT);
+        ReflectionTestUtils.setField(account, "accountId", accountId);
         ((Investor) account).setCashBalance(new BigDecimal("10.00"));
-        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
         when(accountRepo.save(account)).thenReturn(account);
 
-        Investor result = accountService.deposit(ACCOUNT, USER, new BigDecimal("5.25"));
+        Investor result = accountService.deposit(accountId, userId, new BigDecimal("5.25"));
 
         assertEquals(new BigDecimal("15.25"), result.getCashBalance());
         ArgumentCaptor<CashMovement> captor = ArgumentCaptor.forClass(CashMovement.class);
@@ -98,18 +98,18 @@ class AccountServiceTest {
 
     @Test
     void testDepositToAnotherUsersAccountIsNotFound() {
-        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
 
         assertThrows(ResponseStatusException.class,
-                () -> accountService.deposit(ACCOUNT, WRONG_USER, BigDecimal.ONE));
+                () -> accountService.deposit(accountId, wrongUserId, BigDecimal.ONE));
     }
 
     @Test
     void testDepositToInactiveAccountIsRejected() {
         account.setAccountStatus(AccountStatus.FROZEN);
-        when(accountRepo.findByIdForUpdate(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
 
         assertThrows(ResponseStatusException.class,
-                () -> accountService.deposit(ACCOUNT, USER, BigDecimal.ONE));
+                () -> accountService.deposit(accountId, userId, BigDecimal.ONE));
     }
 }
