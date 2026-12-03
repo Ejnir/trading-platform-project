@@ -1,5 +1,9 @@
 <footer class="app-footer border-top">
-  <a class="label" routerLink="/news">NEWS</a>
+  @if (auth.isInvestor()) {
+    <a class="label" routerLink="/news">NEWS</a>
+  } @else {
+    <span class="label">NEWS</span>
+  }
   @if (stories().length) {
     <div class="viewport">
       <div class="track" [style.animation-duration]="duration()">

@@ -2,6 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { ChartConfiguration } from 'chart.js';
 import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
+import { AuthService } from '../auth/auth.service';
 
 interface DailyVolume {
   labels: string[];
@@ -33,6 +34,12 @@ interface TradingHours {
 export class Insights implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
+  private readonly auth = inject(AuthService);
+
+  // The backend only serves insights to analyst accounts, identified by the selected account.
+  private get accountId(): string {
+    return this.auth.selectedAccountId() ?? '';
+  }
 
   readonly dayOptions = [7, 30, 90];
   days = 30;
@@ -113,7 +120,7 @@ export class Insights implements OnInit {
 
   private loadHours(): void {
     this.hoursState = 'loading';
-    const params: Record<string, string | number> = { days: this.hoursDays };
+    const params: Record<string, string | number> = { accountId: this.accountId, days: this.hoursDays };
     if (this.hoursMarket) {
       params['market'] = this.hoursMarket;
     }
@@ -143,7 +150,7 @@ export class Insights implements OnInit {
 
   private loadBuyers(): void {
     this.buyerState = 'loading';
-    const params: Record<string, string | number> = { days: this.buyerDays };
+    const params: Record<string, string | number> = { accountId: this.accountId, days: this.buyerDays };
     if (this.buyerSymbol) {
       params['symbol'] = this.buyerSymbol;
     }
@@ -179,7 +186,7 @@ export class Insights implements OnInit {
 
   private load(): void {
     this.state = 'loading';
-    const params: Record<string, string | number> = { days: this.days };
+    const params: Record<string, string | number> = { accountId: this.accountId, days: this.days };
     if (this.symbol) {
       params['symbol'] = this.symbol;
     }

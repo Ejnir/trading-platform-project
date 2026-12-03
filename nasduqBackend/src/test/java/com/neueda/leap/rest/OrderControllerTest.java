@@ -99,11 +99,20 @@ class OrderControllerTest {
 
     @Test
     void testGetOrdersForUnownedAccount() throws Exception {
-        when(accountService.getOwnedAccount(OTHER_ACCOUNT, USER))
+        when(accountService.getOwnedAccount(OTHER_ACCOUNT, USER, Investor.class))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         mockMvc.perform(get("/accounts/" + OTHER_ACCOUNT + "/orders"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void testGetOrdersForNonInvestorAccount() throws Exception {
+        when(accountService.getOwnedAccount(ACCOUNT, USER, Investor.class))
+                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
+
+        mockMvc.perform(get("/accounts/" + ACCOUNT + "/orders"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
