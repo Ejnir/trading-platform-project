@@ -28,7 +28,10 @@ describe('OrderList', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => httpTesting.verify());
+  afterEach(() => {
+    httpTesting.match('/markets/news');
+    httpTesting.verify();
+  });
 
   it('loads orders and history for the selected account', () => {
     const ordersRequest = httpTesting.expectOne(`/accounts/${accountId}/orders`);

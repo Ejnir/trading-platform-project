@@ -116,6 +116,7 @@ services:
       VALKEY_PASSWORD: ${VALKEY_PASSWORD:?VALKEY_PASSWORD must be set in .env}
       API_URL: ${API_URL}
       API_KEY: ${API_KEY}
+      FINNHUB_API_KEY: ${FINNHUB_API_KEY:-}
       YFINANCE_SERVICE_URL: http://rmrf-yfinance:8000
     volumes:
       - ./logs:/app/logs
