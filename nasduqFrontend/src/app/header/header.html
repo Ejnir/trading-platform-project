@@ -13,13 +13,13 @@
                             </button>
                             <div ngbDropdownMenu>
                                 @for (account of auth.accounts(); track account.accountId) {
-                                    <button ngbDropdownItem type="button" [class.active]="account.accountId === auth.selectedAccountId()" (click)="auth.selectAccount(account.accountId)">
+                                    <button ngbDropdownItem type="button" [class.active]="account.accountId === auth.selectedAccountId()" (click)="switchAccount(account.accountId)">
                                         <span class="d-block fw-semibold">{{ account.accountName }}</span>
                                         <small class="d-block">{{ account.role }} &middot; {{ account.status }}</small>
                                     </button>
                                 }
                                 <div class="dropdown-divider"></div>
-                                <a ngbDropdownItem routerLink="/create-account">+ Create investor account</a>
+                                <a ngbDropdownItem routerLink="/create-account">+ Create account</a>
                             </div>
                         </div>
                     }

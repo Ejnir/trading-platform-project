@@ -25,7 +25,10 @@ describe('Instruments', () => {
     fixture.detectChanges();
   });
 
-  afterEach(() => httpTesting.verify());
+  afterEach(() => {
+    httpTesting.match('/markets/news');
+    httpTesting.verify();
+  });
 
   it('waits for settings before showing the instrument picker', () => {
     expect(fixture.nativeElement.querySelector('app-instrument-picker')).toBeNull();
