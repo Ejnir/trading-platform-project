@@ -18,6 +18,7 @@ import {
   bootstrapCashCoin,
 } from '@ng-icons/bootstrap-icons'
 
+import { PAGE_ROLES, canAccess } from '../auth/access';
 import { AuthService } from '../auth/auth.service';
 
 @Component({
@@ -55,7 +56,7 @@ export class Header {
 
   switchAccount(accountId: string) {
     this.auth.selectAccount(accountId);
-    this.router.navigate(['/dashboard']);
+    this.router.navigate([this.auth.landingPath()]);
   }
 
   signOut(offcanvas: { dismiss: () => void }) {
@@ -63,19 +64,22 @@ export class Header {
     this.auth.logout();
     this.router.navigate(['/login']);
   }
-  private allMenuLinks = [
-    { label: 'Dashboard', icon: 'bootstrapHouse', url: '/dashboard' },
+  // `roles` omitted means every account sees the link.
+  private allMenuLinks: { label: string; icon: string; url: string; roles?: readonly string[] }[] = [
+    { label: 'Dashboard', icon: 'bootstrapHouse', url: '/dashboard', roles: PAGE_ROLES.dashboard },
     { label: 'Accounts', icon: 'bootstrapPeople', url: '/accounts' },
-    { label: 'Holdings', icon: 'bootstrapWallet2', url: '/holdings', investorOnly: true },
-    { label: 'Deposit', icon: 'bootstrapCashCoin', url: '/deposit' },
-    { label: 'Orders', icon: 'bootstrapClockHistory', url: '/orders', investorOnly: true },
-    { label: 'Insights', icon: 'bootstrapLightbulbFill', url: '/insights' },
-    { label: 'Instruments', icon: 'bootstrapGraphUp', url: '/instruments' },
-    { label: 'News', icon: 'bootstrapNewspaper', url: '/news'},
+    { label: 'Holdings', icon: 'bootstrapWallet2', url: '/holdings', roles: PAGE_ROLES.holdings },
+    { label: 'Deposit', icon: 'bootstrapCashCoin', url: '/deposit', roles: PAGE_ROLES.deposit },
+    { label: 'Orders', icon: 'bootstrapClockHistory', url: '/orders', roles: PAGE_ROLES.newOrder },
+    { label: 'Order history', icon: 'bootstrapClockHistory', url: '/orders', roles: ['TRADING_HEAD'] },
+    { label: 'Insights', icon: 'bootstrapLightbulbFill', url: '/insights', roles: PAGE_ROLES.insights },
+    { label: 'Instruments', icon: 'bootstrapGraphUp', url: '/instruments', roles: PAGE_ROLES.instruments },
+    { label: 'News', icon: 'bootstrapNewspaper', url: '/news', roles: PAGE_ROLES.news },
   ];
 
   get menuLinks() {
-    return this.allMenuLinks.filter((l) => !('investorOnly' in l) || this.auth.isInvestor());
+    const role = this.auth.selectedRole();
+    return this.allMenuLinks.filter((l) => !l.roles || canAccess(role, l.roles));
   }
 
   profileMenuLinks = [

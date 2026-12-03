@@ -1,5 +1,6 @@
 import { Component, computed, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
 import { NewsService } from '../news/news.service';
 
 @Component({
@@ -10,6 +11,7 @@ import { NewsService } from '../news/news.service';
 })
 export class Footer {
   private readonly news = inject(NewsService);
+  readonly auth = inject(AuthService);
 
   readonly stories = computed(() => this.news.articles().slice(0, 15));
   readonly error = this.news.error;

@@ -276,3 +276,92 @@ describe('OrderList', () => {
     });
   });
 });
+
+describe('OrderList for a trading head', () => {
+  let fixture: ComponentFixture<OrderList>;
+  let httpTesting: HttpTestingController;
+  const headId = 'c0a80123-4567-489a-8abc-1234567890ab';
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [OrderList],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    }).compileComponents();
+
+    httpTesting = TestBed.inject(HttpTestingController);
+    const auth = TestBed.inject(AuthService);
+    auth.accounts.set([{ accountId: headId, accountName: 'Head Desk', role: 'TRADING_HEAD', status: 'ACTIVE' }]);
+    auth.selectedAccountId.set(headId);
+    fixture = TestBed.createComponent(OrderList);
+    fixture.detectChanges();
+  });
+
+  afterEach(() => {
+    httpTesting.match('/markets/news');
+    httpTesting.verify();
+  });
+
+  const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
+
+  it("shows every account's order history and never requests per-account orders", () => {
+    httpTesting.expectNone(`/accounts/${headId}/orders`);
+    httpTesting
+      .expectOne((r) => r.url === '/order-events' && r.params.get('accountId') === headId)
+      .flush([
+        {
+          eventId: 'e1',
+          accountId: 'a1',
+          accountName: 'Alice Investments',
+          instrumentSymbol: 'AAPL',
+          tradeDate: '2026-01-01T00:00:00Z',
+          settlementDate: null,
+          status: 'FILLED',
+          amount: 100,
+          side: 'BUY',
+          quantity: 2,
+        },
+        {
+          eventId: 'e2',
+          accountId: 'a2',
+          accountName: 'Bob Trading',
+          instrumentSymbol: 'HSBA',
+          tradeDate: '2026-01-02T00:00:00Z',
+          settlementDate: null,
+          status: 'FILLED',
+          amount: 50,
+          side: 'SELL',
+          quantity: 1,
+        },
+      ]);
+    fixture.detectChanges();
+
+    expect(text()).toContain('All order history');
+    expect(text()).toContain('Alice Investments');
+    expect(text()).toContain('Bob Trading');
+  });
+
+  it('is read-only: no new-order prompt, no current orders, no cancel or holdings buttons', () => {
+    httpTesting
+      .expectOne((r) => r.url === '/order-events')
+      .flush([
+        {
+          eventId: 'e1',
+          accountName: 'Alice Investments',
+          instrumentSymbol: 'AAPL',
+          tradeDate: '2026-01-01T00:00:00Z',
+          settlementDate: null,
+          status: 'FILLED',
+          amount: 100,
+          side: 'BUY',
+          quantity: 2,
+        },
+      ]);
+    fixture.detectChanges();
+
+    const el = fixture.nativeElement as HTMLElement;
+    expect(text()).not.toContain('Place a new order');
+    expect(text()).not.toContain('Current orders');
+    expect(el.querySelector('.cancel-order-button')).toBeNull();
+    expect(el.querySelector('a[href="/holdings"]')).toBeNull();
+  });
+});

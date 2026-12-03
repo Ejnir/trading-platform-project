@@ -14,6 +14,7 @@ describe('Insights', () => {
       providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
     }).compileComponents();
 
+    TestBed.inject(AuthService).selectedAccountId.set('analyst-1');
     fixture = TestBed.createComponent(Insights);
     component = fixture.componentInstance;
     await fixture.whenStable();
@@ -71,6 +72,21 @@ describe('Insights', () => {
 
     component.setHoursMarket('UK');
     http.expectOne((r) => r.url === '/insights/trading-hours' && r.params.get('market') === 'UK').flush(body);
+  });
+
+  it('identifies the selected account on every insights request', () => {
+    const http = TestBed.inject(HttpTestingController);
+    for (const path of ['daily-volume', 'buyer-types', 'trading-hours']) {
+      http.expectOne((r) => r.url === `/insights/${path}` && r.params.get('accountId') === 'analyst-1').flush({
+        labels: [],
+        orderCount: [],
+        totalAmount: [],
+        newCustomers: [],
+        returningCustomers: [],
+        symbols: [],
+        markets: [],
+      });
+    }
   });
 });
 

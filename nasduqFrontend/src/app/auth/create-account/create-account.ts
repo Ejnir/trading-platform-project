@@ -35,7 +35,7 @@ export class CreateAccount {
     this.error.set('');
     this.submitting.set(true);
     this.auth.createAccount(this.accountName.trim(), this.role).subscribe({
-      next: () => this.router.navigate(['/dashboard']),
+      next: () => this.router.navigate([this.auth.landingPath()]),
       error: (err: HttpErrorResponse) => {
         this.submitting.set(false);
         this.error.set(
