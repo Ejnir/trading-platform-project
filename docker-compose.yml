@@ -137,7 +137,7 @@ services:
       dockerfile: Dockerfile
     container_name: rmrf-frontend
     ports:
-      - "127.0.0.1:8090:8090"
+      - "8090:8090"
     networks:
       - rmrf-net
     depends_on:
