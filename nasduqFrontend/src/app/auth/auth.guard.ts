@@ -5,7 +5,8 @@ import { AuthService } from './auth.service';
 
 export const authGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
-  return auth.isLoggedIn() ? true : inject(Router).createUrlTree(['/']);
+  // isLoggedIn() detects an expired session, so sessionExpired must be read after it.
+  return auth.isLoggedIn() ? true : inject(Router).createUrlTree([auth.sessionExpired() ? '/login' : '/']);
 };
 
 export const guestGuard: CanActivateFn = () => {
@@ -24,4 +25,10 @@ export const hasAccountGuard: CanActivateFn = () => {
     map((accounts) => (accounts.length ? true : router.createUrlTree(['/create-account']))),
     catchError(() => of(true)),
   );
+};
+
+// Orders and holdings only apply to investor accounts.
+export const investorGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.isInvestor() ? true : inject(Router).createUrlTree(['/dashboard']);
 };

@@ -133,24 +133,38 @@ export class LoginService {
     try {
       const userId = await this.userIdFor(username);
       const [row] = await this.db
-        .select({ defaultCurrency: userSettings.defaultCurrency, defaultMarketId: userSettings.defaultMarketId })
+        .select({
+          defaultCurrency: userSettings.defaultCurrency,
+          defaultMarketId: userSettings.defaultMarketId,
+          jumpscares: userSettings.jumpscares,
+          volume: userSettings.volume,
+          muted: userSettings.muted,
+        })
         .from(userSettings)
         .where(eq(userSettings.userId, userId));
-      return row ?? { defaultCurrency: 'USD', defaultMarketId: null };
+      return row ?? { defaultCurrency: 'USD', defaultMarketId: null, jumpscares: false, volume: 80, muted: false };
     } catch (err) {
       throw this.translateError(err);
     }
   }
 
-  async updateSettings(username: string, { defaultCurrency, defaultMarketId }: UpdateSettingsDto) {
+  async updateSettings(username: string, dto: UpdateSettingsDto) {
     try {
       const userId = await this.userIdFor(username);
-      const values = { defaultCurrency, defaultMarketId: defaultMarketId ?? null };
+      const { defaultCurrency, defaultMarketId, jumpscares, volume, muted } = dto;
+      // Omitted optional fields leave the stored values untouched.
+      const values = {
+        defaultCurrency,
+        defaultMarketId: defaultMarketId ?? null,
+        ...(jumpscares === undefined ? {} : { jumpscares }),
+        ...(volume === undefined ? {} : { volume }),
+        ...(muted === undefined ? {} : { muted }),
+      };
       await this.db
         .insert(userSettings)
         .values({ userId, ...values })
         .onConflictDoUpdate({ target: userSettings.userId, set: values });
-      return values;
+      return await this.getSettings(username);
     } catch (err) {
       throw this.translateError(err);
     }
@@ -164,7 +178,7 @@ export class LoginService {
     return user.userId;
   }
 
-  async createInvestorAccount(username: string, accountName: string) {
+  async createAccount(username: string, accountName: string, role: 'INVESTOR' | 'ANALYST' = 'INVESTOR') {
     try {
       const [user] = await this.db.select({ userId: users.userId }).from(users).where(eq(users.username, username));
       if (!user) {
@@ -174,7 +188,7 @@ export class LoginService {
         accountId: randomUUID(),
         userId: user.userId,
         accountName: accountName.trim(),
-        role: 'INVESTOR',
+        role,
         status: 'ACTIVE',
         cashBalance: '0',
       };

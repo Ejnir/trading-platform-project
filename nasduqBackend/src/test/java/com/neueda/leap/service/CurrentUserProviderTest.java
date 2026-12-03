@@ -145,10 +145,13 @@ public class CurrentUserProviderTest {
     }
 
     @Test
-    void testBlankSecretRejectsEverything() throws Exception {
-        provider = new CurrentUserProvider(userRepo, "");
-        request("Bearer " + validToken());
+    void testBlankSecretIsRejectedAtConstruction() {
+        assertThrows(IllegalStateException.class, () -> new CurrentUserProvider(userRepo, ""));
+        assertThrows(IllegalStateException.class, () -> new CurrentUserProvider(userRepo, "                                "));
+    }
 
-        assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
+    @Test
+    void testShortSecretIsRejectedAtConstruction() {
+        assertThrows(IllegalStateException.class, () -> new CurrentUserProvider(userRepo, "short-secret"));
     }
 }

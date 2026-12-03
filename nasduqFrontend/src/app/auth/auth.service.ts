@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
-import { Observable, finalize, shareReplay, tap } from 'rxjs';
+import { Injectable, computed, inject, signal } from '@angular/core';
+import { Observable, finalize, shareReplay, switchMap, tap } from 'rxjs';
 import { LoginDto } from './login/login.dto';
 
 interface LoginResponse {
@@ -24,6 +24,9 @@ export interface UserProfile {
 export interface UserSettings {
   defaultCurrency: string;
   defaultMarketId: string | null;
+  jumpscares?: boolean;
+  volume?: number;
+  muted?: boolean;
 }
 
 interface StoredSession {
@@ -50,6 +53,9 @@ export class AuthService {
   readonly sessionExpired = signal(false);
   readonly accounts = signal<UserAccount[]>([]);
   readonly selectedAccountId = signal<string | null>(null);
+  readonly isInvestor = computed(
+    () => this.accounts().find((a) => a.accountId === this.selectedAccountId())?.role === 'INVESTOR',
+  );
 
   constructor() {
     const session = this.readSession();
@@ -149,6 +155,11 @@ export class AuthService {
     return this.http.put<UserSettings>('/auth/settings', settings);
   }
 
+  // Re-reads first so a stale copy of the other fields is never written back.
+  patchSettings(patch: Partial<UserSettings>): Observable<UserSettings> {
+    return this.getSettings().pipe(switchMap((current) => this.updateSettings({ ...current, ...patch })));
+  }
+
   selectAccount(accountId: string): void {
     const session = this.readSession();
     if (!session) {
@@ -190,8 +201,8 @@ export class AuthService {
     );
   }
 
-  createAccount(accountName: string): Observable<UserAccount> {
-    return this.http.post<UserAccount>('/auth/accounts', { accountName }).pipe(
+  createAccount(accountName: string, role: 'INVESTOR' | 'ANALYST'): Observable<UserAccount> {
+    return this.http.post<UserAccount>('/auth/accounts', { accountName, role }).pipe(
       tap((account) => {
         this.accounts.update((list) => sortByName([...list, account]));
         this.selectAccount(account.accountId);

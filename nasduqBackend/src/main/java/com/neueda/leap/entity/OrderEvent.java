@@ -17,6 +17,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
+import com.neueda.leap.DTOs.StatusChange;
+import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
 import lombok.Data;
@@ -78,6 +81,14 @@ public class OrderEvent {
     @JoinColumn(name = "account_id")
     @JsonIgnore
     private Account account;
+
+    // Links the event to the order (and its status history) that produced it; null for legacy events
+    @Setter
+    private UUID orderId;
+
+    @Setter
+    @Transient
+    private List<StatusChange> statusHistory;
 
     @JsonProperty("instrumentSymbol")
     public String getInstrumentSymbol() {

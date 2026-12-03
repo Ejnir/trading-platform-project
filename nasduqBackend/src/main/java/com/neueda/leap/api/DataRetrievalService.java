@@ -24,6 +24,12 @@ public class DataRetrievalService {
             @Value("${stock.api.url}") String API_URL,
             @Value("${yfinance.service.url}") String yfinanceUrl
     ) {
+        if (API_KEY == null || API_KEY.isBlank()) {
+            throw new IllegalStateException("API_KEY must be set and non-blank");
+        }
+        if (API_URL == null || API_URL.isBlank()) {
+            throw new IllegalStateException("API_URL must be set and non-blank");
+        }
         this.API_KEY = API_KEY;
         this.API_URL = API_URL;
         // Cloned before the API key header is added below so the key is not sent to the yfinance service.

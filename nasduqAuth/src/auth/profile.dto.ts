@@ -1,4 +1,4 @@
-import { IsEmail, IsIn, IsNotEmpty, IsOptional, IsString, IsUUID, MaxLength, MinLength } from 'class-validator';
+import { IsBoolean, IsEmail, IsIn, IsInt, IsNotEmpty, IsOptional, IsString, IsUUID, Max, MaxLength, Min, MinLength } from 'class-validator';
 
 export class ChangePasswordDto {
   @IsString()
@@ -36,4 +36,18 @@ export class UpdateSettingsDto {
   @IsOptional()
   @IsUUID()
   defaultMarketId?: string | null;
+
+  @IsOptional()
+  @IsBoolean()
+  jumpscares?: boolean;
+
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(100)
+  volume?: number;
+
+  @IsOptional()
+  @IsBoolean()
+  muted?: boolean;
 }

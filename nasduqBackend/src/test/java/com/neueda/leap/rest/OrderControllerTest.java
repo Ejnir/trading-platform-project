@@ -9,6 +9,8 @@ import com.neueda.leap.enums.Side;
 import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.OrderService;
+import com.neueda.leap.service.OrderStatusHistoryService;
+import com.neueda.leap.DTOs.StatusChange;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -52,6 +54,8 @@ class OrderControllerTest {
     private AccountService accountService;
     @MockitoBean
     private CurrentUserProvider currentUserProvider;
+    @MockitoBean
+    private OrderStatusHistoryService historyService;
 
     private Investor account;
     private Order order;
@@ -81,9 +85,13 @@ class OrderControllerTest {
     void testGetOrdersByAccountId() throws Exception {
         when(orderService.findByAccountAccountId(ACCOUNT)).thenReturn(Stream.of(order));
         when(orderService.getUnitPrice(order.getInstrument())).thenReturn(new BigDecimal("10"));
+        when(historyService.historyByOrder(any())).thenReturn(java.util.Map.of(ORDER,
+                java.util.List.of(new StatusChange(OrderStatus.SUBMITTED, Instant.parse("2026-01-01T00:00:00Z")))));
 
         mockMvc.perform(get("/accounts/" + ACCOUNT + "/orders"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].statusHistory[0].status").value("SUBMITTED"))
+                .andExpect(jsonPath("$[0].statusHistory[0].changedAt").exists())
                 .andExpect(jsonPath("$[0].instrumentSymbol").value("AAPL"))
                 .andExpect(jsonPath("$[0].price").value(10))
                 .andExpect(jsonPath("$[0].status").value("SUBMITTED"));
@@ -151,5 +159,14 @@ class OrderControllerTest {
         mockMvc.perform(delete("/accounts/" + ACCOUNT + "/orders/" + ORDER))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("USER_CANCELLED"));
+    }
+
+    @Test
+    void testCancelOrderAlreadyExecuted() throws Exception {
+        when(orderService.getOrderById(ORDER)).thenReturn(order);
+        when(orderService.userCancelOrder(ORDER)).thenThrow(new ResponseStatusException(HttpStatus.CONFLICT));
+
+        mockMvc.perform(delete("/accounts/" + ACCOUNT + "/orders/" + ORDER))
+                .andExpect(status().isConflict());
     }
 }
