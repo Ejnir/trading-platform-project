@@ -18,7 +18,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
-import com.neueda.leap.DTOs.StatusChange;
+import com.neueda.leap.dtos.StatusChange;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;

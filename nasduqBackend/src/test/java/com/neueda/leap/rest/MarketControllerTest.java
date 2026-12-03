@@ -1,6 +1,6 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.MarketResponse;
+import com.neueda.leap.dtos.MarketResponse;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.MarketService;
 import org.junit.jupiter.api.BeforeEach;

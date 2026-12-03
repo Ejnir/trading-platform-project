@@ -26,7 +26,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class AccountServiceTest {
+class AccountServiceTest {
 
     private final UUID USER = new UUID(6, 7);
     private final UUID WRONG_USER = new UUID(67, 7);

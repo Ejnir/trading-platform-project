@@ -1,7 +1,7 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.InstrumentPriceResponse;
-import com.neueda.leap.DTOs.data.Quote;
+import com.neueda.leap.dtos.InstrumentPriceResponse;
+import com.neueda.leap.dtos.data.Quote;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.repo.InstrumentRepo;
 import org.junit.jupiter.api.BeforeEach;
@@ -22,7 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class InstrumentPriceServiceTest {
+class InstrumentPriceServiceTest {
 
     private final UUID INSTRUMENT = new UUID(6767, 6767);
     private final UUID WRONG_INSTRUMENT = new UUID(67, 7);

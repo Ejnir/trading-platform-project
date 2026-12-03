@@ -1,6 +1,6 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.StatusChange;
+import com.neueda.leap.dtos.StatusChange;
 import com.neueda.leap.entity.OrderEvent;
 import com.neueda.leap.entity.OrderStatusHistory;
 import com.neueda.leap.enums.OrderStatus;
@@ -20,7 +20,7 @@ import java.util.UUID;
 public class OrderStatusHistoryService {
     private final OrderStatusHistoryRepo historyRepo;
 
-    public void record(UUID orderId, OrderStatus status) {
+    public void recordOrderStatus(UUID orderId, OrderStatus status) {
         historyRepo.save(new OrderStatusHistory(orderId, status, Instant.now()));
     }
 

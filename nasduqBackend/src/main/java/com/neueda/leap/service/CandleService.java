@@ -16,8 +16,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.neueda.leap.DTOs.CandleHistory;
-import com.neueda.leap.DTOs.data.CandleResponse;
+import com.neueda.leap.dtos.CandleHistory;
+import com.neueda.leap.dtos.data.CandleResponse;
 import com.neueda.leap.api.DataRetrievalService;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.enums.AssetClass;
@@ -138,11 +138,21 @@ public class CandleService {
                 List.of(instrument.getSymbol()), region, instrument.getAssetClass(), instrument.getCurrency());
         if (region == Region.IN && instrument.getAssetClass() == AssetClass.EQUITY) {
             String exchangeName = instrument.getExchange().getName().toUpperCase(Locale.ROOT);
-            String suffix = exchangeName.contains("BSE") ? ".BO" : exchangeName.contains("NSE") ? ".NS" : null;
+            String suffix = indianExchangeSuffix(exchangeName);
             if (suffix != null) {
                 return apiSymbols.stream().filter(s -> s.endsWith(suffix)).findFirst().orElse(apiSymbols.get(0));
             }
         }
         return apiSymbols.get(0);
+    }
+
+    private static String indianExchangeSuffix(String exchangeName) {
+        if (exchangeName.contains("BSE")) {
+            return ".BO";
+        }
+        if (exchangeName.contains("NSE")) {
+            return ".NS";
+        }
+        return null;
     }
 }

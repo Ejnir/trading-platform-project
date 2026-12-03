@@ -6,6 +6,9 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.mock.web.MockHttpServletRequest;
@@ -25,7 +28,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class CurrentUserProviderTest {
+class CurrentUserProviderTest {
 
     private final UUID USER = new UUID(6, 7);
     private final String SECRET = "test-secret-test-secret-test-secret";
@@ -87,23 +90,11 @@ public class CurrentUserProviderTest {
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
     }
 
-    @Test
-    void testMissingHeader() {
-        request(null);
-
-        assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
-    }
-
-    @Test
-    void testNonBearerHeader() {
-        request("Basic abc");
-
-        assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
-    }
-
-    @Test
-    void testMalformedToken() {
-        request("Bearer not-a-jwt");
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"Basic abc", "Bearer not-a-jwt"})
+    void testInvalidAuthorizationHeader(String authorization) {
+        request(authorization);
 
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
     }

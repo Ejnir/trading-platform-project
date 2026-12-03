@@ -1,4 +1,4 @@
-package com.neueda.leap.DTOs.data;
+package com.neueda.leap.dtos.data;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 

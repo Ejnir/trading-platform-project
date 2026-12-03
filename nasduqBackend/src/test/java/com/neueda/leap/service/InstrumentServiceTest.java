@@ -1,6 +1,6 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.InstrumentResponse;
+import com.neueda.leap.dtos.InstrumentResponse;
 import com.neueda.leap.entity.Company;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.entity.Market;
@@ -31,7 +31,7 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class InstrumentServiceTest {
+class InstrumentServiceTest {
 
     private final UUID MARKET = new UUID(1, 1);
     private final UUID WRONG_MARKET = new UUID(67, 7);

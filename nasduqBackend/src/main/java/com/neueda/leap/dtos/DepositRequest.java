@@ -1,4 +1,4 @@
-package com.neueda.leap.DTOs;
+package com.neueda.leap.dtos;
 
 import jakarta.validation.constraints.DecimalMin;
 import jakarta.validation.constraints.Digits;

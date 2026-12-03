@@ -2,7 +2,7 @@ package com.neueda.leap.service;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.neueda.leap.DTOs.NewsArticle;
+import com.neueda.leap.dtos.NewsArticle;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;

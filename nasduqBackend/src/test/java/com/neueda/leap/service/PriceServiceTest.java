@@ -1,7 +1,7 @@
 package com.neueda.leap.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.neueda.leap.DTOs.data.Quote;
+import com.neueda.leap.dtos.data.Quote;
 import com.neueda.leap.api.DataRetrievalService;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.entity.StockExchange;
@@ -33,7 +33,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class PriceServiceTest {
+class PriceServiceTest {
 
     @Mock
     private GlideClient valkey;
@@ -326,5 +326,100 @@ public class PriceServiceTest {
             new String[] {objectMapper.writeValueAsString(cached)}));
 
         assertEquals(cached, priceService.getInstrumentQuote(instrument));
+    }
+
+    private Instrument instrument(String symbol, Region region, String exchangeName) {
+        StockExchange exchange = new StockExchange();
+        exchange.setRegion(region);
+        exchange.setName(exchangeName);
+        Instrument instrument = new Instrument();
+        instrument.setSymbol(symbol);
+        instrument.setExchange(exchange);
+        instrument.setAssetClass(AssetClass.EQUITY);
+        instrument.setCurrency(Currency.USD);
+        return instrument;
+    }
+
+    private void assertIndianQuoteSymbol(String exchangeName, String expectedSymbol) throws Exception {
+        mockMget(objectMapper.writeValueAsString(quote("INFY.NS", Instant.now())),
+                objectMapper.writeValueAsString(quote("INFY.BO", Instant.now())));
+
+        Quote result = priceService.getInstrumentQuote(instrument("INFY", Region.IN, exchangeName));
+
+        assertEquals(expectedSymbol, result.getSymbol());
+    }
+
+    @Test
+    void testGetInstrumentQuoteIndianPrefersBse() throws Exception {
+        assertIndianQuoteSymbol("BSE India", "INFY.BO");
+    }
+
+    @Test
+    void testGetInstrumentQuoteIndianPrefersNse() throws Exception {
+        assertIndianQuoteSymbol("nse", "INFY.NS");
+    }
+
+    @Test
+    void testGetInstrumentQuoteIndianUnknownExchangeUsesFirst() throws Exception {
+        assertIndianQuoteSymbol("Other", "INFY.NS");
+    }
+
+    @Test
+    void testGetInstrumentQuoteFallsBackToOtherIndianListing() throws Exception {
+        mockMget(objectMapper.writeValueAsString(quote("INFY.NS", Instant.now())), null);
+        when(dataRetrievalService.getItems(any())).thenReturn(apiJson());
+
+        assertEquals("INFY.NS", priceService.getInstrumentQuote(instrument("INFY", Region.IN, "BSE")).getSymbol());
+    }
+
+    @Test
+    void testGetInstrumentQuoteReturnsNullWhenNoQuote() throws Exception {
+        mockMget((String) null);
+        when(dataRetrievalService.getItems(any())).thenReturn(apiJson());
+
+        assertNull(priceService.getInstrumentQuote(instrument("AAPL", Region.US, "NASDAQ")));
+    }
+
+    @Test
+    void testGetInstrumentQuoteUsesMatchingHeldInstrumentsAsFiller() throws Exception {
+        mockMget(null, null);
+        when(dataRetrievalService.getItems(any()))
+                .thenReturn(apiJson(apiEntry("AAPL", quote("AAPL", Instant.now()))));
+        mockSet();
+        Instrument held = instrument("MSFT", Region.US, "NASDAQ");
+        Instrument otherRegion = instrument("INFY", Region.IN, "NSE");
+
+        priceService.getInstrumentQuote(instrument("AAPL", Region.US, "NASDAQ"), List.of(held, otherRegion));
+
+        verify(dataRetrievalService).getItems(new String[] {"AAPL", "MSFT"});
+    }
+
+    @Test
+    void testGetStockInfoMergesFreshAndStaleWhenSourceFails() throws Exception {
+        Quote fresh = quote("AAPL", Instant.now());
+        Quote stale = quote("MSFT", Instant.now().minusSeconds(3600));
+        mockMget(objectMapper.writeValueAsString(fresh), objectMapper.writeValueAsString(stale));
+        when(dataRetrievalService.getItems(any())).thenThrow(new RestClientException("down"));
+
+        Map<String, Quote> quotes = priceService.getStockInfo(
+                new String[] {"AAPL", "MSFT"}, Region.US, AssetClass.EQUITY, Currency.USD);
+
+        assertEquals(fresh, quotes.get("AAPL"));
+        assertEquals(stale, quotes.get("MSFT"));
+    }
+
+    @Test
+    void testGetStockInfoKeepsStaleQuoteMissingFromResponse() throws Exception {
+        Quote stale = quote("MSFT", Instant.now().minusSeconds(3600));
+        mockMget(null, objectMapper.writeValueAsString(stale));
+        when(dataRetrievalService.getItems(any()))
+                .thenReturn(apiJson(apiEntry("AAPL", quote("AAPL", Instant.now()))));
+        mockSet();
+
+        Map<String, Quote> quotes = priceService.getStockInfo(
+                new String[] {"AAPL", "MSFT"}, Region.US, AssetClass.EQUITY, Currency.USD);
+
+        assertEquals(stale, quotes.get("MSFT"));
+        assertEquals(new BigDecimal("150.25"), quotes.get("AAPL").getPrice());
     }
 }

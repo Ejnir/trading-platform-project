@@ -1,6 +1,6 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.InstrumentResponse;
+import com.neueda.leap.dtos.InstrumentResponse;
 import com.neueda.leap.enums.AssetClass;
 import com.neueda.leap.enums.Currency;
 import com.neueda.leap.service.CurrentUserProvider;

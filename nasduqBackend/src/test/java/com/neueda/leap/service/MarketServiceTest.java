@@ -1,6 +1,6 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.MarketResponse;
+import com.neueda.leap.dtos.MarketResponse;
 import com.neueda.leap.entity.Market;
 import com.neueda.leap.repo.MarketRepo;
 import org.junit.jupiter.api.BeforeEach;
@@ -18,7 +18,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class MarketServiceTest {
+class MarketServiceTest {
 
     private final UUID MARKET_1 = new UUID(1, 1);
     private final UUID MARKET_2 = new UUID(2, 2);

@@ -27,7 +27,7 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class HoldingServiceTest {
+class HoldingServiceTest {
 
     private final UUID ACCOUNT = new UUID(7, 6);
     private final UUID ANALYST = new UUID(6, 7);
@@ -154,9 +154,9 @@ public class HoldingServiceTest {
     @Test
     void testAddHoldingNonInvestorAccount() {
         when(accountRepo.findById(ANALYST)).thenReturn(Optional.of(analyst));
+        Holding purchase = purchase(INSTRUMENT_1, 1, "1");
 
-        assertThrows(ResponseStatusException.class,
-                () -> holdingService.addHolding(ANALYST, purchase(INSTRUMENT_1, 1, "1")));
+        assertThrows(ResponseStatusException.class, () -> holdingService.addHolding(ANALYST, purchase));
     }
 
     @Test

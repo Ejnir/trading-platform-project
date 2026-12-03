@@ -1,7 +1,7 @@
-package com.neueda.leap.DTOs;
+package com.neueda.leap.dtos;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
-import com.neueda.leap.DTOs.data.Candle;
+import com.neueda.leap.dtos.data.Candle;
 
 import java.util.List;
 

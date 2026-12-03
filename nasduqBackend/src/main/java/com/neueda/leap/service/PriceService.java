@@ -8,9 +8,9 @@ import java.util.concurrent.ExecutionException;
 
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.neueda.leap.DTOs.data.Quote;
-import com.neueda.leap.DTOs.data.QuoteResponse;
-import com.neueda.leap.DTOs.data.QuoteResult;
+import com.neueda.leap.dtos.data.Quote;
+import com.neueda.leap.dtos.data.QuoteResponse;
+import com.neueda.leap.dtos.data.QuoteResult;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -157,16 +157,8 @@ public class PriceService {
 
             List<String> fetchList = buildFetchList(uncachedApiSymbols, fillerApiSymbols, cachedJsons, apiSymbols.size());
 
-            String data;
-            try {
-                data = fetchData(fetchList, region, assetClass);
-            } catch (RestClientException e) {
-                // The exception message can contain the request URL (and API key), so only the type is logged.
-                log.warn("Quote source failed ({}), serving stale cache", e.getClass().getSimpleName());
-                quotes.putAll(staleQuotes);
-                if (quotes.isEmpty()) {
-                    throw e;
-                }
+            String data = fetchDataOrServeStale(fetchList, region, assetClass, quotes, staleQuotes);
+            if (data == null) {
                 return quotes;
             }
 
@@ -218,6 +210,23 @@ public class PriceService {
             }
         }
         return fetchList;
+    }
+
+    // Returns null when the source fails and quotes has been filled from the stale cache instead.
+    private String fetchDataOrServeStale(
+            List<String> fetchList, Region region, AssetClass assetClass,
+            Map<String, Quote> quotes, Map<String, Quote> staleQuotes) {
+        try {
+            return fetchData(fetchList, region, assetClass);
+        } catch (RestClientException e) {
+            // The exception message can contain the request URL (and API key), so only the type is logged.
+            log.warn("Quote source failed ({}), serving stale cache", e.getClass().getSimpleName());
+            quotes.putAll(staleQuotes);
+            if (quotes.isEmpty()) {
+                throw e;
+            }
+            return null;
+        }
     }
 
     private String fetchData(List<String> fetchList, Region region, AssetClass assetClass) {
@@ -289,8 +298,7 @@ public class PriceService {
                 List.of(symbol), region, instrument.getAssetClass(), instrument.getCurrency());
         if (region == Region.IN && instrument.getAssetClass() == AssetClass.EQUITY) {
             String exchangeName = instrument.getExchange().getName().toUpperCase(Locale.ROOT);
-            String preferredSuffix = exchangeName.contains("BSE") ? ".BO"
-                    : exchangeName.contains("NSE") ? ".NS" : null;
+            String preferredSuffix = indianExchangeSuffix(exchangeName);
             if (preferredSuffix != null) {
                 apiSymbols.sort(Comparator.comparing(apiSymbol -> !apiSymbol.endsWith(preferredSuffix)));
             }
@@ -301,5 +309,15 @@ public class PriceService {
                 .filter(Objects::nonNull)
                 .findFirst()
                 .orElse(null);
+    }
+
+    private static String indianExchangeSuffix(String exchangeName) {
+        if (exchangeName.contains("BSE")) {
+            return ".BO";
+        }
+        if (exchangeName.contains("NSE")) {
+            return ".NS";
+        }
+        return null;
     }
 }

@@ -1,4 +1,4 @@
-package com.neueda.leap.DTOs;
+package com.neueda.leap.dtos;
 
 import com.neueda.leap.entity.User;
 

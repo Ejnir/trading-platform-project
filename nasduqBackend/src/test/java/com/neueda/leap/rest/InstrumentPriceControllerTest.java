@@ -1,6 +1,6 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.InstrumentPriceResponse;
+import com.neueda.leap.dtos.InstrumentPriceResponse;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.InstrumentPriceService;
 import org.junit.jupiter.api.Test;

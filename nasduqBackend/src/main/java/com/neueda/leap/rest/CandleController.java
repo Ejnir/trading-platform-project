@@ -1,6 +1,6 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.data.AdjustedClosePoint;
+import com.neueda.leap.dtos.data.AdjustedClosePoint;
 import com.neueda.leap.service.CandleService;
 import lombok.AllArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;

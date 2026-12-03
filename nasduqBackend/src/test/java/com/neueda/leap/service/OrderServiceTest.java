@@ -1,6 +1,6 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.data.Quote;
+import com.neueda.leap.dtos.data.Quote;
 import com.neueda.leap.entity.Analyst;
 import com.neueda.leap.entity.CashMovement;
 import com.neueda.leap.entity.Account;
@@ -248,7 +248,7 @@ public class OrderServiceTest {
         assertEquals(OrderStatus.SUBMITTED, order.getStatus());
         assertEquals(new BigDecimal("1000"), account.getCashBalance());
         verify(orderRepo).save(order);
-        verify(historyService).record(ORDER, OrderStatus.SUBMITTED);
+        verify(historyService).recordOrderStatus(ORDER, OrderStatus.SUBMITTED);
         verify(orderEventRepo, never()).save(any(OrderEvent.class));
         verify(priceService, never()).getInstrumentQuote(any(Instrument.class));
     }
@@ -296,7 +296,7 @@ public class OrderServiceTest {
         assertEquals(OrderStatus.REJECTED, event.getStatus());
         assertEquals(ORDER, event.getOrderId());
         assertEquals(new BigDecimal("50"), event.getAmount());
-        verify(historyService).record(ORDER, OrderStatus.REJECTED);
+        verify(historyService).recordOrderStatus(ORDER, OrderStatus.REJECTED);
         verify(orderRepo).delete(order);
         assertEquals(new BigDecimal("100"), account.getCashBalance());
     }
@@ -314,8 +314,8 @@ public class OrderServiceTest {
         assertEquals(OrderStatus.FILLED, event.getStatus());
         assertEquals(ORDER, event.getOrderId());
         assertEquals(new BigDecimal("950"), account.getCashBalance());
-        verify(historyService).record(ORDER, OrderStatus.ACCEPTED);
-        verify(historyService).record(ORDER, OrderStatus.FILLED);
+        verify(historyService).recordOrderStatus(ORDER, OrderStatus.ACCEPTED);
+        verify(historyService).recordOrderStatus(ORDER, OrderStatus.FILLED);
         verify(orderRepo).delete(order);
     }
 
@@ -399,7 +399,7 @@ public class OrderServiceTest {
         assertEquals(OrderStatus.USER_CANCELLED, event.getStatus());
         assertEquals(ORDER, event.getOrderId());
         assertEquals(BigDecimal.ZERO, event.getAmount());
-        verify(historyService).record(ORDER, OrderStatus.USER_CANCELLED);
+        verify(historyService).recordOrderStatus(ORDER, OrderStatus.USER_CANCELLED);
         verify(orderRepo).delete(order);
         assertThrows(ResponseStatusException.class, () -> orderService.userCancelOrder(WRONG_ORDER));
     }
@@ -437,7 +437,7 @@ public class OrderServiceTest {
         OrderEvent event = orderService.systemCancelOrder(ORDER);
 
         assertEquals(OrderStatus.SYSTEM_CANCELLED, event.getStatus());
-        verify(historyService).record(ORDER, OrderStatus.SYSTEM_CANCELLED);
+        verify(historyService).recordOrderStatus(ORDER, OrderStatus.SYSTEM_CANCELLED);
         verify(orderRepo).delete(order);
         assertThrows(ResponseStatusException.class, () -> orderService.systemCancelOrder(WRONG_ORDER));
     }

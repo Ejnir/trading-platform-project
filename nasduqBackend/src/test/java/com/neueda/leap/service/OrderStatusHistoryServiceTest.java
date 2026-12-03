@@ -1,6 +1,6 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.StatusChange;
+import com.neueda.leap.dtos.StatusChange;
 import com.neueda.leap.entity.OrderStatusHistory;
 import com.neueda.leap.enums.OrderStatus;
 import com.neueda.leap.repo.OrderStatusHistoryRepo;
@@ -34,7 +34,7 @@ class OrderStatusHistoryServiceTest {
     @Test
     void recordsStatusWithTimestamp() {
         Instant before = Instant.now();
-        service.record(ORDER, OrderStatus.SUBMITTED);
+        service.recordOrderStatus(ORDER, OrderStatus.SUBMITTED);
 
         ArgumentCaptor<OrderStatusHistory> captor = ArgumentCaptor.forClass(OrderStatusHistory.class);
         verify(repo).save(captor.capture());

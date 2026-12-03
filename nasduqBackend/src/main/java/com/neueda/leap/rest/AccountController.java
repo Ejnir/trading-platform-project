@@ -1,8 +1,8 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.AccountCreateRequest;
-import com.neueda.leap.DTOs.AccountResponse;
-import com.neueda.leap.DTOs.DepositRequest;
+import com.neueda.leap.dtos.AccountCreateRequest;
+import com.neueda.leap.dtos.AccountResponse;
+import com.neueda.leap.dtos.DepositRequest;
 import com.neueda.leap.entity.Analyst;
 import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.Investor;

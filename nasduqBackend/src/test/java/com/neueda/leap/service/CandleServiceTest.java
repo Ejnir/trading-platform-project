@@ -1,8 +1,8 @@
 package com.neueda.leap.service;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.neueda.leap.DTOs.CandleHistory;
-import com.neueda.leap.DTOs.data.Candle;
+import com.neueda.leap.dtos.CandleHistory;
+import com.neueda.leap.dtos.data.Candle;
 import com.neueda.leap.api.DataRetrievalService;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.entity.StockExchange;
