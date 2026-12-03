@@ -410,7 +410,17 @@ export class Holdings implements OnDestroy {
         legend: {
           position: 'top' as const,
           align: 'end' as const,
-          labels: { color: text, usePointStyle: true, boxWidth: 8, font: { weight: 600 as const } },
+          labels: {
+            color: text,
+            usePointStyle: true,
+            boxWidth: 12,
+            font: { weight: 600 as const },
+            generateLabels: (chart: Chart) =>
+              Chart.defaults.plugins.legend.labels.generateLabels(chart).map((item) => ({
+                ...item,
+                text: `\u00A0${item.text}`,
+              })),
+          },
         },
         tooltip: {
           padding: 12,
