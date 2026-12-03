@@ -1,5 +1,5 @@
 import { HttpClient } from '@angular/common/http';
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, computed, inject, signal } from '@angular/core';
 import { Observable, finalize, shareReplay, switchMap, tap } from 'rxjs';
 import { LoginDto } from './login/login.dto';
 
@@ -53,6 +53,9 @@ export class AuthService {
   readonly sessionExpired = signal(false);
   readonly accounts = signal<UserAccount[]>([]);
   readonly selectedAccountId = signal<string | null>(null);
+  readonly isInvestor = computed(
+    () => this.accounts().find((a) => a.accountId === this.selectedAccountId())?.role === 'INVESTOR',
+  );
 
   constructor() {
     const session = this.readSession();
@@ -198,8 +201,8 @@ export class AuthService {
     );
   }
 
-  createAccount(accountName: string): Observable<UserAccount> {
-    return this.http.post<UserAccount>('/auth/accounts', { accountName }).pipe(
+  createAccount(accountName: string, role: 'INVESTOR' | 'ANALYST'): Observable<UserAccount> {
+    return this.http.post<UserAccount>('/auth/accounts', { accountName, role }).pipe(
       tap((account) => {
         this.accounts.update((list) => sortByName([...list, account]));
         this.selectAccount(account.accountId);

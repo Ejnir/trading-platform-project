@@ -25,3 +25,9 @@ export const hasAccountGuard: CanActivateFn = () => {
     catchError(() => of(true)),
   );
 };
+
+// Orders and holdings only apply to investor accounts.
+export const investorGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.isInvestor() ? true : inject(Router).createUrlTree(['/dashboard']);
+};

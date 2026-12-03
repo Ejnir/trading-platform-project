@@ -178,7 +178,7 @@ export class LoginService {
     return user.userId;
   }
 
-  async createInvestorAccount(username: string, accountName: string) {
+  async createAccount(username: string, accountName: string, role: 'INVESTOR' | 'ANALYST' = 'INVESTOR') {
     try {
       const [user] = await this.db.select({ userId: users.userId }).from(users).where(eq(users.username, username));
       if (!user) {
@@ -188,7 +188,7 @@ export class LoginService {
         accountId: randomUUID(),
         userId: user.userId,
         accountName: accountName.trim(),
-        role: 'INVESTOR',
+        role,
         status: 'ACTIVE',
         cashBalance: '0',
       };

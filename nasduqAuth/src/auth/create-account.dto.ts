@@ -1,8 +1,12 @@
-import { IsNotEmpty, IsString, MaxLength } from 'class-validator';
+import { IsIn, IsNotEmpty, IsOptional, IsString, MaxLength } from 'class-validator';
 
 export class CreateAccountDto {
   @IsString()
   @IsNotEmpty()
   @MaxLength(50)
   accountName!: string;
+
+  @IsOptional()
+  @IsIn(['INVESTOR', 'ANALYST'])
+  role?: 'INVESTOR' | 'ANALYST';
 }
