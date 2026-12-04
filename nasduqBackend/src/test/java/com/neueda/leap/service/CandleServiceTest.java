@@ -293,4 +293,43 @@ class CandleServiceTest {
 
         assertEquals("INFY.NS", candleService.getCandles(nse).symbol());
     }
+
+    @Test
+    void testUkCryptoDoesNotUseYfinance() {
+        Instrument crypto = instrument("BTC", Region.UK, AssetClass.CRYPTO, "LSE");
+        when(priceService.reformatSymbols(List.of("BTC"), Region.UK, AssetClass.CRYPTO, Currency.USD))
+                .thenReturn(List.of("X:BTC-USD"));
+        when(valkey.get("candles:X:BTC-USD")).thenReturn(CompletableFuture.completedFuture(null));
+        when(dataRetrievalService.getCandles("X:BTC-USD")).thenReturn(BODY);
+        mockSet();
+
+        assertEquals("X:BTC-USD", candleService.getCandles(crypto).symbol());
+        verify(dataRetrievalService, never()).getUkCandles(any());
+    }
+
+    @Test
+    void testIndianCryptoUsesFirstSymbol() {
+        Instrument crypto = instrument("BTC", Region.IN, AssetClass.CRYPTO, "NSE India");
+        when(priceService.reformatSymbols(List.of("BTC"), Region.IN, AssetClass.CRYPTO, Currency.USD))
+                .thenReturn(List.of("X:BTC-USD"));
+        when(valkey.get("candles:X:BTC-USD")).thenReturn(CompletableFuture.completedFuture(null));
+        when(dataRetrievalService.getCandles("X:BTC-USD")).thenReturn(BODY);
+        mockSet();
+
+        assertEquals("X:BTC-USD", candleService.getCandles(crypto).symbol());
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"null", "{}"})
+    void testMissingCandleDataIsAnIncompleteResponse(String body) {
+        mockCachedNothing();
+        when(dataRetrievalService.getCandles("AAPL")).thenReturn(body);
+        Instrument instrument = usInstrument();
+
+        assertThrows(IllegalStateException.class, () -> candleService.getCandles(instrument));
+    }
+
+    private void mockCachedNothing() {
+        when(valkey.get("candles:AAPL")).thenReturn(CompletableFuture.completedFuture(null));
+    }
 }

@@ -571,4 +571,40 @@ class OrderServiceTest {
 
         assertThrows(ResponseStatusException.class, () -> orderService.executeOrder(order));
     }
+
+    @Test
+    void testProcessOrderIgnoresOrderThatIsNoLongerSubmitted() {
+        order.setStatus(OrderStatus.ACCEPTED);
+        when(orderRepo.findById(orderId)).thenReturn(Optional.of(order));
+        when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(orderRepo.existsById(orderId)).thenReturn(true);
+
+        orderService.processOrder(orderId);
+
+        verify(orderEventRepo, never()).save(any(OrderEvent.class));
+        verify(historyService, never()).recordOrderStatus(any(), any());
+    }
+
+    @Test
+    void testBuyingPowerWithoutPendingOrdersEqualsCash() {
+        when(orderRepo.findByAccountAccountIdAndSideAndStatusIn(eq(accountId), eq(Side.BUY), any()))
+                .thenReturn(null);
+
+        assertEquals(new BigDecimal("1000"), orderService.getBuyingPower(account));
+    }
+
+    @Test
+    void testBuyingPowerNeverGoesNegative() {
+        account.setCashBalance(new BigDecimal("10"));
+        Order pending = new Order();
+        pending.setAccount(account);
+        pending.setInstrument(instrument);
+        pending.setSide(Side.BUY);
+        pending.setQuantity(30);
+        when(orderRepo.findByAccountAccountIdAndSideAndStatusIn(eq(accountId), eq(Side.BUY), any()))
+                .thenReturn(List.of(pending));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
+
+        assertEquals(BigDecimal.ZERO, orderService.getBuyingPower(account));
+    }
 }

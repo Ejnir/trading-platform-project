@@ -1,6 +1,7 @@
 package com.neueda.leap.service;
 
 import com.neueda.leap.entity.Account;
+import com.neueda.leap.entity.Analyst;
 import com.neueda.leap.entity.Investor;
 import com.neueda.leap.entity.User;
 import com.neueda.leap.enums.AccountStatus;
@@ -15,13 +16,18 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.HttpStatusCode;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -111,5 +117,73 @@ class AccountServiceTest {
 
         assertThrows(ResponseStatusException.class,
                 () -> accountService.deposit(accountId, userId, BigDecimal.ONE));
+    }
+
+    private HttpStatusCode statusOf(Runnable action) {
+        return assertThrows(ResponseStatusException.class, action::run).getStatusCode();
+    }
+
+    @Test
+    void testGetAccountsForUser() {
+        when(accountRepo.findByUserUserId(userId)).thenReturn(List.of(account));
+
+        assertEquals(List.of(account), accountService.getAccountsForUser(userId).toList());
+    }
+
+    @Test
+    void testGetOwnedAccountOfAnotherUserIsNotFound() {
+        when(accountRepo.findById(accountId)).thenReturn(Optional.of(account));
+
+        assertEquals(HttpStatus.NOT_FOUND, statusOf(() -> accountService.getOwnedAccount(accountId, wrongUserId)));
+    }
+
+    @Test
+    void testDepositToMissingAccountIsNotFound() {
+        when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.empty());
+
+        assertEquals(HttpStatus.NOT_FOUND, statusOf(() -> accountService.deposit(accountId, userId, BigDecimal.ONE)));
+    }
+
+    @Test
+    void testDepositToNonInvestorIsForbiddenAndRecordsNothing() {
+        Analyst analyst = new Analyst();
+        analyst.setUser(user);
+        when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(analyst));
+
+        assertEquals(HttpStatus.FORBIDDEN, statusOf(() -> accountService.deposit(accountId, userId, BigDecimal.ONE)));
+        verify(cashMovementRepo, never()).save(any(CashMovement.class));
+    }
+
+    @Test
+    void testInactiveAccountDepositIsAConflictAndLeavesTheBalanceAlone() {
+        Investor investor = (Investor) account;
+        investor.setAccountStatus(AccountStatus.CLOSED);
+        investor.setCashBalance(new BigDecimal("10"));
+        when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+
+        assertEquals(HttpStatus.CONFLICT, statusOf(() -> accountService.deposit(accountId, userId, BigDecimal.ONE)));
+        assertEquals(new BigDecimal("10"), investor.getCashBalance());
+        verify(accountRepo, never()).save(any(Account.class));
+    }
+
+    @Test
+    void testDepositWithoutExistingBalanceStartsFromZero() {
+        ((Investor) account).setCashBalance(null);
+        when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(accountRepo.save(account)).thenReturn(account);
+
+        assertEquals(new BigDecimal("7.50"),
+                accountService.deposit(accountId, userId, new BigDecimal("7.50")).getCashBalance());
+    }
+
+    @Test
+    void testAddAccountAssignsTheCurrentUser() {
+        Account fresh = new Investor();
+        when(userRepo.findById(userId)).thenReturn(Optional.of(user));
+        when(accountRepo.save(fresh)).thenReturn(fresh);
+
+        accountService.addAccount(fresh, userId);
+
+        assertSame(user, fresh.getUser());
     }
 }

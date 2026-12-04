@@ -108,4 +108,47 @@ class InstrumentPriceServiceTest {
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, statusOf(instrumentId));
     }
+
+    private Quote quoteAt(String price) {
+        Quote quote = new Quote();
+        quote.setPrice(new BigDecimal(price));
+        quote.setCurrency("USD");
+        return quote;
+    }
+
+    @Test
+    void testHeldInstrumentsOfTheCurrentUserAreUsedAsFiller() {
+        UUID userId = new UUID(5, 5);
+        Instrument held = new Instrument();
+        held.setInstrumentId(new UUID(1, 1));
+        when(currentUserProvider.getCurrentUserId()).thenReturn(userId);
+        when(holdingService.getHeldInstrumentsForUser(userId)).thenReturn(java.util.List.of(held));
+        when(instrumentRepo.findByInstrumentIdAndExchange_Market_MarketId(instrumentId, marketId))
+                .thenReturn(Optional.of(instrument));
+        when(priceService.getInstrumentQuote(instrument, java.util.List.of(held))).thenReturn(quoteAt("12.50"));
+
+        assertEquals(new BigDecimal("12.50"), instrumentPriceService.getPrice(marketId, instrumentId).price());
+    }
+
+    @Test
+    void testPriceIsStillReturnedWhenTheUserCannotBeIdentified() {
+        when(currentUserProvider.getCurrentUserId()).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+        when(instrumentRepo.findByInstrumentIdAndExchange_Market_MarketId(instrumentId, marketId))
+                .thenReturn(Optional.of(instrument));
+        when(priceService.getInstrumentQuote(instrument, java.util.List.of())).thenReturn(quoteAt("12.50"));
+
+        assertEquals(new BigDecimal("12.50"), instrumentPriceService.getPrice(marketId, instrumentId).price());
+    }
+
+    @Test
+    void testPriceIsStillReturnedWhenHoldingsCannotBeLoaded() {
+        UUID userId = new UUID(5, 5);
+        when(currentUserProvider.getCurrentUserId()).thenReturn(userId);
+        when(holdingService.getHeldInstrumentsForUser(userId)).thenThrow(new IllegalStateException("db down"));
+        when(instrumentRepo.findByInstrumentIdAndExchange_Market_MarketId(instrumentId, marketId))
+                .thenReturn(Optional.of(instrument));
+        when(priceService.getInstrumentQuote(instrument, java.util.List.of())).thenReturn(quoteAt("12.50"));
+
+        assertEquals(new BigDecimal("12.50"), instrumentPriceService.getPrice(marketId, instrumentId).price());
+    }
 }

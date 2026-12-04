@@ -1,7 +1,7 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.MarketSnapshotResponse;
-import com.neueda.leap.DTOs.NewsResponse;
+import com.neueda.leap.dtos.MarketSnapshotResponse;
+import com.neueda.leap.dtos.NewsResponse;
 import com.neueda.leap.service.MarketInsightsService;
 import lombok.AllArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;

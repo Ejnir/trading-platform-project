@@ -1,6 +1,6 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.PerformancePointResponse;
+import com.neueda.leap.dtos.PerformancePointResponse;
 import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.Investor;
 import com.neueda.leap.repo.MarketPriceRepo;

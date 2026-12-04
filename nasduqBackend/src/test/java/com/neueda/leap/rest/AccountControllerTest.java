@@ -21,6 +21,8 @@ import java.util.stream.Stream;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -136,5 +138,29 @@ class AccountControllerTest {
                 .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
         mockMvc.perform(get("/accounts")).andExpect(status().isUnauthorized());
+    }
+
+    @Test
+    void testInvestorResponseIncludesBuyingPowerFromTheOrderService() throws Exception {
+        when(accountService.getOwnedAccount(accountId, user)).thenReturn(account);
+        when(orderService.getBuyingPower(account)).thenReturn(new java.math.BigDecimal("250.00"));
+
+        mockMvc.perform(get("/accounts/" + accountId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.buyingPower").value(250.00));
+    }
+
+    @Test
+    void testNonInvestorResponseDoesNotCalculateBuyingPower() throws Exception {
+        com.neueda.leap.entity.Analyst analyst = new com.neueda.leap.entity.Analyst();
+        ReflectionTestUtils.setField(analyst, "accountId", accountId);
+        analyst.setAccountName("research");
+        analyst.setUser(new User(user, "username", "pw", "email"));
+        when(accountService.getOwnedAccount(accountId, user)).thenReturn(analyst);
+
+        mockMvc.perform(get("/accounts/" + accountId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ANALYST"));
+        verify(orderService, never()).getBuyingPower(any());
     }
 }

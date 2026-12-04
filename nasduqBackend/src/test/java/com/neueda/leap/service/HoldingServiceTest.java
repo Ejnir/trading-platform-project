@@ -199,4 +199,24 @@ class HoldingServiceTest {
 
         assertThrows(ResponseStatusException.class, () -> holdingService.reduceHolding(accountId, instrument2Id, 1));
     }
+
+    @Test
+    void testGetHeldInstrumentsForUserListsEachInstrumentOnce() {
+        UUID userId = new UUID(1, 7);
+        Holding duplicate = new Holding();
+        duplicate.setInstrument(holdings.get(0).getInstrument());
+        when(holdingRepo.findByAccountUserUserId(userId))
+                .thenReturn(List.of(holdings.get(0), duplicate, holdings.get(1)));
+
+        assertEquals(List.of(holdings.get(0).getInstrument(), holdings.get(1).getInstrument()),
+                holdingService.getHeldInstrumentsForUser(userId));
+    }
+
+    @Test
+    void testGetHeldInstrumentsForUserWithoutHoldings() {
+        UUID userId = new UUID(1, 7);
+        when(holdingRepo.findByAccountUserUserId(userId)).thenReturn(List.of());
+
+        assertEquals(List.of(), holdingService.getHeldInstrumentsForUser(userId));
+    }
 }

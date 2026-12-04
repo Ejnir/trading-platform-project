@@ -472,4 +472,122 @@ class PriceServiceTest {
 
         verify(dataRetrievalService).getItems(new String[] {"AAPL"});
     }
+
+    @Test
+    void testGetStockInfoNullCachedEntryIsRefetched() throws Exception {
+        mockMget("null");
+        when(dataRetrievalService.getItems(any()))
+                .thenReturn(apiJson(apiEntry("AAPL", quote("AAPL", Instant.now()))));
+        mockSet();
+
+        Map<String, Quote> quotes = priceService.getStockInfo(
+                new String[] {"AAPL"}, Region.US, AssetClass.EQUITY, Currency.USD);
+
+        assertEquals(new BigDecimal("150.25"), quotes.get("AAPL").getPrice());
+    }
+
+    @Test
+    void testGetStockInfoFutureDatedCachedQuoteIsNotFresh() throws Exception {
+        mockMget(objectMapper.writeValueAsString(quote("AAPL", Instant.now().plusSeconds(3600))));
+        when(dataRetrievalService.getItems(any()))
+                .thenReturn(apiJson(apiEntry("AAPL", quote("AAPL", Instant.now()))));
+        mockSet();
+
+        priceService.getStockInfo(new String[] {"AAPL"}, Region.US, AssetClass.EQUITY, Currency.USD);
+
+        verify(dataRetrievalService).getItems(new String[] {"AAPL"});
+    }
+
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.ValueSource(strings = {"null", "{}", "{\"data\":{}}"})
+    void testGetStockInfoIncompleteResponses(String body) {
+        mockMget((String) null);
+        when(dataRetrievalService.getItems(any())).thenReturn(body);
+        String[] symbols = {"AAPL"};
+
+        assertThrows(IllegalStateException.class,
+                () -> priceService.getStockInfo(symbols, Region.US, AssetClass.EQUITY, Currency.USD));
+    }
+
+    @Test
+    void testGetStockInfoDisabledFillerOnlyFetchesRequestedSymbols() throws Exception {
+        PriceService noFiller = new PriceService(valkey, dataRetrievalService, 300, objectMapper,
+                popularSymbolProvider, false);
+        mockMget((String) null);
+        when(dataRetrievalService.getItems(any()))
+                .thenReturn(apiJson(apiEntry("AAPL", quote("AAPL", Instant.now()))));
+        mockSet();
+
+        noFiller.getStockInfo(
+                new String[] {"AAPL"}, Region.US, AssetClass.EQUITY, Currency.USD, List.of("MSFT"));
+
+        verify(dataRetrievalService).getItems(new String[] {"AAPL"});
+    }
+
+    @Test
+    void testGetStockInfoUkQuotesIgnoreFiller() throws Exception {
+        mockMget((String) null);
+        when(dataRetrievalService.getUkItems(any()))
+                .thenReturn(apiJson(apiEntry("HSBA.L", quote("HSBA.L", Instant.now()))));
+        mockSet();
+
+        priceService.getStockInfo(
+                new String[] {"HSBA"}, Region.UK, AssetClass.EQUITY, Currency.GBP, List.of("BP"));
+
+        verify(dataRetrievalService).getUkItems(new String[] {"HSBA.L"});
+    }
+
+    @Test
+    void testGetStockInfoUkCryptoDoesNotUseYfinance() throws Exception {
+        mockMget((String) null);
+        when(dataRetrievalService.getItems(any()))
+                .thenReturn(apiJson(apiEntry("X:BTC-USD", quote("X:BTC-USD", Instant.now()))));
+        mockSet();
+
+        priceService.getStockInfo(new String[] {"BTC"}, Region.UK, AssetClass.CRYPTO, Currency.USD);
+
+        verify(dataRetrievalService).getItems(new String[] {"X:BTC-USD"});
+        verify(dataRetrievalService, never()).getUkItems(any());
+    }
+
+    @Test
+    void testGetStockInfoSkipsQuotesWithoutAnyUsableSymbol() throws Exception {
+        mockMget((String) null);
+        when(dataRetrievalService.getItems(any()))
+                .thenReturn(apiJson(apiEntry(null, quote(null, Instant.now()))));
+
+        Map<String, Quote> quotes = priceService.getStockInfo(
+                new String[] {"AAPL"}, Region.US, AssetClass.EQUITY, Currency.USD);
+
+        assertTrue(quotes.isEmpty());
+        verify(valkey, never()).set(any(String.class), any(String.class), any());
+    }
+
+    @Test
+    void testGetInstrumentQuoteFillerOnlyUsesHeldInstrumentsOfSameKind() throws Exception {
+        mockMget(null, null);
+        when(dataRetrievalService.getItems(any()))
+                .thenReturn(apiJson(apiEntry("AAPL", quote("AAPL", Instant.now()))));
+        mockSet();
+        Instrument otherCurrency = instrument("SAP", Region.US, "NASDAQ");
+        otherCurrency.setCurrency(Currency.GBP);
+        Instrument otherAssetClass = instrument("BTC", Region.US, "NASDAQ");
+        otherAssetClass.setAssetClass(AssetClass.CRYPTO);
+        Instrument sameKind = instrument("MSFT", Region.US, "NASDAQ");
+
+        priceService.getInstrumentQuote(instrument("AAPL", Region.US, "NASDAQ"),
+                List.of(otherCurrency, otherAssetClass, sameKind));
+
+        verify(dataRetrievalService).getItems(new String[] {"AAPL", "MSFT"});
+    }
+
+    @Test
+    void testGetInstrumentQuoteIndianCryptoHasNoListingPreference() throws Exception {
+        Instrument crypto = instrument("BTC", Region.IN, "NSE");
+        crypto.setAssetClass(AssetClass.CRYPTO);
+        Quote cached = quote("X:BTC-USD", Instant.now());
+        mockMget(objectMapper.writeValueAsString(cached));
+
+        assertEquals(cached, priceService.getInstrumentQuote(crypto));
+    }
 }
