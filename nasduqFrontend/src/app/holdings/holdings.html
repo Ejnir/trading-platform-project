@@ -18,6 +18,54 @@
 			<div class="holdings-card" role="status" aria-live="polite">Loading holdings…</div>
 		}
 
+		@if (loaded && rows.length) {
+			<section class="holdings-card" aria-label="Performance comparison">
+				<div class="chart-toolbar">
+					<div>
+						<h3 class="h5 mb-1">Performance</h3>
+						<p class="card-hint mb-0">Select up to two holdings to compare. ◇ marks when you bought.</p>
+					</div>
+					<div class="btn-group range-group" role="group" aria-label="Chart mode">
+						<button type="button" class="btn btn-sm range-btn" [class.active]="effectiveMode === 'value'" [attr.aria-pressed]="effectiveMode === 'value'" [disabled]="mixedCurrencies" (click)="setMode('value')">Value</button>
+						<button type="button" class="btn btn-sm range-btn" [class.active]="effectiveMode === 'percent'" [attr.aria-pressed]="effectiveMode === 'percent'" (click)="setMode('percent')">% change</button>
+					</div>
+					<div class="btn-group range-group" role="group" aria-label="Time range">
+						@for (r of ranges; track r) {
+							<button type="button" class="btn btn-sm range-btn" [class.active]="r === range" [attr.aria-pressed]="r === range" (click)="setRange(r)">{{ r }}</button>
+						}
+					</div>
+				</div>
+
+				<div class="chip-row" role="group" aria-label="Holdings to compare">
+					@for (row of rows; track row.holdingId) {
+						<button type="button" class="stock-chip" [class.on]="isSelected(row)" [attr.aria-pressed]="isSelected(row)" (click)="toggle(row)">
+							<span class="chip-dot" [style.background]="colorFor(row) ?? 'transparent'"></span>{{ row.instrumentSymbol }}@if (row.exchangeName) { <span class="chip-tag">({{ row.exchangeName }})</span> }
+						</button>
+					}
+				</div>
+
+				@if (mixedCurrencies) {
+					<p class="card-hint mb-2">These holdings trade in different currencies, so the chart shows percent change since the start of the range.</p>
+				}
+
+				<div class="chart-wrap">
+					@if (selectedIds.length === 0) {
+						<p class="chart-message">Select a holding to see its chart.</p>
+					} @else if (chartLoading) {
+						<p class="chart-message"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading price history…</p>
+					} @else if (chartError) {
+						<p class="chart-message text-danger">Could not load price history for every selected holding.</p>
+					}
+					<canvas
+						#chartCanvas
+						role="img"
+						aria-label="Line chart of position value over time for the selected holdings"
+						[class.invisible]="selectedIds.length === 0 || chartLoading"
+					></canvas>
+				</div>
+			</section>
+		}
+
 		@if (selectedAccount) {
 			<section class="summary-grid" aria-label="Account summary">
 				<div class="holdings-card summary-card">
@@ -113,13 +161,13 @@
 											</td>
 											<td class="text-end text-nowrap">
 												<a
-													class="btn btn-sm btn-success me-1"
+													class="btn btn-sm btn-buy me-1"
 													routerLink="/orders/new"
 													[queryParams]="{ instrumentId: row.instrumentId, marketId: row.marketId, side: 'BUY', symbol: row.instrumentSymbol, companyName: row.companyName, assetClass: row.assetClass, exchangeName: row.exchangeName }"
 													[attr.aria-label]="'Buy ' + row.instrumentSymbol"
 												>Buy</a>
 												<a
-													class="btn btn-sm btn-outline-danger"
+													class="btn btn-sm btn-sell"
 													routerLink="/orders/new"
 													[queryParams]="{ instrumentId: row.instrumentId, marketId: row.marketId, side: 'SELL', symbol: row.instrumentSymbol, companyName: row.companyName, assetClass: row.assetClass, exchangeName: row.exchangeName }"
 													[attr.aria-label]="'Sell ' + row.instrumentSymbol"

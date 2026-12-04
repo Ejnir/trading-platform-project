@@ -55,3 +55,32 @@ WHERE e.name IN ('NSE', 'BSE')
       WHERE i.symbol = 'RELIANCE'
         AND i.exchange_id = e.exchange_id
   );
+
+-- US (NASDAQ)
+INSERT INTO instruments (instrument_id, exchange_id, symbol, asset_class, currency, tradable)
+SELECT gen_random_uuid(), e.exchange_id, v.symbol, 'EQUITY', 'USD', TRUE
+FROM (VALUES ('MSFT'), ('GOOGL'), ('AMZN'), ('NVDA'), ('META'), ('TSLA'), ('NFLX'), ('AMD'), ('INTC'), ('COST')) AS v(symbol)
+JOIN stock_exchanges e ON e.name = 'NASDAQ'
+WHERE NOT EXISTS (SELECT 1 FROM instruments i WHERE i.symbol = v.symbol AND i.exchange_id = e.exchange_id);
+
+-- US (NYSE)
+INSERT INTO instruments (instrument_id, exchange_id, symbol, asset_class, currency, tradable)
+SELECT gen_random_uuid(), e.exchange_id, v.symbol, 'EQUITY', 'USD', TRUE
+FROM (VALUES ('JPM'), ('V'), ('WMT'), ('DIS'), ('KO'), ('PFE'), ('XOM'), ('BA'), ('NKE'), ('MCD')) AS v(symbol)
+JOIN stock_exchanges e ON e.name = 'NYSE'
+WHERE NOT EXISTS (SELECT 1 FROM instruments i WHERE i.symbol = v.symbol AND i.exchange_id = e.exchange_id);
+
+-- UK (LSE)
+INSERT INTO instruments (instrument_id, exchange_id, symbol, asset_class, currency, tradable)
+SELECT gen_random_uuid(), e.exchange_id, v.symbol, 'EQUITY', 'GBP', TRUE
+FROM (VALUES ('BARC'), ('LLOY'), ('BP'), ('SHEL'), ('AZN'), ('GSK'), ('ULVR'), ('VOD'), ('RIO'), ('DGE'), ('BATS'), ('NG')) AS v(symbol)
+JOIN stock_exchanges e ON e.name = 'LSE'
+WHERE NOT EXISTS (SELECT 1 FROM instruments i WHERE i.symbol = v.symbol AND i.exchange_id = e.exchange_id);
+
+-- IN (NSE and BSE)
+INSERT INTO instruments (instrument_id, exchange_id, symbol, asset_class, currency, tradable)
+SELECT gen_random_uuid(), e.exchange_id, v.symbol, 'EQUITY', 'INR', TRUE
+FROM (VALUES ('TCS'), ('HDFCBANK'), ('INFY'), ('ICICIBANK'), ('SBIN'), ('AXISBANK'), ('KOTAKBANK'), ('ITC'),
+             ('BAJFINANCE'), ('SUNPHARMA'), ('TITAN'), ('HINDUNILVR'), ('HCLTECH'), ('TATASTEEL'), ('LT'), ('MARUTI')) AS v(symbol)
+JOIN stock_exchanges e ON e.name IN ('NSE', 'BSE')
+WHERE NOT EXISTS (SELECT 1 FROM instruments i WHERE i.symbol = v.symbol AND i.exchange_id = e.exchange_id);

@@ -36,3 +36,131 @@
 	font-size: 1.35rem;
 	font-weight: 600;
 }
+
+.card-hint,
+.chart-message {
+	color: var(--bs-secondary-color);
+}
+
+.chart-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 1rem;
+}
+
+.range-group {
+	padding: 0.25rem;
+	background: var(--bs-tertiary-bg);
+	border-radius: 0.9rem;
+}
+
+.range-btn {
+	border: 0;
+	border-radius: 0.65rem !important;
+	color: var(--bs-secondary-color);
+	font-weight: 650;
+}
+
+.range-btn.active {
+	color: #fff;
+	background: #368727;
+	box-shadow: 0 4px 12px rgba(54, 135, 39, 0.3);
+}
+
+.range-btn:disabled {
+	opacity: 0.45;
+}
+
+.chip-row {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-bottom: 1.25rem;
+}
+
+.stock-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.35rem 0.9rem;
+	color: var(--bs-body-color);
+	background: transparent;
+	border: 1px solid var(--bs-border-color);
+	border-radius: 999px;
+	font-size: 0.85rem;
+	font-weight: 650;
+}
+
+.stock-chip:hover {
+	background: var(--bs-tertiary-bg);
+}
+
+.stock-chip.on {
+	background: var(--bs-success-bg-subtle);
+	border-color: #79ad6f;
+}
+
+.stock-chip:focus-visible,
+.range-btn:focus-visible {
+	outline: 3px solid var(--bs-body-color);
+	outline-offset: 2px;
+}
+
+.chip-tag {
+	opacity: 0.7;
+	font-weight: 500;
+}
+
+.chip-dot {
+	width: 0.6rem;
+	height: 0.6rem;
+	border-radius: 50%;
+}
+
+.chart-wrap {
+	position: relative;
+	height: 22rem;
+}
+
+.chart-message {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	text-align: center;
+}
+
+@media (max-width: 575.98px) {
+	.chart-wrap {
+		height: 18rem;
+	}
+}
+
+.btn-buy {
+	color: #fff;
+	background: #3f8f4a;
+	border-color: #3f8f4a;
+}
+
+.btn-buy:hover {
+	color: #fff;
+	background: #357b3f;
+	border-color: #357b3f;
+}
+
+.btn-sell {
+	color: #b5524a;
+	background: transparent;
+	border-color: #d9a29d;
+}
+
+.btn-sell:hover {
+	color: #fff;
+	background: #c46a62;
+	border-color: #c46a62;
+}
