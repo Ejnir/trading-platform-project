@@ -83,10 +83,19 @@ class HoldingControllerTest {
 
     @Test
     void testGetHoldingsForUnownedAccount() throws Exception {
-        when(accountService.getOwnedAccount(wrongAccountId, user))
+        when(accountService.getOwnedAccount(wrongAccountId, user, Investor.class))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         mockMvc.perform(get("/accounts/" + wrongAccountId + "/holdings"))
                 .andExpect(status().isNotFound());
+    }
+
+    @Test
+    void testGetHoldingsForNonInvestorAccount() throws Exception {
+        when(accountService.getOwnedAccount(ACCOUNT, USER, Investor.class))
+                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
+
+        mockMvc.perform(get("/accounts/" + ACCOUNT + "/holdings"))
+                .andExpect(status().isForbidden());
     }
 }

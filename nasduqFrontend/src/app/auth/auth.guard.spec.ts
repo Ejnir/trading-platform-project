@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
-import { authGuard } from './auth.guard';
+import { authGuard, roleGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
 describe('authGuard', () => {
@@ -38,5 +38,59 @@ describe('authGuard', () => {
 
     expect(auth.sessionExpired()).toBe(true);
     expect(TestBed.inject(Router).serializeUrl(result)).toBe('/login');
+  });
+});
+
+describe('roleGuard', () => {
+  const account = (role: string) => ({ accountId: 'a1', accountName: 'Acct', role, status: 'ACTIVE' });
+
+  const run = (allowed: readonly string[]) =>
+    TestBed.runInInjectionContext(() =>
+      roleGuard(allowed)({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+    ) as UrlTree | boolean;
+
+  const selectRole = (role: string | null) => {
+    const auth = TestBed.inject(AuthService);
+    if (role) {
+      auth.accounts.set([account(role)]);
+      auth.selectedAccountId.set('a1');
+    }
+  };
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+  });
+
+  afterEach(() => sessionStorage.clear());
+
+  it('lets an allowed role through', () => {
+    selectRole('ANALYST');
+
+    expect(run(['ANALYST'])).toBe(true);
+  });
+
+  it.each([
+    ['INVESTOR', '/dashboard'],
+    ['ANALYST', '/insights'],
+    ['TRADING_HEAD', '/orders'],
+    ['ADMIN', '/accounts'],
+  ])('sends a blocked %s account to %s', (role, landing) => {
+    selectRole(role);
+    const blockedFor = role === 'INVESTOR' ? ['ANALYST'] : ['INVESTOR'];
+
+    const result = run(blockedFor) as UrlTree;
+
+    expect(TestBed.inject(Router).serializeUrl(result)).toBe(landing);
+  });
+
+  it('sends users without a known role to the accounts page rather than looping', () => {
+    selectRole(null);
+
+    const result = run(['INVESTOR']) as UrlTree;
+
+    expect(TestBed.inject(Router).serializeUrl(result)).toBe('/accounts');
   });
 });

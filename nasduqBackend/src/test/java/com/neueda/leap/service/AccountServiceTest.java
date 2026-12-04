@@ -67,6 +67,31 @@ class AccountServiceTest {
     }
 
     @Test
+    void testGetOwnedAccountOfRequiredTypeReturnsIt() {
+        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+
+        assertSame(account, accountService.getOwnedAccount(ACCOUNT, USER, Investor.class));
+    }
+
+    @Test
+    void testGetOwnedAccountOfWrongTypeIsForbidden() {
+        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> accountService.getOwnedAccount(ACCOUNT, USER, Analyst.class));
+        assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
+    }
+
+    @Test
+    void testGetOwnedAccountOfTypeStillHidesOtherUsersAccounts() {
+        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class,
+                () -> accountService.getOwnedAccount(ACCOUNT, WRONG_USER, Investor.class));
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+    }
+
+    @Test
     void testAddAccount() {
         Account accountBefore = new Investor();
 

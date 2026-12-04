@@ -18,6 +18,10 @@ public class OrderEventService {
         return orderEventRepo.findAll();
     }
 
+    public List<OrderEvent> getAllOrderEventsNewestFirst() {
+        return historyService.attachHistory(orderEventRepo.findAllByOrderByTradeDateDesc());
+    }
+
     public List<OrderEvent> getOrderEventsByAccountId(java.util.UUID accountId) {
         return historyService.attachHistory(orderEventRepo.findByAccountAccountIdOrderByTradeDateDesc(accountId));
     }

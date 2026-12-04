@@ -1,6 +1,7 @@
 import { inject } from '@angular/core';
 import { CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
+import { PAGE_ROLES, canAccess } from './access';
 import { AuthService } from './auth.service';
 
 export const authGuard: CanActivateFn = () => {
@@ -27,8 +28,12 @@ export const hasAccountGuard: CanActivateFn = () => {
   );
 };
 
-// Orders and holdings only apply to investor accounts.
-export const investorGuard: CanActivateFn = () => {
-  const auth = inject(AuthService);
-  return auth.isInvestor() ? true : inject(Router).createUrlTree(['/dashboard']);
-};
+// Restricts a page to the selected account's role; other roles are sent to their own landing page.
+export const roleGuard =
+  (allowed: readonly string[]): CanActivateFn =>
+  () => {
+    const auth = inject(AuthService);
+    return canAccess(auth.selectedRole(), allowed) ? true : inject(Router).createUrlTree([auth.landingPath()]);
+  };
+
+export const investorGuard = roleGuard(PAGE_ROLES.holdings);

@@ -45,6 +45,15 @@ public class AccountService {
         return account;
     }
 
+    // 403 rather than 404: the account is the caller's own, it just has the wrong role for this resource
+    public <T extends Account> T getOwnedAccount(UUID accountId, UUID userId, Class<T> type) {
+        Account account = getOwnedAccount(accountId, userId);
+        if (!type.isInstance(account)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account type cannot access this resource.");
+        }
+        return type.cast(account);
+    }
+
     @Transactional
     public Investor deposit(UUID accountId, UUID userId, BigDecimal amount) {
         // Lock the row so concurrent deposits and orders don't overwrite each other's balance

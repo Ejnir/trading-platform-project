@@ -3,18 +3,25 @@
 		<header class="page-heading mb-4">
 			<div>
 				<p class="eyebrow mb-2">TRADING</p>
-				<h2 class="mb-2">Orders</h2>
-				<p class="heading-copy mb-0">Place a new order or review your selected account's orders.</p>
+				@if (isTradingHead) {
+					<h2 class="mb-2">Order history</h2>
+					<p class="heading-copy mb-0">Review the order history of every account.</p>
+				} @else {
+					<h2 class="mb-2">Orders</h2>
+					<p class="heading-copy mb-0">Place a new order or review your selected account's orders.</p>
+				}
 			</div>
 		</header>
 
-		<section class="info-card mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
-			<div>
-				<h3 class="h5 mb-1">Ready to trade?</h3>
-				<p class="muted-copy mb-0">Buy or sell units of an instrument in your investor account.</p>
-			</div>
-			<a class="btn btn-primary btn-lg" routerLink="/orders/new">Place a new order</a>
-		</section>
+		@if (!isTradingHead) {
+			<section class="info-card mb-4 d-flex flex-wrap align-items-center justify-content-between gap-3">
+				<div>
+					<h3 class="h5 mb-1">Ready to trade?</h3>
+					<p class="muted-copy mb-0">Buy or sell units of an instrument in your investor account.</p>
+				</div>
+				<a class="btn btn-primary btn-lg" routerLink="/orders/new">Place a new order</a>
+			</section>
+		}
 
 		<section class="order-card mb-4" aria-labelledby="selected-account-title">
 			<h3 id="selected-account-title" class="h5 mb-2">Selected account</h3>
@@ -43,6 +50,7 @@
 		}
 
 		@if (loaded) {
+			@if (!isTradingHead) {
 			<section class="order-card mb-4" aria-labelledby="current-orders-title">
 				<h3 id="current-orders-title" class="h5 mb-3">Current orders</h3>
 				@if (!orders.length) {
@@ -89,11 +97,12 @@
 					</div>
 				}
 			</section>
+			}
 
 			<section class="order-card" aria-labelledby="order-history-title">
-				<h3 id="order-history-title" class="h5 mb-3">Previous order history</h3>
+				<h3 id="order-history-title" class="h5 mb-3">{{ isTradingHead ? 'All order history' : 'Previous order history' }}</h3>
 				@if (!events.length) {
-					<p class="muted-copy mb-0">This account has no previous order history.</p>
+					<p class="muted-copy mb-0">{{ isTradingHead ? 'There is no order history yet.' : 'This account has no previous order history.' }}</p>
 				} @else {
 					<div class="table-responsive">
 						<table class="table align-middle mb-0 aligned-table stack-table" role="table">
@@ -110,7 +119,7 @@
 									<th scope="col" role="columnheader">Side</th>
 									<th scope="col" role="columnheader" class="text-end">Quantity</th>
 									<th scope="col" role="columnheader" class="text-end">Price</th>
-									<th scope="col" role="columnheader" class="text-end">Action</th>
+									<th scope="col" role="columnheader" class="text-end">{{ isTradingHead ? 'Account' : 'Action' }}</th>
 								</tr>
 							</thead>
 							<tbody role="rowgroup">
@@ -128,10 +137,14 @@
 										<td role="cell" data-label="Side">{{ event.side }}</td>
 										<td role="cell" data-label="Quantity" class="text-end">{{ event.quantity }}</td>
 										<td role="cell" data-label="Price" class="text-end">{{ event.amount > 0 ? event.amount : '—' }}</td>
-										<td role="cell" data-label="Action" class="text-end">
-											<!-- TODO: open holdings with this instrument's holding selected, and add a test for that selection. -->
-											<a class="btn btn-sm btn-outline-primary" routerLink="/holdings" [attr.aria-label]="'View ' + event.instrumentSymbol + ' in holdings'">Holdings</a>
-										</td>
+										@if (isTradingHead) {
+											<td role="cell" data-label="Account" class="text-end">{{ event.accountName ?? '—' }}</td>
+										} @else {
+											<td role="cell" data-label="Action" class="text-end">
+												<!-- TODO: open holdings with this instrument's holding selected, and add a test for that selection. -->
+												<a class="btn btn-sm btn-outline-primary" routerLink="/holdings" [attr.aria-label]="'View ' + event.instrumentSymbol + ' in holdings'">Holdings</a>
+											</td>
+										}
 									</tr>
 								}
 							</tbody>

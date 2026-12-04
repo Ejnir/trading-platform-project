@@ -1,7 +1,10 @@
 package com.neueda.leap.rest;
 
 import com.neueda.leap.api.InsightsClient;
+import com.neueda.leap.entity.Analyst;
+import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
@@ -13,8 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -27,18 +29,29 @@ class InsightsControllerTest {
     private static final String BUYER_TYPES = "{\"labels\":[\"2026-01-01\"],\"newCustomers\":[1]}";
     private static final String TRADING_HOURS = "{\"labels\":[\"09:00\"],\"orderCount\":[4],\"markets\":[\"US\"]}";
 
+    private final UUID USER = new UUID(6, 7);
+    private final UUID ACCOUNT = new UUID(7, 6);
+
     @Autowired
     private MockMvc mockMvc;
     @MockitoBean
     private InsightsClient insightsClient;
     @MockitoBean
+    private AccountService accountService;
+    @MockitoBean
     private CurrentUserProvider currentUserProvider;
+
+    @BeforeEach
+    void setUp() {
+        when(currentUserProvider.getCurrentUserId()).thenReturn(USER);
+        when(accountService.getOwnedAccount(ACCOUNT, USER, Analyst.class)).thenReturn(new Analyst());
+    }
 
     @Test
     void testDailyVolumeDefaultsToThirtyDaysAndAllStocks() throws Exception {
         when(insightsClient.getDailyVolume(30, null)).thenReturn(DAILY_VOLUME);
 
-        mockMvc.perform(get("/insights/daily-volume"))
+        mockMvc.perform(get("/insights/daily-volume").param("accountId", ACCOUNT.toString()))
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json(DAILY_VOLUME));
@@ -48,7 +61,8 @@ class InsightsControllerTest {
     void testDailyVolumePassesDaysAndSymbol() throws Exception {
         when(insightsClient.getDailyVolume(7, "AAPL")).thenReturn(DAILY_VOLUME);
 
-        mockMvc.perform(get("/insights/daily-volume").param("days", "7").param("symbol", "AAPL"))
+        mockMvc.perform(get("/insights/daily-volume").param("accountId", ACCOUNT.toString())
+                        .param("days", "7").param("symbol", "AAPL"))
                 .andExpect(status().isOk())
                 .andExpect(content().json(DAILY_VOLUME));
     }
@@ -57,7 +71,8 @@ class InsightsControllerTest {
     void testBuyerTypesPassesDaysAndSymbol() throws Exception {
         when(insightsClient.getBuyerTypes(90, "HSBA")).thenReturn(BUYER_TYPES);
 
-        mockMvc.perform(get("/insights/buyer-types").param("days", "90").param("symbol", "HSBA"))
+        mockMvc.perform(get("/insights/buyer-types").param("accountId", ACCOUNT.toString())
+                        .param("days", "90").param("symbol", "HSBA"))
                 .andExpect(status().isOk())
                 .andExpect(content().json(BUYER_TYPES));
     }
@@ -66,7 +81,8 @@ class InsightsControllerTest {
     void testTradingHoursPassesDaysAndMarket() throws Exception {
         when(insightsClient.getTradingHours(7, "US")).thenReturn(TRADING_HOURS);
 
-        mockMvc.perform(get("/insights/trading-hours").param("days", "7").param("market", "US"))
+        mockMvc.perform(get("/insights/trading-hours").param("accountId", ACCOUNT.toString())
+                        .param("days", "7").param("market", "US"))
                 .andExpect(status().isOk())
                 .andExpect(content().json(TRADING_HOURS));
     }
@@ -75,7 +91,7 @@ class InsightsControllerTest {
     void testTradingHoursDefaultsToThirtyDaysAndAllMarkets() throws Exception {
         when(insightsClient.getTradingHours(30, null)).thenReturn(TRADING_HOURS);
 
-        mockMvc.perform(get("/insights/trading-hours"))
+        mockMvc.perform(get("/insights/trading-hours").param("accountId", ACCOUNT.toString()))
                 .andExpect(status().isOk())
                 .andExpect(content().json(TRADING_HOURS));
     }
@@ -85,33 +101,62 @@ class InsightsControllerTest {
         byte[] png = {(byte) 0x89, 'P', 'N', 'G'};
         when(insightsClient.getDailyVolumePng(14)).thenReturn(png);
 
-        mockMvc.perform(get("/insights/daily-volume.png").param("days", "14"))
+        mockMvc.perform(get("/insights/daily-volume.png").param("accountId", ACCOUNT.toString()).param("days", "14"))
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.IMAGE_PNG))
                 .andExpect(content().bytes(png));
     }
 
     @Test
-    void testEndpointsRequireLogin() throws Exception {
-        when(currentUserProvider.getCurrentUserId()).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+    void testNonAnalystAccountIsForbidden() throws Exception {
+        when(accountService.getOwnedAccount(ACCOUNT, USER, Analyst.class))
+                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
 
-        for (String path : new String[]{"/insights/daily-volume", "/insights/buyer-types",
-                "/insights/trading-hours", "/insights/daily-volume.png"}) {
-            mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
-        }
-        verify(insightsClient, never()).getDailyVolume(30, null);
-        verify(insightsClient, never()).getBuyerTypes(30, null);
-        verify(insightsClient, never()).getTradingHours(30, null);
-        verify(insightsClient, never()).getDailyVolumePng(30);
+        assertEveryEndpointRejects(ACCOUNT, status().isForbidden());
     }
 
     @Test
-    void testLoginIsCheckedWithoutFilteringByUser() throws Exception {
-        when(currentUserProvider.getCurrentUserId()).thenReturn(UUID.randomUUID());
-        when(insightsClient.getBuyerTypes(30, null)).thenReturn(BUYER_TYPES);
+    void testUnownedAccountIsNotFound() throws Exception {
+        UUID other = new UUID(67, 7);
+        when(accountService.getOwnedAccount(other, USER, Analyst.class))
+                .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        mockMvc.perform(get("/insights/buyer-types")).andExpect(status().isOk());
+        assertEveryEndpointRejects(other, status().isNotFound());
+    }
 
-        verify(currentUserProvider).getCurrentUserId();
+    @Test
+    void testNotLoggedInIsUnauthorized() throws Exception {
+        when(currentUserProvider.getCurrentUserId()).thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+
+        assertEveryEndpointRejects(ACCOUNT, status().isUnauthorized());
+    }
+
+    @Test
+    void testAccountIdIsRequired() throws Exception {
+        for (String path : ENDPOINTS) {
+            mockMvc.perform(get(path)).andExpect(status().isBadRequest());
+        }
+        verifyNoInteractions(insightsClient);
+    }
+
+    @Test
+    void testInvestorAccountCannotUseAnalystAccountsId() throws Exception {
+        UUID investorAccount = new UUID(5, 5);
+        when(accountService.getOwnedAccount(investorAccount, USER, Analyst.class))
+                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN, "wrong type"));
+
+        mockMvc.perform(get("/insights/buyer-types").param("accountId", investorAccount.toString()))
+                .andExpect(status().isForbidden());
+    }
+
+    private static final String[] ENDPOINTS = {"/insights/daily-volume", "/insights/buyer-types",
+            "/insights/trading-hours", "/insights/daily-volume.png"};
+
+    private void assertEveryEndpointRejects(UUID accountId, org.springframework.test.web.servlet.ResultMatcher expected)
+            throws Exception {
+        for (String path : ENDPOINTS) {
+            mockMvc.perform(get(path).param("accountId", accountId.toString())).andExpect(expected);
+        }
+        verifyNoInteractions(insightsClient);
     }
 }
