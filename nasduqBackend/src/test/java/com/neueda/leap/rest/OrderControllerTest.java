@@ -10,7 +10,7 @@ import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.OrderService;
 import com.neueda.leap.service.OrderStatusHistoryService;
-import com.neueda.leap.DTOs.StatusChange;
+import com.neueda.leap.dtos.StatusChange;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -39,12 +39,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(OrderController.class)
 class OrderControllerTest {
 
-    private final UUID USER = new UUID(6, 7);
-    private final UUID ACCOUNT = new UUID(7, 6);
-    private final UUID OTHER_ACCOUNT = new UUID(67, 7);
-    private final UUID INSTRUMENT = new UUID(6767, 6767);
-    private final UUID ORDER = new UUID(1, 2);
-    private final UUID WRONG_ORDER = new UUID(2, 1);
+    private final UUID user = new UUID(6, 7);
+    private final UUID accountId = new UUID(7, 6);
+    private final UUID otherAccountId = new UUID(67, 7);
+    private final UUID instrumentId = new UUID(6767, 6767);
+    private final UUID orderId = new UUID(1, 2);
+    private final UUID wrongOrderId = new UUID(2, 1);
 
     @Autowired
     private MockMvc mockMvc;
@@ -63,32 +63,32 @@ class OrderControllerTest {
     @BeforeEach
     void setUp() {
         account = new Investor();
-        ReflectionTestUtils.setField(account, "accountId", ACCOUNT);
+        ReflectionTestUtils.setField(account, "accountId", accountId);
 
         Instrument instrument = new Instrument();
-        instrument.setInstrumentId(INSTRUMENT);
+        instrument.setInstrumentId(instrumentId);
         instrument.setSymbol("AAPL");
 
         order = new Order();
-        order.setOrderId(ORDER);
+        order.setOrderId(orderId);
         order.setAccount(account);
         order.setInstrument(instrument);
         order.setSide(Side.BUY);
         order.setQuantity(5);
         order.setTradeDate(Instant.parse("2026-01-01T00:00:00Z"));
 
-        when(currentUserProvider.getCurrentUserId()).thenReturn(USER);
-        when(accountService.getOwnedAccount(ACCOUNT, USER)).thenReturn(account);
+        when(currentUserProvider.getCurrentUserId()).thenReturn(user);
+        when(accountService.getOwnedAccount(accountId, user)).thenReturn(account);
     }
 
     @Test
     void testGetOrdersByAccountId() throws Exception {
-        when(orderService.findByAccountAccountId(ACCOUNT)).thenReturn(Stream.of(order));
+        when(orderService.findByAccountAccountId(accountId)).thenReturn(Stream.of(order));
         when(orderService.getUnitPrice(order.getInstrument())).thenReturn(new BigDecimal("10"));
-        when(historyService.historyByOrder(any())).thenReturn(java.util.Map.of(ORDER,
+        when(historyService.historyByOrder(any())).thenReturn(java.util.Map.of(orderId,
                 java.util.List.of(new StatusChange(OrderStatus.SUBMITTED, Instant.parse("2026-01-01T00:00:00Z")))));
 
-        mockMvc.perform(get("/accounts/" + ACCOUNT + "/orders"))
+        mockMvc.perform(get("/accounts/" + accountId + "/orders"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].statusHistory[0].status").value("SUBMITTED"))
                 .andExpect(jsonPath("$[0].statusHistory[0].changedAt").exists())
@@ -99,52 +99,52 @@ class OrderControllerTest {
 
     @Test
     void testGetOrdersForUnownedAccount() throws Exception {
-        when(accountService.getOwnedAccount(OTHER_ACCOUNT, USER, Investor.class))
+        when(accountService.getOwnedAccount(otherAccountId, user, Investor.class))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        mockMvc.perform(get("/accounts/" + OTHER_ACCOUNT + "/orders"))
+        mockMvc.perform(get("/accounts/" + otherAccountId + "/orders"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void testGetOrdersForNonInvestorAccount() throws Exception {
-        when(accountService.getOwnedAccount(ACCOUNT, USER, Investor.class))
+        when(accountService.getOwnedAccount(accountId, user, Investor.class))
                 .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
 
-        mockMvc.perform(get("/accounts/" + ACCOUNT + "/orders"))
+        mockMvc.perform(get("/accounts/" + accountId + "/orders"))
                 .andExpect(status().isForbidden());
     }
 
     @Test
     void testGetOrderById() throws Exception {
-        when(orderService.getOrderById(ORDER)).thenReturn(order);
-        when(orderService.getOrderById(WRONG_ORDER)).thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
+        when(orderService.getOrderById(orderId)).thenReturn(order);
+        when(orderService.getOrderById(wrongOrderId)).thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        mockMvc.perform(get("/accounts/" + ACCOUNT + "/orders/" + ORDER))
+        mockMvc.perform(get("/accounts/" + accountId + "/orders/" + orderId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.orderId").value(ORDER.toString()));
-        mockMvc.perform(get("/accounts/" + ACCOUNT + "/orders/" + WRONG_ORDER))
+                .andExpect(jsonPath("$.orderId").value(orderId.toString()));
+        mockMvc.perform(get("/accounts/" + accountId + "/orders/" + wrongOrderId))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void testGetOrderBelongingToAnotherAccount() throws Exception {
         Investor other = new Investor();
-        ReflectionTestUtils.setField(other, "accountId", OTHER_ACCOUNT);
+        ReflectionTestUtils.setField(other, "accountId", otherAccountId);
         order.setAccount(other);
-        when(orderService.getOrderById(ORDER)).thenReturn(order);
+        when(orderService.getOrderById(orderId)).thenReturn(order);
 
-        mockMvc.perform(get("/accounts/" + ACCOUNT + "/orders/" + ORDER))
+        mockMvc.perform(get("/accounts/" + accountId + "/orders/" + orderId))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void testPlaceOrder() throws Exception {
-        when(orderService.placeOrder(eq(ACCOUNT), eq(INSTRUMENT), any(Order.class))).thenReturn(order);
+        when(orderService.placeOrder(eq(accountId), eq(instrumentId), any(Order.class))).thenReturn(order);
 
-        mockMvc.perform(post("/accounts/" + ACCOUNT + "/orders")
+        mockMvc.perform(post("/accounts/" + accountId + "/orders")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"instrumentId\":\"" + INSTRUMENT + "\",\"side\":\"BUY\",\"quantity\":5}"))
+                        .content("{\"instrumentId\":\"" + instrumentId + "\",\"side\":\"BUY\",\"quantity\":5}"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.quantity").value(5))
                 .andExpect(jsonPath("$.side").value("BUY"));
@@ -152,30 +152,30 @@ class OrderControllerTest {
 
     @Test
     void testPlaceOrderInvalidBody() throws Exception {
-        mockMvc.perform(post("/accounts/" + ACCOUNT + "/orders")
+        mockMvc.perform(post("/accounts/" + accountId + "/orders")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"instrumentId\":\"" + INSTRUMENT + "\",\"side\":\"BUY\",\"quantity\":0}"))
+                        .content("{\"instrumentId\":\"" + instrumentId + "\",\"side\":\"BUY\",\"quantity\":0}"))
                 .andExpect(status().isBadRequest());
     }
 
     @Test
     void testCancelOrder() throws Exception {
         OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.USER_CANCELLED, Side.BUY, 5,
-                order.getInstrument(), account);
-        when(orderService.getOrderById(ORDER)).thenReturn(order);
-        when(orderService.userCancelOrder(ORDER)).thenReturn(event);
+                BigDecimal.ZERO, order.getInstrument(), account);
+        when(orderService.getOrderById(orderId)).thenReturn(order);
+        when(orderService.userCancelOrder(orderId)).thenReturn(event);
 
-        mockMvc.perform(delete("/accounts/" + ACCOUNT + "/orders/" + ORDER))
+        mockMvc.perform(delete("/accounts/" + accountId + "/orders/" + orderId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("USER_CANCELLED"));
     }
 
     @Test
     void testCancelOrderAlreadyExecuted() throws Exception {
-        when(orderService.getOrderById(ORDER)).thenReturn(order);
-        when(orderService.userCancelOrder(ORDER)).thenThrow(new ResponseStatusException(HttpStatus.CONFLICT));
+        when(orderService.getOrderById(orderId)).thenReturn(order);
+        when(orderService.userCancelOrder(orderId)).thenThrow(new ResponseStatusException(HttpStatus.CONFLICT));
 
-        mockMvc.perform(delete("/accounts/" + ACCOUNT + "/orders/" + ORDER))
+        mockMvc.perform(delete("/accounts/" + accountId + "/orders/" + orderId))
                 .andExpect(status().isConflict());
     }
 }

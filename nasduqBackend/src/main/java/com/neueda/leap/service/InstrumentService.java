@@ -1,6 +1,6 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.InstrumentResponse;
+import com.neueda.leap.dtos.InstrumentResponse;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.entity.MarketPrice;
 import com.neueda.leap.repo.InstrumentRepo;

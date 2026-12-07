@@ -1,7 +1,6 @@
 package com.neueda.leap.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonProperty;
 import com.neueda.leap.enums.OrderStatus;
 import com.neueda.leap.enums.Side;
 import jakarta.persistence.*;

@@ -1,6 +1,6 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.InstrumentPriceResponse;
+import com.neueda.leap.dtos.InstrumentPriceResponse;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.InstrumentPriceService;
 import org.junit.jupiter.api.Test;
@@ -23,9 +23,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(InstrumentPriceController.class)
 class InstrumentPriceControllerTest {
 
-    private final UUID INSTRUMENT = new UUID(6767, 6767);
-    private final UUID WRONG_INSTRUMENT = new UUID(67, 7);
-        private final UUID MARKET = new UUID(7, 6);
+    private final UUID instrumentId = new UUID(6767, 6767);
+    private final UUID wrongInstrumentId = new UUID(67, 7);
+        private final UUID marketId = new UUID(7, 6);
 
     @Autowired
     private MockMvc mockMvc;
@@ -36,10 +36,10 @@ class InstrumentPriceControllerTest {
 
     @Test
     void testGetPrice() throws Exception {
-        when(instrumentPriceService.getPrice(MARKET, INSTRUMENT)).thenReturn(
+        when(instrumentPriceService.getPrice(marketId, instrumentId)).thenReturn(
                 new InstrumentPriceResponse(new BigDecimal("150.25"), "USD", Instant.parse("2026-01-01T00:00:00Z")));
 
-        mockMvc.perform(get("/markets/" + MARKET + "/instruments/" + INSTRUMENT + "/price"))
+        mockMvc.perform(get("/markets/" + marketId + "/instruments/" + instrumentId + "/price"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.price").value(150.25))
                 .andExpect(jsonPath("$.currency").value("USD"));
@@ -47,19 +47,19 @@ class InstrumentPriceControllerTest {
 
     @Test
     void testGetPriceUnknownInstrument() throws Exception {
-        when(instrumentPriceService.getPrice(MARKET, WRONG_INSTRUMENT))
+        when(instrumentPriceService.getPrice(marketId, wrongInstrumentId))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        mockMvc.perform(get("/markets/" + MARKET + "/instruments/" + WRONG_INSTRUMENT + "/price"))
+        mockMvc.perform(get("/markets/" + marketId + "/instruments/" + wrongInstrumentId + "/price"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void testGetPriceUnavailable() throws Exception {
-        when(instrumentPriceService.getPrice(MARKET, INSTRUMENT))
+        when(instrumentPriceService.getPrice(marketId, instrumentId))
                 .thenThrow(new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE));
 
-        mockMvc.perform(get("/markets/" + MARKET + "/instruments/" + INSTRUMENT + "/price"))
+        mockMvc.perform(get("/markets/" + marketId + "/instruments/" + instrumentId + "/price"))
                 .andExpect(status().isServiceUnavailable());
     }
 }

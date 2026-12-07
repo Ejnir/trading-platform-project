@@ -1,6 +1,6 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.NewsArticle;
+import com.neueda.leap.dtos.NewsArticle;
 import com.neueda.leap.service.NewsService;
 import lombok.AllArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;

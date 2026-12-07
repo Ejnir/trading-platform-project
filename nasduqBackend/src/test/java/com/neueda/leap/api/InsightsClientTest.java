@@ -75,6 +75,15 @@ class InsightsClientTest {
     }
 
     @Test
+    void testGetBuyerTypesOmitsMissingOrBlankSymbol() {
+        client.getBuyerTypes(90, null);
+        assertEquals("/insights/buyer-types?days=90", requestedUri.get());
+
+        client.getBuyerTypes(90, " ");
+        assertEquals("/insights/buyer-types?days=90", requestedUri.get());
+    }
+
+    @Test
     void testGetTradingHoursSendsMarketOnlyWhenGiven() {
         client.getTradingHours(30, "IN");
         assertEquals("/insights/trading-hours?days=30&market=IN", requestedUri.get());
