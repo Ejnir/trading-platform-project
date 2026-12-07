@@ -77,23 +77,23 @@ class OrderEventControllerTest {
     @Test
     void testTradingHeadAccountSeesEveryonesOrderEvents() throws Exception {
         Account head = new TradingHead();
-        ReflectionTestUtils.setField(head, "accountId", ACCOUNT);
-        when(accountService.getOwnedAccount(ACCOUNT, USER)).thenReturn(head);
+        ReflectionTestUtils.setField(head, "accountId", accountId);
+        when(accountService.getOwnedAccount(accountId, user)).thenReturn(head);
         when(orderEventService.getAllOrderEventsNewestFirst())
                 .thenReturn(List.of(new OrderEvent(), new OrderEvent(), new OrderEvent()));
 
-        mockMvc.perform(get("/order-events").param("accountId", ACCOUNT.toString()))
+        mockMvc.perform(get("/order-events").param("accountId", accountId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(3));
-        verify(orderEventService, never()).getOrderEventsByAccountId(ACCOUNT);
+        verify(orderEventService, never()).getOrderEventsByAccountId(accountId);
     }
 
     @Test
     void testInvestorAccountOnlySeesItsOwnOrderEvents() throws Exception {
-        when(accountService.getOwnedAccount(ACCOUNT, USER)).thenReturn(account);
-        when(orderEventService.getOrderEventsByAccountId(ACCOUNT)).thenReturn(List.of(new OrderEvent()));
+        when(accountService.getOwnedAccount(accountId, user)).thenReturn(account);
+        when(orderEventService.getOrderEventsByAccountId(accountId)).thenReturn(List.of(new OrderEvent()));
 
-        mockMvc.perform(get("/order-events").param("accountId", ACCOUNT.toString()))
+        mockMvc.perform(get("/order-events").param("accountId", accountId.toString()))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(1));
         verify(orderEventService, never()).getAllOrderEventsNewestFirst();

@@ -37,3 +37,6 @@ build/
 
 ### VS Code ###
 .vscode/
+nasduqFrontend/test-results/
+nasduqInsightsService/test-results/
+nasduqInsightsService/.venv/

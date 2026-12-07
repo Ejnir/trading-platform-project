@@ -92,10 +92,10 @@ class HoldingControllerTest {
 
     @Test
     void testGetHoldingsForNonInvestorAccount() throws Exception {
-        when(accountService.getOwnedAccount(ACCOUNT, USER, Investor.class))
+        when(accountService.getOwnedAccount(accountId, user, Investor.class))
                 .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
 
-        mockMvc.perform(get("/accounts/" + ACCOUNT + "/holdings"))
+        mockMvc.perform(get("/accounts/" + accountId + "/holdings"))
                 .andExpect(status().isForbidden());
     }
 }

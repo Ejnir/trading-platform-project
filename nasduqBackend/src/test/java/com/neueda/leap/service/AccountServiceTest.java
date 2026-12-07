@@ -68,26 +68,26 @@ class AccountServiceTest {
 
     @Test
     void testGetOwnedAccountOfRequiredTypeReturnsIt() {
-        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.findById(accountId)).thenReturn(Optional.of(account));
 
-        assertSame(account, accountService.getOwnedAccount(ACCOUNT, USER, Investor.class));
+        assertSame(account, accountService.getOwnedAccount(accountId, userId, Investor.class));
     }
 
     @Test
     void testGetOwnedAccountOfWrongTypeIsForbidden() {
-        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.findById(accountId)).thenReturn(Optional.of(account));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> accountService.getOwnedAccount(ACCOUNT, USER, Analyst.class));
+                () -> accountService.getOwnedAccount(accountId, userId, Analyst.class));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test
     void testGetOwnedAccountOfTypeStillHidesOtherUsersAccounts() {
-        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.findById(accountId)).thenReturn(Optional.of(account));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> accountService.getOwnedAccount(ACCOUNT, WRONG_USER, Investor.class));
+                () -> accountService.getOwnedAccount(accountId, wrongUserId, Investor.class));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
