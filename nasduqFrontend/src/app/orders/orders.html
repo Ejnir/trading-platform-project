@@ -118,10 +118,10 @@
 										@if (accountBalanceLoading) {
 											<div class="d-flex justify-content-between gap-3 mb-2"><span class="text-body-secondary">Buying power</span><strong>Loading…</strong></div>
 										} @else if (buyingPowers) {
-											@for (code of currencies; track code) {
+											@for (power of visibleBuyingPowers; track power.code) {
 												<div class="d-flex justify-content-between gap-3 mb-2">
-													<span class="text-body-secondary">Buying power ({{ code }})</span>
-													<strong>{{ buyingPowers[code] ?? 0 | currency: code }}</strong>
+													<span class="text-body-secondary">Buying power ({{ power.code }})</span>
+													<strong>{{ power.amount | currency: power.code }}</strong>
 												</div>
 											}
 										} @else {

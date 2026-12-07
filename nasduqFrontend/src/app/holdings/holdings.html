@@ -25,10 +25,9 @@
 					<div class="summary-value" id="available-cash">
 						@if (cashLoading) { Loading… }
 						@else if (cashBalances !== null) {
-							@if (cashTotal !== null) { <div>{{ cashTotal | currency: defaultCurrency }}</div> }
-							@for (code of currencies; track code) {
-								<div class="small text-body-secondary">{{ cashBalances[code] ?? 0 | currency: code }}</div>
-							}
+							@if (cashTotal !== null) {
+							<app-breakdown [lines]="cashBreakdown" heading="Cash by currency"><div>{{ cashTotal | currency: defaultCurrency }}</div></app-breakdown>
+							} @else { Unavailable }
 						}
 						@else { Unavailable }
 					</div>
@@ -39,10 +38,9 @@
 						@if (!loaded) { — }
 						@else if (!totals.length) { {{ 0 | currency: defaultCurrency }} }
 						@else {
-							@if (holdingsTotal !== null) { <div>{{ holdingsTotal | currency: defaultCurrency }}</div> }
-							@for (total of totals; track total.currency) {
-								<div [class.small]="holdingsTotal !== null" [class.text-body-secondary]="holdingsTotal !== null">{{ total.marketValue | currency: total.currency }}</div>
-							}
+							@if (holdingsTotal !== null) {
+							<app-breakdown [lines]="holdingsBreakdown" heading="Holdings by currency"><div>{{ holdingsTotal | currency: defaultCurrency }}</div></app-breakdown>
+							} @else { Unavailable }
 						}
 					</div>
 				</div>

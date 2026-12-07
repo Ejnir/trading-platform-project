@@ -45,9 +45,10 @@ describe('Holdings', () => {
   });
 
   it('shows available cash, total value and the latest price time', () => {
-    // 1000 USD + 400 GBP at 1.25, with each currency's own balance listed below the total
-    expect(text('#available-cash')).toBe('$1,500.00$1,000.00£400.00₹0.00');
-    expect(text('#total-holding-value')).toBe('$2,000.00$2,000.00');
+    // 1000 USD + 400 GBP at 1.25; only non-zero balances appear in the hover text
+    expect(text('#available-cash .breakdown > div')).toBe('$1,500.00');
+    expect(Array.from(fixture.nativeElement.querySelectorAll('#available-cash .breakdown-line')).map((e) => (e as HTMLElement).textContent)).toEqual(['$1,000.00', '£400.00']);
+    expect(text('#total-holding-value .breakdown > div')).toBe('$2,000.00');
     expect(text('#total-gain-loss')).toBe('+$400.00');
     expect(component.lastUpdated?.toISOString()).toBe('2026-01-02T11:00:00.000Z');
     expect(text('#last-updated')).toContain('Last updated');

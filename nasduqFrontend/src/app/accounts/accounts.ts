@@ -2,6 +2,7 @@ import { CurrencyPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { Breakdown } from '../breakdown/breakdown';
 import { catchError, forkJoin, map, of, switchMap } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
 
@@ -32,7 +33,7 @@ interface AccountValue {
 }
 
 @Component({
-  imports: [CurrencyPipe, RouterLink],
+  imports: [Breakdown, CurrencyPipe, RouterLink],
   selector: 'app-accounts',
   styleUrl: './accounts.css',
   templateUrl: './accounts.html',
@@ -87,6 +88,22 @@ export class Accounts implements OnInit {
       return null;
     }
     return this.currencies.reduce((sum, code) => sum + (amounts[code] ?? 0) * (this.rates?.[code] ?? 0), 0);
+  }
+
+  // One line per non-zero balance, for the hover text on the total
+  cashBreakdown(accountId: string): string[] {
+    const amounts = this.balances[accountId]?.amounts ?? {};
+    return this.breakdown(this.currencies.map((code) => [code, amounts[code] ?? 0]));
+  }
+
+  holdingsBreakdown(accountId: string): string[] {
+    return this.breakdown((this.values[accountId]?.totals ?? []).map((t) => [t.currency, t.total]));
+  }
+
+  private breakdown(entries: (string | number)[][]): string[] {
+    return entries
+      .filter(([, amount]) => (amount as number) > 0)
+      .map(([code, amount]) => new Intl.NumberFormat(undefined, { style: 'currency', currency: code as string }).format(amount as number));
   }
 
   totalHoldings(accountId: string): number | null {

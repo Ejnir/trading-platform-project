@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map, of, switchMap, timeout } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
+import { Breakdown } from '../breakdown/breakdown';
 import { Footer } from '../footer/footer';
 
 interface HoldingDto {
@@ -45,7 +46,7 @@ interface HoldingsResult {
 }
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink, Footer],
+  imports: [Breakdown, CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink, Footer],
   selector: 'app-holdings',
   styleUrl: './holdings.css',
   templateUrl: './holdings.html',
@@ -75,19 +76,43 @@ export class Holdings implements OnInit {
 
   get cashTotal(): number | null {
     const balances = this.cashBalances;
-    const rates = this.rates;
-    if (!balances || !rates) {
-      return null;
-    }
-    return this.currencies.reduce((sum, code) => sum + (balances[code] ?? 0) * (rates[code] ?? 0), 0);
+    return balances ? this.convertAll(this.currencies.map((code) => [code, balances[code] ?? 0])) : null;
+  }
+
+  get cashBreakdown(): string[] {
+    const balances = this.cashBalances ?? {};
+    return this.breakdown(this.currencies.map((code) => [code, balances[code] ?? 0]));
+  }
+
+  get holdingsBreakdown(): string[] {
+    return this.breakdown(this.totals.map((total) => [total.currency, total.marketValue]));
+  }
+
+  // One line per non-zero amount, for the hover text on a total
+  private breakdown(entries: (string | number)[][]): string[] {
+    return entries
+      .filter(([, amount]) => (amount as number) > 0)
+      .map(([code, amount]) => new Intl.NumberFormat(undefined, { style: 'currency', currency: code as string }).format(amount as number));
   }
 
   get holdingsTotal(): number | null {
-    const rates = this.rates;
-    if (!rates) {
-      return null;
+    return this.convertAll(this.totals.map((total) => [total.currency, total.marketValue]));
+  }
+
+  // Null when a non-zero amount can't be converted because rates haven't loaded
+  private convertAll(entries: (string | number)[][]): number | null {
+    let sum = 0;
+    for (const [code, amount] of entries as [string, number][]) {
+      if (amount <= 0) {
+        continue;
+      }
+      const rate = code === this.defaultCurrency ? 1 : this.rates?.[code];
+      if (rate === undefined) {
+        return null;
+      }
+      sum += amount * rate;
     }
-    return this.totals.reduce((sum, total) => sum + total.marketValue * (rates[total.currency] ?? 0), 0);
+    return sum;
   }
 
   get filteredRows(): HoldingRow[] {

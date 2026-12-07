@@ -110,6 +110,13 @@ export class Orders implements OnInit {
     return this.holdings.find((holding) => holding.instrumentId === this.instrumentId)?.quantity ?? 0;
   }
 
+  // Non-zero buying powers only; a zero default-currency entry when there are none
+  get visibleBuyingPowers(): { code: string; amount: number }[] {
+    const powers = this.buyingPowers ?? {};
+    const shown = this.currencies.filter((code) => (powers[code] ?? 0) > 0).map((code) => ({ code, amount: powers[code] }));
+    return shown.length ? shown : [{ code: this.defaultCurrency, amount: 0 }];
+  }
+
   get instrumentCurrency(): string | null {
     return this.instrumentPrice?.currency ?? null;
   }

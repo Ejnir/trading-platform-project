@@ -24,17 +24,12 @@
 								@switch (balances[account.accountId]?.state) {
 									@case ('ready') {
 										@if (totalCash(account.accountId); as total) {
-											<strong class="value-amount">{{ total | currency: currency : 'symbol' : '1.2-2' }}</strong>
+											<app-breakdown [lines]="cashBreakdown(account.accountId)" heading="Cash by currency"><strong class="value-amount">{{ total | currency: currency : 'symbol' : '1.2-2' }}</strong></app-breakdown>
 										} @else if (rates) {
 											<strong class="value-amount">{{ 0 | currency: currency : 'symbol' : '1.2-2' }}</strong>
 										} @else {
-											<span class="value-muted d-block">Total unavailable</span>
+											<span class="value-muted d-block mb-2">Total unavailable</span>
 										}
-										<ul class="currency-breakdown mb-2" aria-label="Balance by currency">
-											@for (code of currencies; track code) {
-												<li><span>{{ code }}</span> <span>{{ balances[account.accountId].amounts?.[code] ?? 0 | currency: code : 'symbol' : '1.2-2' }}</span></li>
-											}
-										</ul>
 									}
 									@case ('error') {
 										<span class="value-muted d-block mb-2">Unavailable</span>
@@ -47,15 +42,10 @@
 								@switch (values[account.accountId]?.state) {
 									@case ('ready') {
 										@if (rates) {
-											<strong class="value-amount">{{ totalHoldings(account.accountId) ?? 0 | currency: currency : 'symbol' : '1.2-2' }}</strong>
+											<app-breakdown [lines]="holdingsBreakdown(account.accountId)" heading="Holdings by currency"><strong class="value-amount">{{ totalHoldings(account.accountId) ?? 0 | currency: currency : 'symbol' : '1.2-2' }}</strong></app-breakdown>
 										} @else {
 											<span class="value-muted d-block">Total unavailable</span>
 										}
-										<ul class="currency-breakdown" aria-label="Holdings value by currency">
-											@for (t of values[account.accountId].totals; track t.currency) {
-												<li><span>{{ t.currency }}</span> <span>{{ t.total | currency: t.currency : 'symbol' : '1.2-2' }}</span></li>
-											}
-										</ul>
 									}
 									@case ('error') {
 										<span class="value-muted">Unavailable</span>

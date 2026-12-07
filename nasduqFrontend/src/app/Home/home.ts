@@ -19,6 +19,7 @@ import {
 } from '@ng-icons/bootstrap-icons';
 import { catchError, forkJoin, map, of, timeout } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { Breakdown } from '../breakdown/breakdown';
 import { Footer } from '../footer/footer';
 
 type Range = 'week' | 'month' | 'year';
@@ -80,7 +81,7 @@ const TOP = 12;
 const BOTTOM = 26;
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, NgClass, NgIcon, RouterLink, Footer],
+  imports: [Breakdown, CurrencyPipe, DatePipe, DecimalPipe, NgClass, NgIcon, RouterLink, Footer],
   standalone: true,
   selector: 'app-home',
   styleUrls: ['./home.css'],
@@ -143,6 +144,31 @@ export class Home {
   readonly holdingsValue = computed(() =>
     this.holdings().reduce((s, h) => s + this.toDefault(h.marketValue, h.currency), 0),
   );
+  private readonly holdingsByCurrency = computed(() => {
+    const totals: Record<string, number> = {};
+    for (const h of this.holdings()) {
+      totals[h.currency] = (totals[h.currency] ?? 0) + h.marketValue;
+    }
+    return totals;
+  });
+
+  // One line per non-zero amount, for the hover text on each total
+  readonly cashLines = computed(() => this.lines(this.balances()));
+  readonly holdingsLines = computed(() => this.lines(this.holdingsByCurrency()));
+  readonly totalLines = computed(() => {
+    const combined: Record<string, number> = { ...this.balances() };
+    for (const [currency, amount] of Object.entries(this.holdingsByCurrency())) {
+      combined[currency] = (combined[currency] ?? 0) + amount;
+    }
+    return this.lines(combined);
+  });
+
+  private lines(amounts: Record<string, number>): string[] {
+    return Object.entries(amounts)
+      .filter(([, amount]) => amount > 0)
+      .map(([currency, amount]) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount));
+  }
+
   readonly totalValue = computed(() => this.cash() + this.holdingsValue());
 
   private readonly bounds = computed(() => {
