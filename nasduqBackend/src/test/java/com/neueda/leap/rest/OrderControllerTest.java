@@ -108,10 +108,10 @@ class OrderControllerTest {
 
     @Test
     void testGetOrdersForNonInvestorAccount() throws Exception {
-        when(accountService.getOwnedAccount(ACCOUNT, USER, Investor.class))
+        when(accountService.getOwnedAccount(accountId, user, Investor.class))
                 .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
 
-        mockMvc.perform(get("/accounts/" + ACCOUNT + "/orders"))
+        mockMvc.perform(get("/accounts/" + accountId + "/orders"))
                 .andExpect(status().isForbidden());
     }
 
