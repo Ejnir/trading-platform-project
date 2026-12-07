@@ -23,7 +23,7 @@ interface CurrencyTotal {
 
 interface AccountBalance {
   state: 'loading' | 'ready' | 'error';
-  amount: number | null;
+  amounts: Record<string, number> | null;
 }
 
 interface AccountValue {
@@ -47,14 +47,18 @@ export class Accounts implements OnInit {
   values: Record<string, AccountValue> = {};
   balances: Record<string, AccountBalance> = {};
   currency = 'USD';
+  readonly currencies = ['USD', 'GBP', 'INR'];
+  // Units of the default currency per unit of each currency
+  rates: Record<string, number> | null = null;
 
   ngOnInit(): void {
     this.auth.getSettings().subscribe({
       next: (settings) => {
         this.currency = settings.defaultCurrency || 'USD';
+        this.loadRates();
         this.cdr.markForCheck();
       },
-      error: () => undefined,
+      error: () => this.loadRates(),
     });
     this.auth.fetchAccounts().subscribe({
       next: (accounts) => {
@@ -77,15 +81,41 @@ export class Accounts implements OnInit {
     this.auth.selectAccount(account.accountId);
   }
 
+  totalCash(accountId: string): number | null {
+    const amounts = this.balances[accountId]?.amounts;
+    if (!amounts || !this.rates) {
+      return null;
+    }
+    return this.currencies.reduce((sum, code) => sum + (amounts[code] ?? 0) * (this.rates?.[code] ?? 0), 0);
+  }
+
+  totalHoldings(accountId: string): number | null {
+    const value = this.values[accountId];
+    if (value?.state !== 'ready' || !this.rates) {
+      return null;
+    }
+    return value.totals.reduce((sum, t) => sum + t.total * (this.rates?.[t.currency] ?? 0), 0);
+  }
+
+  private loadRates(): void {
+    this.http.get<Record<string, number>>('/fx/rates', { params: { to: this.currency } }).subscribe({
+      next: (rates) => {
+        this.rates = rates;
+        this.cdr.markForCheck();
+      },
+      error: () => undefined,
+    });
+  }
+
   private loadBalance(account: UserAccount): void {
-    this.balances[account.accountId] = { state: 'loading', amount: null };
-    this.http.get<{ cashBalance: number | null }>(`/accounts/${encodeURIComponent(account.accountId)}`).subscribe({
+    this.balances[account.accountId] = { state: 'loading', amounts: null };
+    this.http.get<{ balances: Record<string, number> | null }>(`/accounts/${encodeURIComponent(account.accountId)}`).subscribe({
       next: (res) => {
-        this.balances[account.accountId] = { state: 'ready', amount: res.cashBalance ?? 0 };
+        this.balances[account.accountId] = { state: 'ready', amounts: res.balances ?? {} };
         this.cdr.markForCheck();
       },
       error: () => {
-        this.balances[account.accountId] = { state: 'error', amount: null };
+        this.balances[account.accountId] = { state: 'error', amounts: null };
         this.cdr.markForCheck();
       },
     });

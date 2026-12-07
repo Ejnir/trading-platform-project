@@ -83,7 +83,7 @@ class MarketInsightsAndPerformanceControllerTest {
 
     @Test
     void testPerformanceDefaultsToWeekAndUsesCurrentUser() throws Exception {
-        when(performanceService.getPerformance(accountId, userId, "week")).thenReturn(List.of(
+        when(performanceService.getPerformance(accountId, userId, "week", com.neueda.leap.enums.Currency.USD)).thenReturn(List.of(
                 new PerformancePointResponse("2026-12-01", new BigDecimal("1100.50"))));
 
         mockMvc.perform(get("/accounts/" + accountId + "/performance"))
@@ -97,12 +97,12 @@ class MarketInsightsAndPerformanceControllerTest {
         mockMvc.perform(get("/accounts/" + accountId + "/performance").param("range", "year"))
                 .andExpect(status().isOk());
 
-        verify(performanceService).getPerformance(accountId, userId, "year");
+        verify(performanceService).getPerformance(accountId, userId, "year", com.neueda.leap.enums.Currency.USD);
     }
 
     @Test
     void testPerformanceErrorsArePropagated() throws Exception {
-        when(performanceService.getPerformance(accountId, userId, "decade"))
+        when(performanceService.getPerformance(accountId, userId, "decade", com.neueda.leap.enums.Currency.USD))
                 .thenThrow(new ResponseStatusException(HttpStatus.BAD_REQUEST));
 
         mockMvc.perform(get("/accounts/" + accountId + "/performance").param("range", "decade"))

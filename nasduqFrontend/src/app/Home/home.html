@@ -14,21 +14,21 @@
       <div class="card stat"><div class="card-body d-flex align-items-center gap-3">
         <span class="stat-icon bg-primary-subtle text-primary"><ng-icon name="bootstrapBank" size="1.2em" color="currentColor"></ng-icon></span>
         <div><div class="text-body-secondary small">Total Account Value</div>
-          <div class="fs-5 fw-semibold">{{ totalValue() | currency }}</div></div>
+          <div class="fs-5 fw-semibold">{{ totalValue() | currency: defaultCurrency() }}</div></div>
       </div></div>
     </div>
     <div class="col-12 col-md-4">
       <div class="card stat"><div class="card-body d-flex align-items-center gap-3">
         <span class="stat-icon bg-success-subtle text-success"><ng-icon name="bootstrapCashStack" size="1.2em" color="currentColor"></ng-icon></span>
         <div><div class="text-body-secondary small">Available Cash</div>
-          <div class="fs-5 fw-semibold">{{ cash() | currency }}</div></div>
+          <div class="fs-5 fw-semibold">{{ cash() | currency: defaultCurrency() }}</div></div>
       </div></div>
     </div>
     <div class="col-12 col-md-4">
       <div class="card stat"><div class="card-body d-flex align-items-center gap-3">
         <span class="stat-icon bg-warning-subtle text-warning"><ng-icon name="bootstrapPieChart" size="1.2em" color="currentColor"></ng-icon></span>
         <div><div class="text-body-secondary small">Holdings Value</div>
-          <div class="fs-5 fw-semibold">{{ holdingsValue() | currency }}</div></div>
+          <div class="fs-5 fw-semibold">{{ holdingsValue() | currency: defaultCurrency() }}</div></div>
       </div></div>
     </div>
   </div>
@@ -52,7 +52,7 @@
         </div>
       </div>
 
-      <div class="chart-total fw-semibold small">Total: {{ totalValue() | currency }}</div>
+      <div class="chart-total fw-semibold small">Total: {{ totalValue() | currency: defaultCurrency() }}</div>
       @if (series().length) {
         <svg class="perf-chart" [attr.viewBox]="'0 0 ' + chartW + ' ' + chartH" role="img"
           aria-label="Portfolio performance chart">
@@ -87,7 +87,7 @@
           <tbody>
             @for (h of holdings().slice(0, 5); track h.symbol) {
               <tr><td class="fw-semibold">{{ h.symbol }}</td><td class="text-end">{{ h.quantity }}</td>
-                <td class="text-end">{{ h.marketValue | currency }}</td></tr>
+                <td class="text-end">{{ h.marketValue | currency: h.currency }}</td></tr>
             } @empty {
               <tr><td colspan="3" class="text-center text-body-secondary">No holdings yet.</td></tr>
             }

@@ -1,4 +1,4 @@
-import { CurrencyPipe, DatePipe } from '@angular/common';
+import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -27,8 +27,17 @@ interface InstrumentPriceResponse {
 
 interface AccountSnapshotResponse {
   role: string;
-  cashBalance: number | null;
-  buyingPower: number | null;
+  balances: Record<string, number> | null;
+  buyingPowers: Record<string, number> | null;
+}
+
+// BUY: `amount` is what would be taken from `currency` and `rate` is instrument-currency units per unit of it.
+// SELL: `amount` is the estimated credit in `currency` and `rate` is its units per unit of the instrument currency.
+export interface ConversionOption {
+  currency: string;
+  rate: number;
+  balance: number;
+  amount: number;
 }
 
 interface HoldingSnapshot {
@@ -37,7 +46,7 @@ interface HoldingSnapshot {
 }
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, FormsModule, InstrumentPicker, RouterLink],
+  imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, InstrumentPicker, RouterLink],
   selector: 'app-orders',
   styleUrl: './orders.css',
   templateUrl: './orders.html',
@@ -74,7 +83,14 @@ export class Orders implements OnInit {
   defaultMarketId = '';
   settingsLoaded = false;
   defaultCurrency = 'USD';
-  accountBalance: number | null = null;
+  readonly currencies = ['USD', 'GBP', 'INR'];
+  buyingPowers: Record<string, number> | null = null;
+  rates: Record<string, number> | null = null;
+  ratesLoading = false;
+  ratesError = false;
+  settlementChoice = '';
+  confirmingConversion = false;
+  private ratesRequestId = 0;
   holdings: HoldingSnapshot[] | null = null;
   accountBalanceLoading = false;
   holdingsLoading = false;
@@ -94,6 +110,60 @@ export class Orders implements OnInit {
     return this.holdings.find((holding) => holding.instrumentId === this.instrumentId)?.quantity ?? 0;
   }
 
+  get instrumentCurrency(): string | null {
+    return this.instrumentPrice?.currency ?? null;
+  }
+
+  get orderTotal(): number | null {
+    return this.instrumentPrice ? this.instrumentPrice.price * this.quantity : null;
+  }
+
+  // How much of a BUY the instrument-currency balance can't cover
+  get buyShortfall(): number {
+    const currency = this.instrumentCurrency;
+    const total = this.orderTotal;
+    if (this.side !== 'BUY' || !currency || total === null || !this.buyingPowers) {
+      return 0;
+    }
+    return Math.max(0, total - (this.buyingPowers[currency] ?? 0));
+  }
+
+  get conversionOptions(): ConversionOption[] {
+    const currency = this.instrumentCurrency;
+    const total = this.orderTotal;
+    const rates = this.rates;
+    if (!currency || total === null || !this.buyingPowers || !rates) {
+      return [];
+    }
+    const others = this.currencies.filter((other) => other !== currency && rates[other] > 0);
+    if (this.side === 'BUY') {
+      const shortfall = this.buyShortfall;
+      if (shortfall <= 0) {
+        return [];
+      }
+      return others
+        .map((other) => ({
+          currency: other,
+          rate: rates[other],
+          balance: this.buyingPowers?.[other] ?? 0,
+          amount: Math.ceil((shortfall / rates[other]) * 100) / 100,
+        }))
+        .filter((option) => option.balance >= option.amount);
+    }
+    return others.map((other) => ({
+      currency: other,
+      rate: 1 / rates[other],
+      balance: this.buyingPowers?.[other] ?? 0,
+      amount: total / rates[other],
+    }));
+  }
+
+  get selectedConversion(): ConversionOption | null {
+    const options = this.conversionOptions;
+    const chosen = options.find((option) => option.currency === this.settlementChoice);
+    return chosen ?? (this.side === 'BUY' ? options[0] ?? null : null);
+  }
+
   get orderValidationMessage(): string | null {
     if (!this.instrumentId || !Number.isInteger(this.quantity) || this.quantity < 1) {
       return null;
@@ -101,10 +171,12 @@ export class Orders implements OnInit {
     if (this.side === 'SELL' && this.selectedInstrumentQuantity !== null && this.quantity > this.selectedInstrumentQuantity) {
       return `You have ${this.selectedInstrumentQuantity} units available to sell, but entered ${this.quantity}.`;
     }
-    if (this.side === 'BUY' && this.accountBalance !== null && this.instrumentPrice) {
-      const total = this.instrumentPrice.price * this.quantity;
-      if (total > this.accountBalance) {
-        return `This order is estimated at ${total.toFixed(2)} ${this.instrumentPrice.currency}, above your buying power of ${this.accountBalance.toFixed(2)}.`;
+    const currency = this.instrumentCurrency;
+    if (this.side === 'BUY' && this.buyingPowers && this.instrumentPrice && currency) {
+      const shortfall = this.buyShortfall;
+      if (shortfall > 0 && this.rates && this.conversionOptions.length === 0) {
+        const held = this.buyingPowers[currency] ?? 0;
+        return `This order is estimated at ${this.orderTotal?.toFixed(2)} ${currency}, but your ${currency} buying power is ${held.toFixed(2)} and no other balance can cover the ${shortfall.toFixed(2)} ${currency} difference.`;
       }
     }
     return null;
@@ -121,11 +193,19 @@ export class Orders implements OnInit {
       if (this.accountBalanceLoading) {
         return 'Loading account balance…';
       }
-      if (this.accountBalanceLoadError || this.accountBalance === null) {
+      if (this.accountBalanceLoadError || this.buyingPowers === null) {
         return 'Account balance is unavailable, so buying power cannot be checked.';
       }
       if (!this.instrumentPrice) {
         return 'A live price is required to check whether this order is affordable.';
+      }
+      if (this.buyShortfall > 0) {
+        if (this.ratesLoading) {
+          return 'Loading exchange rates…';
+        }
+        if (this.ratesError || !this.rates) {
+          return 'Exchange rates are unavailable, so a currency conversion cannot be quoted.';
+        }
       }
     } else {
       if (this.holdingsLoading) {
@@ -172,13 +252,31 @@ export class Orders implements OnInit {
     if (this.orderReadinessMessage || this.orderValidationMessage) {
       return;
     }
+    if (this.selectedConversion) {
+      this.confirmingConversion = true;
+      return;
+    }
+    this.submitOrder();
+  }
 
+  confirmConversion(): void {
+    this.confirmingConversion = false;
+    this.submitOrder();
+  }
+
+  cancelConversion(): void {
+    this.confirmingConversion = false;
+  }
+
+  private submitOrder(): void {
+    const settlementCurrency = this.selectedConversion?.currency ?? null;
     this.placingOrder = true;
     this.http
       .post<OrderResponse>(`/accounts/${this.accountId.trim()}/orders`, {
         instrumentId: this.instrumentId.trim(),
         side: this.side,
         quantity: this.quantity,
+        settlementCurrency,
       })
       .pipe(timeout({ first: this.requestTimeoutMs }))
       .subscribe({
@@ -207,6 +305,11 @@ export class Orders implements OnInit {
     this.instrumentPrice = null;
     this.instrumentPriceError = '';
     this.loadingInstrumentPrice = false;
+    this.rates = null;
+    this.ratesError = false;
+    this.ratesLoading = false;
+    this.settlementChoice = '';
+    this.confirmingConversion = false;
     const requestId = ++this.priceRequestId;
 
     if (!instrumentId) {
@@ -224,6 +327,7 @@ export class Orders implements OnInit {
           }
           this.instrumentPrice = price;
           this.loadingInstrumentPrice = false;
+          this.loadRates(price.currency);
           this.cdr.markForCheck();
         },
         error: (error: HttpErrorResponse | TimeoutError) => {
@@ -238,6 +342,34 @@ export class Orders implements OnInit {
                 ? 'The price service returned an unreadable response. Check that the backend and API proxy are up to date.'
               : `Could not load the live price${error.status ? ` (HTTP ${error.status})` : ''}.`;
           this.loadingInstrumentPrice = false;
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+  private loadRates(currency: string): void {
+    const requestId = ++this.ratesRequestId;
+    this.rates = null;
+    this.ratesError = false;
+    this.ratesLoading = true;
+    this.http
+      .get<Record<string, number>>(`/fx/rates`, { params: { to: currency } })
+      .pipe(timeout({ first: this.requestTimeoutMs }))
+      .subscribe({
+        next: (rates) => {
+          if (requestId !== this.ratesRequestId) {
+            return;
+          }
+          this.rates = rates;
+          this.ratesLoading = false;
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          if (requestId !== this.ratesRequestId) {
+            return;
+          }
+          this.ratesError = true;
+          this.ratesLoading = false;
           this.cdr.markForCheck();
         },
       });
@@ -258,7 +390,7 @@ export class Orders implements OnInit {
 
   private loadAccountSnapshot(accountId: string): void {
     const requestId = ++this.accountRequestId;
-    this.accountBalance = null;
+    this.buyingPowers = null;
     this.holdings = null;
     this.accountBalanceLoadError = false;
     this.holdingsLoadError = false;
@@ -279,7 +411,7 @@ export class Orders implements OnInit {
           if (requestId !== this.accountRequestId) {
             return;
           }
-          this.accountBalance = account.buyingPower;
+          this.buyingPowers = account.buyingPowers;
           this.accountBalanceLoading = false;
           this.cdr.markForCheck();
         },

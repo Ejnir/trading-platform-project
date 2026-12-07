@@ -1,5 +1,6 @@
 package com.neueda.leap.service;
 
+import com.neueda.leap.enums.Currency;
 import com.neueda.leap.dtos.PerformancePointResponse;
 import com.neueda.leap.entity.Analyst;
 import com.neueda.leap.entity.Investor;
@@ -21,12 +22,14 @@ import java.math.BigDecimal;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -42,15 +45,29 @@ class PortfolioPerformanceServiceTest {
     @Mock
     private MarketPriceRepo marketPriceRepo;
 
+    @Mock
+    private FxService fxService;
+
     private PortfolioPerformanceService service;
 
     @BeforeEach
     void setUp() {
-        service = new PortfolioPerformanceService(accountService, marketPriceRepo);
+        service = new PortfolioPerformanceService(accountService, marketPriceRepo, fxService);
+        lenient().when(fxService.getRatesTo(Currency.USD)).thenReturn(Map.of(
+                Currency.USD, BigDecimal.ONE, Currency.GBP, new BigDecimal("1.25"), Currency.INR, new BigDecimal("0.01")));
     }
 
     private static DailyHoldingsValue day(String day, String value) {
+        return day(day, value, "USD");
+    }
+
+    private static DailyHoldingsValue day(String day, String value, String currency) {
         return new DailyHoldingsValue() {
+            @Override
+            public String getCurrency() {
+                return currency;
+            }
+
             @Override
             public String getDay() {
                 return day;
@@ -65,7 +82,9 @@ class PortfolioPerformanceServiceTest {
 
     private Investor investorWithCash(String cash) {
         Investor investor = new Investor();
-        investor.setCashBalance(cash == null ? null : new BigDecimal(cash));
+        if (cash != null) {
+            investor.setBalance(Currency.USD, new BigDecimal(cash));
+        }
         return investor;
     }
 
@@ -75,7 +94,7 @@ class PortfolioPerformanceServiceTest {
         when(marketPriceRepo.findDailyHoldingsValue(any(), any()))
                 .thenReturn(List.of(day("2026-12-01", "1000"), day("2026-12-02", "1010.25")));
 
-        List<PerformancePointResponse> points = service.getPerformance(accountId, userId, "week");
+        List<PerformancePointResponse> points = service.getPerformance(accountId, userId, "week", Currency.USD);
 
         assertEquals(List.of(
                 new PerformancePointResponse("2026-12-01", new BigDecimal("1100.50")),
@@ -87,7 +106,21 @@ class PortfolioPerformanceServiceTest {
         when(accountService.getOwnedAccount(accountId, userId)).thenReturn(investorWithCash(null));
         when(marketPriceRepo.findDailyHoldingsValue(any(), any())).thenReturn(List.of(day("2026-12-01", "500")));
 
-        assertEquals(new BigDecimal("500"), service.getPerformance(accountId, userId, "week").get(0).value());
+        assertEquals(new BigDecimal("500.00"), service.getPerformance(accountId, userId, "week", Currency.USD).get(0).value());
+    }
+
+    @Test
+    void testHoldingsAndCashInOtherCurrenciesAreConvertedAtCurrentRates() {
+        Investor investor = investorWithCash("100");
+        investor.setBalance(Currency.GBP, new BigDecimal("10"));
+        when(accountService.getOwnedAccount(accountId, userId)).thenReturn(investor);
+        when(marketPriceRepo.findDailyHoldingsValue(any(), any()))
+                .thenReturn(List.of(day("2026-12-01", "1000"), day("2026-12-01", "100", "GBP")));
+
+        List<PerformancePointResponse> points = service.getPerformance(accountId, userId, "week", Currency.USD);
+
+        // 1000 + 100 * 1.25 holdings, plus 100 + 10 * 1.25 cash
+        assertEquals(List.of(new PerformancePointResponse("2026-12-01", new BigDecimal("1237.50"))), points);
     }
 
     @Test
@@ -95,7 +128,7 @@ class PortfolioPerformanceServiceTest {
         when(accountService.getOwnedAccount(accountId, userId)).thenReturn(new Analyst());
         when(marketPriceRepo.findDailyHoldingsValue(any(), any())).thenReturn(List.of(day("2026-12-01", "500")));
 
-        assertEquals(new BigDecimal("500"), service.getPerformance(accountId, userId, "week").get(0).value());
+        assertEquals(new BigDecimal("500.00"), service.getPerformance(accountId, userId, "week", Currency.USD).get(0).value());
     }
 
     @Test
@@ -103,7 +136,7 @@ class PortfolioPerformanceServiceTest {
         when(accountService.getOwnedAccount(accountId, userId)).thenReturn(investorWithCash("100"));
         when(marketPriceRepo.findDailyHoldingsValue(any(), any())).thenReturn(List.of());
 
-        assertTrue(service.getPerformance(accountId, userId, "week").isEmpty());
+        assertTrue(service.getPerformance(accountId, userId, "week", Currency.USD).isEmpty());
     }
 
     @ParameterizedTest
@@ -112,7 +145,7 @@ class PortfolioPerformanceServiceTest {
         when(accountService.getOwnedAccount(accountId, userId)).thenReturn(investorWithCash("0"));
         when(marketPriceRepo.findDailyHoldingsValue(any(), any())).thenReturn(List.of());
 
-        service.getPerformance(accountId, userId, range);
+        service.getPerformance(accountId, userId, range, Currency.USD);
 
         assertLookbackDays(days);
     }
@@ -123,7 +156,7 @@ class PortfolioPerformanceServiceTest {
         when(accountService.getOwnedAccount(accountId, userId)).thenReturn(investorWithCash("0"));
         when(marketPriceRepo.findDailyHoldingsValue(any(), any())).thenReturn(List.of());
 
-        service.getPerformance(accountId, userId, range);
+        service.getPerformance(accountId, userId, range, Currency.USD);
 
         assertLookbackDays(7);
     }
@@ -141,7 +174,7 @@ class PortfolioPerformanceServiceTest {
         when(accountService.getOwnedAccount(accountId, userId)).thenReturn(investorWithCash("0"));
 
         ResponseStatusException e = assertThrows(ResponseStatusException.class,
-                () -> service.getPerformance(accountId, userId, "decade"));
+                () -> service.getPerformance(accountId, userId, "decade", Currency.USD));
 
         assertEquals(HttpStatus.BAD_REQUEST, e.getStatusCode());
         verify(marketPriceRepo, never()).findDailyHoldingsValue(any(), any());
@@ -152,7 +185,7 @@ class PortfolioPerformanceServiceTest {
         when(accountService.getOwnedAccount(accountId, userId))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        assertThrows(ResponseStatusException.class, () -> service.getPerformance(accountId, userId, "week"));
+        assertThrows(ResponseStatusException.class, () -> service.getPerformance(accountId, userId, "week", Currency.USD));
         verify(marketPriceRepo, never()).findDailyHoldingsValue(any(), any());
     }
 }

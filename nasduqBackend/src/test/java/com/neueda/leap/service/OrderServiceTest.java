@@ -1,5 +1,6 @@
 package com.neueda.leap.service;
 
+import com.neueda.leap.enums.Currency;
 import com.neueda.leap.dtos.data.Quote;
 import com.neueda.leap.entity.Analyst;
 import com.neueda.leap.entity.CashMovement;
@@ -76,6 +77,8 @@ class OrderServiceTest {
     private CashMovementRepo cashMovementRepo;
     @Mock
     private OrderStatusHistoryService historyService;
+    @Mock
+    private FxService fxService;
 
     private Investor account;
     private Instrument instrument;
@@ -87,11 +90,12 @@ class OrderServiceTest {
     void setUp() {
         account = new Investor();
         ReflectionTestUtils.setField(account, "accountId", accountId);
-        account.setCashBalance(new BigDecimal("1000"));
+        account.setBalance(Currency.USD, new BigDecimal("1000"));
 
         instrument = new Instrument();
         instrument.setInstrumentId(instrumentId);
         instrument.setSymbol("AAPL");
+        instrument.setCurrency(Currency.USD);
 
         order = new Order();
         order.setOrderId(orderId);
@@ -105,7 +109,8 @@ class OrderServiceTest {
         quote.setPrice(new BigDecimal("10"));
 
         orderService = new OrderService(orderRepo, instrumentRepo, accountRepo, orderEventRepo, cashMovementRepo,
-            holdingService, priceService, rejectionRecorder, historyService);
+            holdingService, priceService, rejectionRecorder, historyService, fxService,
+            new CashLedger(cashMovementRepo));
     }
 
     @Test
@@ -137,7 +142,7 @@ class OrderServiceTest {
 
         assertEquals(OrderStatus.FILLED, event.getStatus());
         assertEquals(new BigDecimal("50"), event.getAmount());
-        assertEquals(new BigDecimal("950"), account.getCashBalance());
+        assertEquals(new BigDecimal("950"), account.getBalance(Currency.USD));
         verify(holdingService).addHolding(any(UUID.class), any());
         verify(accountRepo).save(account);
         verify(orderRepo).delete(order);
@@ -150,12 +155,12 @@ class OrderServiceTest {
 
     @Test
     void testExecuteOrderNotEnoughMoney() {
-        account.setCashBalance(new BigDecimal("49"));
+        account.setBalance(Currency.USD, new BigDecimal("49"));
         when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
         when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
 
         assertThrows(ResponseStatusException.class, () -> orderService.executeOrder(order));
-        assertEquals(new BigDecimal("49"), account.getCashBalance());
+        assertEquals(new BigDecimal("49"), account.getBalance(Currency.USD));
         verify(orderRepo, never()).delete(any(Order.class));
         verify(orderEventRepo, never()).save(any(OrderEvent.class));
         verify(rejectionRecorder).recordInsufficientBuyingPower(order, new BigDecimal("50"));
@@ -197,7 +202,7 @@ class OrderServiceTest {
         assertEquals(OrderStatus.FILLED, event.getStatus());
         assertEquals(Side.SELL, event.getSide());
         assertEquals(new BigDecimal("50"), event.getAmount());
-        assertEquals(new BigDecimal("1050"), account.getCashBalance());
+        assertEquals(new BigDecimal("1050"), account.getBalance(Currency.USD));
         verify(holdingService).reduceHolding(accountId, instrumentId, 5);
         verify(holdingService, never()).addHolding(any(), any());
         verify(accountRepo).save(account);
@@ -213,7 +218,7 @@ class OrderServiceTest {
                 .when(holdingService).reduceHolding(accountId, instrumentId, 5);
 
         assertThrows(ResponseStatusException.class, () -> orderService.executeOrder(order));
-        assertEquals(new BigDecimal("1000"), account.getCashBalance());
+        assertEquals(new BigDecimal("1000"), account.getBalance(Currency.USD));
         verify(accountRepo, never()).save(any(Account.class));
         verify(orderRepo, never()).delete(any(Order.class));
         verify(orderEventRepo, never()).save(any(OrderEvent.class));
@@ -226,7 +231,7 @@ class OrderServiceTest {
         when(instrumentRepo.findById(instrumentId)).thenReturn(Optional.of(instrument));
 
         assertSame(order, orderService.placeOrder(accountId, instrumentId, order));
-        assertEquals(new BigDecimal("1000"), account.getCashBalance());
+        assertEquals(new BigDecimal("1000"), account.getBalance(Currency.USD));
         verify(holdingService, never()).reduceHolding(any(), any(), anyInt());
     }
 
@@ -249,7 +254,7 @@ class OrderServiceTest {
         assertSame(account, order.getAccount());
         assertSame(instrument, order.getInstrument());
         assertEquals(OrderStatus.SUBMITTED, order.getStatus());
-        assertEquals(new BigDecimal("1000"), account.getCashBalance());
+        assertEquals(new BigDecimal("1000"), account.getBalance(Currency.USD));
         verify(orderRepo).save(order);
         verify(historyService).recordOrderStatus(orderId, OrderStatus.SUBMITTED);
         verify(orderEventRepo, never()).save(any(OrderEvent.class));
@@ -276,12 +281,12 @@ class OrderServiceTest {
                 .thenReturn(List.of(pending));
         when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
 
-        assertEquals(new BigDecimal("700"), orderService.getBuyingPower(account));
+        assertEquals(new BigDecimal("700"), orderService.getBuyingPower(account, Currency.USD, null));
     }
 
     @Test
     void testProcessOrderRejectsWhenPendingOrdersUseBuyingPower() {
-        account.setCashBalance(new BigDecimal("100"));
+        account.setBalance(Currency.USD, new BigDecimal("100"));
         Order pending = new Order();
         pending.setOrderId(new UUID(3, 3));
         pending.setAccount(account);
@@ -301,7 +306,7 @@ class OrderServiceTest {
         assertEquals(new BigDecimal("50"), event.getAmount());
         verify(historyService).recordOrderStatus(orderId, OrderStatus.REJECTED);
         verify(orderRepo).delete(order);
-        assertEquals(new BigDecimal("100"), account.getCashBalance());
+        assertEquals(new BigDecimal("100"), account.getBalance(Currency.USD));
     }
 
     @Test
@@ -316,7 +321,7 @@ class OrderServiceTest {
         OrderEvent event = capturedEvent();
         assertEquals(OrderStatus.FILLED, event.getStatus());
         assertEquals(orderId, event.getOrderId());
-        assertEquals(new BigDecimal("950"), account.getCashBalance());
+        assertEquals(new BigDecimal("950"), account.getBalance(Currency.USD));
         verify(historyService).recordOrderStatus(orderId, OrderStatus.ACCEPTED);
         verify(historyService).recordOrderStatus(orderId, OrderStatus.FILLED);
         verify(orderRepo).delete(order);
@@ -480,7 +485,7 @@ class OrderServiceTest {
 
         assertEquals(OrderStatus.FILLED, capturedEvent().getStatus());
         verify(holdingService).reduceHolding(accountId, instrumentId, 5);
-        assertEquals(new BigDecimal("1050"), account.getCashBalance());
+        assertEquals(new BigDecimal("1050"), account.getBalance(Currency.USD));
     }
 
     @Test
@@ -498,7 +503,7 @@ class OrderServiceTest {
 
     @Test
     void testExecuteOrderRejectedWhenPendingOrdersReserveFunds() {
-        account.setCashBalance(new BigDecimal("100"));
+        account.setBalance(Currency.USD, new BigDecimal("100"));
         Order pending = new Order();
         pending.setAccount(account);
         pending.setInstrument(instrument);
@@ -519,9 +524,9 @@ class OrderServiceTest {
 
     @Test
     void testBuyingPowerTreatsMissingCashBalanceAsZero() {
-        account.setCashBalance(null);
+        account.setBalance(Currency.USD, null);
 
-        assertEquals(BigDecimal.ZERO, orderService.getBuyingPower(account));
+        assertEquals(BigDecimal.ZERO, orderService.getBuyingPower(account, Currency.USD, null));
     }
 
     @Test
@@ -535,12 +540,12 @@ class OrderServiceTest {
                 .thenReturn(List.of(pending));
         when(priceService.getInstrumentQuote(instrument)).thenReturn(null);
 
-        assertEquals(BigDecimal.ZERO, orderService.getBuyingPower(account));
+        assertEquals(BigDecimal.ZERO, orderService.getBuyingPower(account, Currency.USD, null));
     }
 
     @Test
     void testRejectionIsRecordedAfterTransactionCompletes() {
-        account.setCashBalance(new BigDecimal("49"));
+        account.setBalance(Currency.USD, new BigDecimal("49"));
         when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
         when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
         TransactionSynchronizationManager.initSynchronization();
@@ -590,12 +595,12 @@ class OrderServiceTest {
         when(orderRepo.findByAccountAccountIdAndSideAndStatusIn(eq(accountId), eq(Side.BUY), any()))
                 .thenReturn(null);
 
-        assertEquals(new BigDecimal("1000"), orderService.getBuyingPower(account));
+        assertEquals(new BigDecimal("1000"), orderService.getBuyingPower(account, Currency.USD, null));
     }
 
     @Test
     void testBuyingPowerNeverGoesNegative() {
-        account.setCashBalance(new BigDecimal("10"));
+        account.setBalance(Currency.USD, new BigDecimal("10"));
         Order pending = new Order();
         pending.setAccount(account);
         pending.setInstrument(instrument);
@@ -605,6 +610,105 @@ class OrderServiceTest {
                 .thenReturn(List.of(pending));
         when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
 
-        assertEquals(BigDecimal.ZERO, orderService.getBuyingPower(account));
+        assertEquals(BigDecimal.ZERO, orderService.getBuyingPower(account, Currency.USD, null));
+    }
+
+    @Test
+    void testBuyConvertsOnlyTheShortfallFromTheChosenCurrency() {
+        instrument.setCurrency(Currency.GBP);
+        order.setSettlementCurrency(Currency.USD);
+        account.setBalance(Currency.GBP, new BigDecimal("10"));
+        stubProcessable();
+        when(fxService.getRate(Currency.USD, Currency.GBP)).thenReturn(new BigDecimal("0.8"));
+        when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
+
+        orderService.processOrder(orderId);
+
+        assertEquals(OrderStatus.FILLED, capturedEvent().getStatus());
+        assertEquals(0, new BigDecimal("0").compareTo(account.getBalance(Currency.GBP)));
+        assertEquals(new BigDecimal("950.00"), account.getBalance(Currency.USD));
+    }
+
+    @Test
+    void testBuyNeedsNoConversionWhenTheHeldBalanceCoversIt() {
+        instrument.setCurrency(Currency.GBP);
+        order.setSettlementCurrency(Currency.USD);
+        account.setBalance(Currency.GBP, new BigDecimal("60"));
+        stubProcessable();
+        when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
+
+        orderService.processOrder(orderId);
+
+        assertEquals(new BigDecimal("10"), account.getBalance(Currency.GBP));
+        assertEquals(new BigDecimal("1000"), account.getBalance(Currency.USD));
+        verify(fxService, never()).getRate(any(), any());
+    }
+
+    @Test
+    void testBuyRejectedWhenTheRateMovesAndTheSourceBalanceNoLongerCoversTheShortfall() {
+        instrument.setCurrency(Currency.GBP);
+        order.setSettlementCurrency(Currency.USD);
+        account.setBalance(Currency.USD, new BigDecimal("40"));
+        stubProcessable();
+        when(fxService.getRate(Currency.USD, Currency.GBP)).thenReturn(new BigDecimal("0.8"));
+        when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
+
+        orderService.processOrder(orderId);
+
+        assertEquals(OrderStatus.REJECTED, capturedEvent().getStatus());
+        assertEquals(new BigDecimal("40"), account.getBalance(Currency.USD));
+        assertEquals(BigDecimal.ZERO, account.getBalance(Currency.GBP));
+        verify(holdingService, never()).addHolding(any(), any());
+    }
+
+    @Test
+    void testBuyInAnotherCurrencyIsRejectedWithoutAConversionCurrency() {
+        instrument.setCurrency(Currency.GBP);
+        stubProcessable();
+        when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
+
+        orderService.processOrder(orderId);
+
+        assertEquals(OrderStatus.REJECTED, capturedEvent().getStatus());
+        assertEquals(new BigDecimal("1000"), account.getBalance(Currency.USD));
+    }
+
+    @Test
+    void testSellProceedsAreConvertedIntoTheChosenCurrency() {
+        instrument.setCurrency(Currency.GBP);
+        order.setSide(Side.SELL);
+        order.setSettlementCurrency(Currency.USD);
+        holdInstrument(10);
+        stubProcessableWithHoldings();
+        when(fxService.getRate(Currency.GBP, Currency.USD)).thenReturn(new BigDecimal("1.25"));
+
+        orderService.processOrder(orderId);
+
+        assertEquals(OrderStatus.FILLED, capturedEvent().getStatus());
+        assertEquals(0, BigDecimal.ZERO.compareTo(account.getBalance(Currency.GBP)));
+        assertEquals(new BigDecimal("1062.50"), account.getBalance(Currency.USD));
+    }
+
+    @Test
+    void testSellProceedsStayInTheInstrumentCurrencyByDefault() {
+        instrument.setCurrency(Currency.GBP);
+        order.setSide(Side.SELL);
+        holdInstrument(10);
+        stubProcessableWithHoldings();
+
+        orderService.processOrder(orderId);
+
+        assertEquals(new BigDecimal("50"), account.getBalance(Currency.GBP));
+        assertEquals(new BigDecimal("1000"), account.getBalance(Currency.USD));
+        verify(fxService, never()).getRate(any(), any());
+    }
+
+    @Test
+    void testPlaceOrderDropsASettlementCurrencyMatchingTheInstrument() {
+        order.setSettlementCurrency(Currency.USD);
+        when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(instrumentRepo.findById(instrumentId)).thenReturn(Optional.of(instrument));
+
+        assertNull(orderService.placeOrder(accountId, instrumentId, order).getSettlementCurrency());
     }
 }

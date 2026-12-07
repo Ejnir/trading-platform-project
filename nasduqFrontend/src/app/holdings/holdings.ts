@@ -60,7 +60,10 @@ export class Holdings implements OnInit {
   lastUpdated: Date | null = null;
   searchTerm = '';
   defaultCurrency = 'USD';
-  cashBalance: number | null = null;
+  cashBalances: Record<string, number> | null = null;
+  readonly currencies = ['USD', 'GBP', 'INR'];
+  // Units of the default currency per unit of each currency
+  rates: Record<string, number> | null = null;
   cashLoading = false;
   loaded = false;
   loading = false;
@@ -68,6 +71,23 @@ export class Holdings implements OnInit {
 
   get selectedAccount(): UserAccount | undefined {
     return this.auth.accounts().find((account) => account.accountId === this.auth.selectedAccountId());
+  }
+
+  get cashTotal(): number | null {
+    const balances = this.cashBalances;
+    const rates = this.rates;
+    if (!balances || !rates) {
+      return null;
+    }
+    return this.currencies.reduce((sum, code) => sum + (balances[code] ?? 0) * (rates[code] ?? 0), 0);
+  }
+
+  get holdingsTotal(): number | null {
+    const rates = this.rates;
+    if (!rates) {
+      return null;
+    }
+    return this.totals.reduce((sum, total) => sum + total.marketValue * (rates[total.currency] ?? 0), 0);
   }
 
   get filteredRows(): HoldingRow[] {
@@ -91,7 +111,7 @@ export class Holdings implements OnInit {
         this.totals = [];
         this.lastUpdated = null;
         this.searchTerm = '';
-        this.cashBalance = null;
+        this.cashBalances = null;
         this.cashLoading = false;
         this.loaded = false;
         this.loading = false;
@@ -104,28 +124,42 @@ export class Holdings implements OnInit {
     this.auth.getSettings().subscribe({
       next: (settings) => {
         this.defaultCurrency = settings.defaultCurrency || 'USD';
+        this.loadRates();
         this.cdr.markForCheck();
       },
-      error: () => undefined,
+      error: () => this.loadRates(),
     });
   }
 
+  private loadRates(): void {
+    this.http
+      .get<Record<string, number>>('/fx/rates', { params: { to: this.defaultCurrency } })
+      .pipe(timeout({ first: 30000 }))
+      .subscribe({
+        next: (rates) => {
+          this.rates = rates;
+          this.cdr.markForCheck();
+        },
+        error: () => undefined,
+      });
+  }
+
   private loadCash(accountId: string, role: string | undefined): void {
-    this.cashBalance = null;
+    this.cashBalances = null;
     this.cashLoading = false;
     if (role !== 'INVESTOR') {
       return;
     }
     this.cashLoading = true;
     this.http
-      .get<{ cashBalance: number | null }>(`/accounts/${accountId}`)
+      .get<{ balances: Record<string, number> | null }>(`/accounts/${accountId}`)
       .pipe(timeout({ first: 30000 }))
       .subscribe({
         next: (account) => {
           if (this.auth.selectedAccountId() !== accountId) {
             return;
           }
-          this.cashBalance = account.cashBalance;
+          this.cashBalances = account.balances;
           this.cashLoading = false;
           this.cdr.markForCheck();
         },

@@ -1,5 +1,6 @@
 package com.neueda.leap.service;
 
+import com.neueda.leap.enums.Currency;
 import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.Analyst;
 import com.neueda.leap.entity.Investor;
@@ -68,26 +69,26 @@ class AccountServiceTest {
 
     @Test
     void testGetOwnedAccountOfRequiredTypeReturnsIt() {
-        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.findById(accountId)).thenReturn(Optional.of(account));
 
-        assertSame(account, accountService.getOwnedAccount(ACCOUNT, USER, Investor.class));
+        assertSame(account, accountService.getOwnedAccount(accountId, userId, Investor.class));
     }
 
     @Test
     void testGetOwnedAccountOfWrongTypeIsForbidden() {
-        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.findById(accountId)).thenReturn(Optional.of(account));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> accountService.getOwnedAccount(ACCOUNT, USER, Analyst.class));
+                () -> accountService.getOwnedAccount(accountId, userId, Analyst.class));
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
     }
 
     @Test
     void testGetOwnedAccountOfTypeStillHidesOtherUsersAccounts() {
-        when(accountRepo.findById(ACCOUNT)).thenReturn(Optional.of(account));
+        when(accountRepo.findById(accountId)).thenReturn(Optional.of(account));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class,
-                () -> accountService.getOwnedAccount(ACCOUNT, WRONG_USER, Investor.class));
+                () -> accountService.getOwnedAccount(accountId, wrongUserId, Investor.class));
         assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
     }
 
@@ -113,13 +114,13 @@ class AccountServiceTest {
     @Test
     void testDepositAddsToCashBalance() {
         ReflectionTestUtils.setField(account, "accountId", accountId);
-        ((Investor) account).setCashBalance(new BigDecimal("10.00"));
+        ((Investor) account).setBalance(Currency.USD, new BigDecimal("10.00"));
         when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
         when(accountRepo.save(account)).thenReturn(account);
 
-        Investor result = accountService.deposit(accountId, userId, new BigDecimal("5.25"));
+        Investor result = accountService.deposit(accountId, userId, new BigDecimal("5.25"), Currency.USD);
 
-        assertEquals(new BigDecimal("15.25"), result.getCashBalance());
+        assertEquals(new BigDecimal("15.25"), result.getBalance(Currency.USD));
         ArgumentCaptor<CashMovement> captor = ArgumentCaptor.forClass(CashMovement.class);
         verify(cashMovementRepo).save(captor.capture());
         assertEquals("DEPOSIT", captor.getValue().getMovementType());
@@ -132,7 +133,7 @@ class AccountServiceTest {
         when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
 
         assertThrows(ResponseStatusException.class,
-                () -> accountService.deposit(accountId, wrongUserId, BigDecimal.ONE));
+                () -> accountService.deposit(accountId, wrongUserId, BigDecimal.ONE, Currency.USD));
     }
 
     @Test
@@ -141,7 +142,7 @@ class AccountServiceTest {
         when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
 
         assertThrows(ResponseStatusException.class,
-                () -> accountService.deposit(accountId, userId, BigDecimal.ONE));
+                () -> accountService.deposit(accountId, userId, BigDecimal.ONE, Currency.USD));
     }
 
     private HttpStatusCode statusOf(Runnable action) {
@@ -166,7 +167,7 @@ class AccountServiceTest {
     void testDepositToMissingAccountIsNotFound() {
         when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.empty());
 
-        assertEquals(HttpStatus.NOT_FOUND, statusOf(() -> accountService.deposit(accountId, userId, BigDecimal.ONE)));
+        assertEquals(HttpStatus.NOT_FOUND, statusOf(() -> accountService.deposit(accountId, userId, BigDecimal.ONE, Currency.USD)));
     }
 
     @Test
@@ -175,7 +176,7 @@ class AccountServiceTest {
         analyst.setUser(user);
         when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(analyst));
 
-        assertEquals(HttpStatus.FORBIDDEN, statusOf(() -> accountService.deposit(accountId, userId, BigDecimal.ONE)));
+        assertEquals(HttpStatus.FORBIDDEN, statusOf(() -> accountService.deposit(accountId, userId, BigDecimal.ONE, Currency.USD)));
         verify(cashMovementRepo, never()).save(any(CashMovement.class));
     }
 
@@ -183,22 +184,22 @@ class AccountServiceTest {
     void testInactiveAccountDepositIsAConflictAndLeavesTheBalanceAlone() {
         Investor investor = (Investor) account;
         investor.setAccountStatus(AccountStatus.CLOSED);
-        investor.setCashBalance(new BigDecimal("10"));
+        investor.setBalance(Currency.USD, new BigDecimal("10"));
         when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
 
-        assertEquals(HttpStatus.CONFLICT, statusOf(() -> accountService.deposit(accountId, userId, BigDecimal.ONE)));
-        assertEquals(new BigDecimal("10"), investor.getCashBalance());
+        assertEquals(HttpStatus.CONFLICT, statusOf(() -> accountService.deposit(accountId, userId, BigDecimal.ONE, Currency.USD)));
+        assertEquals(new BigDecimal("10"), investor.getBalance(Currency.USD));
         verify(accountRepo, never()).save(any(Account.class));
     }
 
     @Test
     void testDepositWithoutExistingBalanceStartsFromZero() {
-        ((Investor) account).setCashBalance(null);
+        ((Investor) account).setBalance(Currency.USD, null);
         when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
         when(accountRepo.save(account)).thenReturn(account);
 
         assertEquals(new BigDecimal("7.50"),
-                accountService.deposit(accountId, userId, new BigDecimal("7.50")).getCashBalance());
+                accountService.deposit(accountId, userId, new BigDecimal("7.50"), Currency.USD).getBalance(Currency.USD));
     }
 
     @Test

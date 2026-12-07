@@ -1,5 +1,6 @@
 package com.neueda.leap.entity;
 
+import com.neueda.leap.enums.Currency;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -15,7 +16,7 @@ class InvestorTest {
     void testNewInvestorStartsWithNoCashOrHoldings() {
         Investor investor = new Investor();
 
-        assertEquals(BigDecimal.ZERO, investor.getCashBalance());
+        assertEquals(BigDecimal.ZERO, investor.getBalance(Currency.USD));
         assertTrue(investor.getHoldings().isEmpty());
         assertTrue(investor.getCashMovements().isEmpty());
     }
@@ -41,7 +42,7 @@ class InvestorTest {
         int before = investor.hashCode();
 
         assertEquals(before, investor.hashCode());
-        investor.setCashBalance(new BigDecimal("10"));
+        investor.setBalance(Currency.USD, new BigDecimal("10"));
         assertNotEquals(before, investor.hashCode());
         investor.setHoldings(List.of());
         assertEquals(investor.hashCode(), investor.hashCode());
