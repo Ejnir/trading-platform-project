@@ -10,56 +10,82 @@ import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.math.MathContext;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.EnumSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 @AllArgsConstructor
 public class FxService {
+    private static final MathContext PRECISION = new MathContext(10);
+
     private final PriceService priceService;
 
     // Units of `to` per one unit of `from`
     public BigDecimal getRate(Currency from, Currency to) {
-        return getRatesTo(to, new Currency[] {from}).get(from);
+        return from == to ? BigDecimal.ONE : getRatesTo(to, EnumSet.of(from)).get(from);
     }
 
     // Rate into `to` for every currency (1 for `to` itself), fetched in one request
     public Map<Currency, BigDecimal> getRatesTo(Currency to) {
-        return getRatesTo(to, Currency.values());
+        return getRatesTo(to, EnumSet.allOf(Currency.class));
     }
 
-    private Map<Currency, BigDecimal> getRatesTo(Currency to, Currency[] sources) {
+    // Every rate is derived from USD quotes so direct, inverse and cross rates stay consistent
+    // and a pair the feed doesn't carry can still be priced.
+    private Map<Currency, BigDecimal> getRatesTo(Currency to, Set<Currency> sources) {
+        Set<Currency> needed = EnumSet.copyOf(sources);
+        needed.add(to);
+        Map<Currency, BigDecimal> usdValues = usdValues(needed);
         Map<Currency, BigDecimal> rates = new EnumMap<>(Currency.class);
-        List<String> pairs = new ArrayList<>();
         for (Currency from : sources) {
-            if (from == to) {
-                rates.put(from, BigDecimal.ONE);
-            } else {
-                pairs.add(from.name() + to.name());
-            }
-        }
-        if (pairs.isEmpty()) {
-            return rates;
-        }
-        Map<String, Quote> quotes;
-        try {
-            quotes = priceService.getStockInfo(pairs.toArray(String[]::new), Region.US, AssetClass.FX, to);
-        } catch (RuntimeException e) {
-            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Exchange rates are unavailable", e);
-        }
-        for (Currency from : sources) {
-            if (from == to) {
-                continue;
-            }
-            Quote quote = quotes.get("FX:" + from.name() + to.name());
-            if (quote == null || quote.getPrice() == null || quote.getPrice().signum() <= 0) {
-                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
-                        "Exchange rate is unavailable for " + from + " to " + to);
-            }
-            rates.put(from, quote.getPrice());
+            rates.put(from, from == to ? BigDecimal.ONE : usdValues.get(from).divide(usdValues.get(to), PRECISION));
         }
         return rates;
+    }
+
+    private Map<Currency, BigDecimal> usdValues(Set<Currency> currencies) {
+        List<String> pairs = new ArrayList<>();
+        for (Currency currency : currencies) {
+            if (currency != Currency.USD) {
+                pairs.add(currency.name() + "USD");
+                pairs.add("USD" + currency.name());
+            }
+        }
+        Map<String, Quote> quotes = Map.of();
+        if (!pairs.isEmpty()) {
+            try {
+                quotes = priceService.getStockInfo(pairs.toArray(String[]::new), Region.US, AssetClass.FX, Currency.USD);
+            } catch (RuntimeException e) {
+                throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Exchange rates are unavailable", e);
+            }
+        }
+        Map<Currency, BigDecimal> values = new EnumMap<>(Currency.class);
+        for (Currency currency : currencies) {
+            values.put(currency, currency == Currency.USD ? BigDecimal.ONE : usdValue(quotes, currency));
+        }
+        return values;
+    }
+
+    private static BigDecimal usdValue(Map<String, Quote> quotes, Currency currency) {
+        BigDecimal direct = price(quotes, currency.name() + "USD");
+        if (direct != null) {
+            return direct;
+        }
+        BigDecimal inverse = price(quotes, "USD" + currency.name());
+        if (inverse != null) {
+            return BigDecimal.ONE.divide(inverse, PRECISION);
+        }
+        throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,
+                "Exchange rate is unavailable for " + currency);
+    }
+
+    private static BigDecimal price(Map<String, Quote> quotes, String pair) {
+        Quote quote = quotes.get("FX:" + pair);
+        return quote == null || quote.getPrice() == null || quote.getPrice().signum() <= 0 ? null : quote.getPrice();
     }
 }
