@@ -30,8 +30,29 @@ pipeline {
                         dir('nasduqFrontend') {
                             sh 'npm ci'
                             sh 'npm run build'
-                            sh 'npm test -- --no-watch'
+                            sh 'npm test -- --no-watch --reporters=default --reporters=junit --output-file=test-results/junit.xml'
                         }
+                    }
+                    post {
+                        always { junit allowEmptyResults: true, testResults: 'nasduqFrontend/test-results/junit.xml' }
+                    }
+                }
+                stage('Insights') {
+                    agent { docker { image 'python:3.12-slim' } }
+                    environment {
+                        MPLBACKEND = 'Agg'
+                        MPLCONFIGDIR = "${WORKSPACE}/.mplconfig"
+                    }
+                    steps {
+                        unstash 'src'
+                        dir('nasduqInsightsService') {
+                            sh 'python -m venv .venv'
+                            sh '.venv/bin/pip install --no-cache-dir -r requirements-dev.txt'
+                            sh '.venv/bin/python -m pytest -p no:cacheprovider --junitxml=test-results/junit.xml'
+                        }
+                    }
+                    post {
+                        always { junit allowEmptyResults: true, testResults: 'nasduqInsightsService/test-results/junit.xml' }
                     }
                 }
                 stage('Auth') {
