@@ -1,6 +1,6 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.data.Quote;
+import com.neueda.leap.dtos.data.Quote;
 import com.neueda.leap.entity.*;
 import com.neueda.leap.enums.Side;
 import com.neueda.leap.repo.AccountRepo;
@@ -61,7 +61,7 @@ public class OrderService {
         order.setInstrument(instrument);
         order.setStatus(OrderStatus.SUBMITTED);
         orderRepo.save(order);
-        historyService.record(order.getOrderId(), OrderStatus.SUBMITTED);
+        historyService.recordOrderStatus(order.getOrderId(), OrderStatus.SUBMITTED);
         return order;
     }
 
@@ -90,8 +90,8 @@ public class OrderService {
             return;
         }
         order.setStatus(OrderStatus.ACCEPTED);
-        historyService.record(order.getOrderId(), OrderStatus.ACCEPTED);
-        executeOrder(order, marketPrice);
+        historyService.recordOrderStatus(order.getOrderId(), OrderStatus.ACCEPTED);
+        executeOrder(order, marketPrice, orderTotal);
     }
 
     private int heldQuantity(Investor account, Instrument instrument) {
@@ -103,11 +103,10 @@ public class OrderService {
 
     private void rejectOrder(Order order, BigDecimal orderTotal) {
         OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.REJECTED, order.getSide(),
-                order.getQuantity(), order.getInstrument(), order.getAccount());
-        event.setAmount(orderTotal);
+                order.getQuantity(), orderTotal, order.getInstrument(), order.getAccount());
         event.setOrderId(order.getOrderId());
         orderEventRepo.save(event);
-        historyService.record(order.getOrderId(), OrderStatus.REJECTED);
+        historyService.recordOrderStatus(order.getOrderId(), OrderStatus.REJECTED);
         orderRepo.delete(order);
         log.info("Order {} rejected: {} of {} could not be covered", order.getOrderId(), order.getSide(),
                 order.getInstrument().getSymbol());
@@ -122,13 +121,12 @@ public class OrderService {
         if (order.getSide() == Side.BUY && orderTotal.compareTo(getBuyingPower(account)) > 0) {
             rejectInsufficientBuyingPower(order, orderTotal);
         }
-        return executeOrder(order, marketPrice);
+        return executeOrder(order, marketPrice, orderTotal);
     }
 
-    private OrderEvent executeOrder(Order order, BigDecimal marketPrice) {
+    private OrderEvent executeOrder(Order order, BigDecimal marketPrice, BigDecimal orderTotal) {
         Investor account = (Investor) order.getAccount();
         Instrument instrument = order.getInstrument();
-        BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
 
         if (order.getSide() == Side.BUY) {
             if (orderTotal.compareTo(account.getCashBalance()) > 0) {
@@ -148,11 +146,9 @@ public class OrderService {
         }
 
         accountRepo.save(account);
-        order.setStatus(OrderStatus.FILLED);
-        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), instrument, account);
-        event.setAmount(orderTotal);
+        OrderEvent event = new OrderEvent(order.getTradeDate(), OrderStatus.FILLED, order.getSide(), order.getQuantity(), orderTotal, instrument, account);
         event.setOrderId(order.getOrderId());
-        historyService.record(order.getOrderId(), OrderStatus.FILLED);
+        historyService.recordOrderStatus(order.getOrderId(), OrderStatus.FILLED);
         orderRepo.delete(order);
         OrderEvent savedEvent = orderEventRepo.save(event);
 
@@ -263,12 +259,11 @@ public class OrderService {
     }
 
     private OrderEvent cancelOrder(Order order, OrderStatus status) {
-        OrderEvent event = new OrderEvent(order.getTradeDate(), status, order.getSide(), order.getQuantity(), order.getInstrument(), order.getAccount());
         // Nothing was traded, so there is no amount to report
-        event.setAmount(BigDecimal.ZERO);
+        OrderEvent event = new OrderEvent(order.getTradeDate(), status, order.getSide(), order.getQuantity(), BigDecimal.ZERO, order.getInstrument(), order.getAccount());
         event.setOrderId(order.getOrderId());
         OrderEvent saved = orderEventRepo.save(event);
-        historyService.record(order.getOrderId(), status);
+        historyService.recordOrderStatus(order.getOrderId(), status);
         orderRepo.delete(order);
         return saved;
     }

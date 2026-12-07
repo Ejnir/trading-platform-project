@@ -1,6 +1,6 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.InstrumentResponse;
+import com.neueda.leap.dtos.InstrumentResponse;
 import com.neueda.leap.enums.AssetClass;
 import com.neueda.leap.enums.Currency;
 import com.neueda.leap.service.CurrentUserProvider;
@@ -26,9 +26,9 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(InstrumentController.class)
 class InstrumentControllerTest {
 
-    private final UUID MARKET = new UUID(1, 1);
-    private final UUID WRONG_MARKET = new UUID(67, 7);
-    private final UUID INSTRUMENT = new UUID(6767, 6767);
+    private final UUID marketId = new UUID(1, 1);
+    private final UUID wrongMarketId = new UUID(67, 7);
+    private final UUID instrumentId = new UUID(6767, 6767);
 
     @Autowired
     private MockMvc mockMvc;
@@ -44,11 +44,11 @@ class InstrumentControllerTest {
 
     @Test
     void testGetTradableInstruments() throws Exception {
-        when(instrumentService.getTradableInstruments(MARKET)).thenReturn(List.of(
-                new InstrumentResponse(INSTRUMENT, "AAPL", "NASDAQ", "Apple",
+        when(instrumentService.getTradableInstruments(marketId)).thenReturn(List.of(
+                new InstrumentResponse(instrumentId, "AAPL", "NASDAQ", "Apple",
                         AssetClass.EQUITY, Currency.USD, new BigDecimal("120"))));
 
-        mockMvc.perform(get("/markets/" + MARKET + "/instruments"))
+        mockMvc.perform(get("/markets/" + marketId + "/instruments"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].symbol").value("AAPL"))
                 .andExpect(jsonPath("$[0].companyName").value("Apple"))
@@ -57,10 +57,10 @@ class InstrumentControllerTest {
 
     @Test
     void testUnknownMarket() throws Exception {
-        when(instrumentService.getTradableInstruments(WRONG_MARKET))
+        when(instrumentService.getTradableInstruments(wrongMarketId))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        mockMvc.perform(get("/markets/" + WRONG_MARKET + "/instruments"))
+        mockMvc.perform(get("/markets/" + wrongMarketId + "/instruments"))
                 .andExpect(status().isNotFound());
     }
 }

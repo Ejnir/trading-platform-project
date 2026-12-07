@@ -1,7 +1,7 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.MarketSnapshotResponse;
-import com.neueda.leap.DTOs.NewsResponse;
+import com.neueda.leap.dtos.MarketSnapshotResponse;
+import com.neueda.leap.dtos.NewsResponse;
 import com.neueda.leap.repo.MarketPriceRepo;
 import com.neueda.leap.repo.NewsRepo;
 import lombok.AllArgsConstructor;
@@ -32,7 +32,7 @@ public class MarketInsightsService {
 
     @Transactional(readOnly = true)
     public List<NewsResponse> getNews(int limit) {
-        int size = Math.min(Math.max(limit, 1), 50);
+        int size = Math.clamp(limit, 1, 50);
         return newsRepo.findAllByOrderByPublishedAtDesc(PageRequest.of(0, size)).stream()
                 .map(NewsResponse::from)
                 .toList();

@@ -1,6 +1,6 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.PerformancePointResponse;
+import com.neueda.leap.dtos.PerformancePointResponse;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.PortfolioPerformanceService;
 import lombok.AllArgsConstructor;

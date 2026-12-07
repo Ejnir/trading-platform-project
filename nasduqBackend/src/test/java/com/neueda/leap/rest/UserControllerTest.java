@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(UserController.class)
 class UserControllerTest {
 
-    private final UUID USER = new UUID(6, 7);
+    private final UUID user = new UUID(6, 7);
 
     @Autowired
     private MockMvc mockMvc;
@@ -33,8 +33,8 @@ class UserControllerTest {
 
     @Test
     void testGetCurrentUser() throws Exception {
-        when(currentUserProvider.getCurrentUserId()).thenReturn(USER);
-        when(userService.getUserById(USER)).thenReturn(Stream.of(new User(USER, "username", "pw", "a@b.com")));
+        when(currentUserProvider.getCurrentUserId()).thenReturn(user);
+        when(userService.getUserById(user)).thenReturn(Stream.of(new User(user, "username", "pw", "a@b.com")));
 
         mockMvc.perform(get("/users"))
                 .andExpect(status().isOk())

@@ -1,6 +1,6 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.MarketResponse;
+import com.neueda.leap.dtos.MarketResponse;
 import com.neueda.leap.repo.MarketRepo;
 import lombok.AllArgsConstructor;
 import org.springframework.stereotype.Service;

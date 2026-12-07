@@ -1,7 +1,7 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.InstrumentPriceResponse;
-import com.neueda.leap.DTOs.data.Quote;
+import com.neueda.leap.dtos.InstrumentPriceResponse;
+import com.neueda.leap.dtos.data.Quote;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.repo.InstrumentRepo;
 import lombok.AllArgsConstructor;
