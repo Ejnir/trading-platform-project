@@ -6,6 +6,32 @@
       <p class="text-body-secondary mb-0">Order activity across every account.</p>
     </header>
 
+    <section class="insights-card" aria-labelledby="report-title">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 id="report-title" class="h5 mb-0">Generate report</h3>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <select class="form-select form-select-sm w-auto" aria-label="Report time range" (change)="reportDays = +$any($event.target).value">
+            @for (d of dayOptions; track d) {
+              <option [value]="d" [selected]="d === reportDays">Last {{ d }} days</option>
+            }
+          </select>
+          <select class="form-select form-select-sm w-auto" aria-label="Report stock" (change)="reportSymbol = $any($event.target).value">
+            <option value="" [selected]="!reportSymbol">All stocks</option>
+            @for (s of symbols; track s) {
+              <option [value]="s" [selected]="s === reportSymbol">{{ s }}</option>
+            }
+          </select>
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="reportBusy" (click)="generateReport()">
+            {{ reportBusy ? 'Generating…' : 'Generate report (PDF)' }}
+          </button>
+        </div>
+      </div>
+      <p class="text-body-secondary small mt-2 mb-0">
+        Includes daily order volume and new vs returning buyers for the selected stock and period, plus most active trading times across all markets.
+      </p>
+      @if (reportError) { <p class="text-danger small mt-2 mb-0" role="alert">Could not generate the report. Please try again.</p> }
+    </section>
+
     <section class="insights-card" aria-labelledby="volume-title">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h3 id="volume-title" class="h5 mb-0">Daily order volume</h3>
