@@ -18,7 +18,6 @@ pipeline {
                 stage('Backend') {
                     agent { docker { image 'maven:3.9-eclipse-temurin-21' } }
                     steps {
-                        deleteDir()
                         unstash 'src'
                         dir('nasduqBackend') {
                             sh 'mvn -B clean verify'
@@ -31,7 +30,6 @@ pipeline {
                 stage('Frontend') {
                     agent { docker { image 'node:22' } }
                     steps {
-                        deleteDir()
                         unstash 'src'
                         dir('nasduqFrontend') {
                             sh 'npm ci'
@@ -50,7 +48,6 @@ pipeline {
                         MPLCONFIGDIR = "${WORKSPACE}/.mplconfig"
                     }
                     steps {
-                        deleteDir()
                         unstash 'src'
                         dir('nasduqInsightsService') {
                             sh 'python -m venv .venv'
@@ -65,7 +62,6 @@ pipeline {
                 stage('Auth') {
                     agent { docker { image 'node:22' } }
                     steps {
-                        deleteDir()
                         unstash 'src'
                         dir('nasduqAuth') {
                             sh 'npm ci'
