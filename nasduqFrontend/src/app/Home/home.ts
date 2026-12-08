@@ -86,6 +86,7 @@ interface CandlePoint {
 const RANGE_DAYS: Record<Range, number> = { week: 7, month: 30, year: 366 };
 const UP = '#368727';
 const DOWN = '#b5524a';
+const roundToCents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 @Component({
   imports: [CurrencyPipe, DatePipe, DecimalPipe, NgClass, NgIcon, RouterLink, Footer],
@@ -138,8 +139,8 @@ export class Home implements OnDestroy {
 
   // The profile only stores a username, so that is the display name.
   readonly displayName = computed(() => this.auth.currentUser() ?? 'Investor');
-  readonly holdingsValue = computed(() => this.holdings().reduce((s, h) => s + h.marketValue, 0));
-  readonly totalValue = computed(() => this.cash() + this.holdingsValue());
+  readonly holdingsValue = computed(() => roundToCents(this.holdings().reduce((s, h) => s + h.marketValue, 0)));
+  readonly totalValue = computed(() => roundToCents(this.cash() + this.holdingsValue()));
 
   @ViewChild('chartCanvas')
   set chartCanvas(ref: ElementRef<HTMLCanvasElement> | undefined) {
@@ -297,14 +298,19 @@ export class Home implements OnDestroy {
     const text = dark ? '#adb5bd' : '#566259';
     const grid = dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(30, 55, 32, 0.07)';
     const money = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' });
-    const compact = new Intl.NumberFormat('en-US', {
+    const axisCurrency = new Intl.NumberFormat('en-US', {
       style: 'currency',
       currency: 'USD',
-      notation: 'compact',
-      maximumFractionDigits: 1,
+      maximumFractionDigits: 0,
     });
+    const values = series.map((point) => point.value);
+    const dataMin = values.length ? Math.min(...values) : 0;
+    const dataMax = values.length ? Math.max(...values) : 0;
+    const padding = Math.max((dataMax - dataMin) * 0.15, Math.abs(dataMax) * 0.001, 1);
+    const yMin = Math.max(0, dataMin - padding);
+    const yMax = dataMax + padding;
     const data = {
-      labels: series.map((p) => p.day),
+      labels: series.map((p) => this.formatChartDate(p.day)),
       datasets: [
         {
           label: 'Account value',
@@ -350,12 +356,19 @@ export class Home implements OnDestroy {
         x: {
           grid: { display: false },
           border: { display: false },
-          ticks: { color: text, maxTicksLimit: 8, maxRotation: 0 },
+          ticks: { color: text, maxTicksLimit: 8, maxRotation: 0, autoSkip: true },
         },
         y: {
+          min: yMin,
+          max: yMax,
           grid: { color: grid },
           border: { display: false },
-          ticks: { color: text, callback: (v: string | number) => compact.format(Number(v)) },
+          ticks: {
+            color: text,
+            maxTicksLimit: 5,
+            precision: 0,
+            callback: (v: string | number) => axisCurrency.format(Number(v)),
+          },
         },
       },
     };
@@ -369,13 +382,22 @@ export class Home implements OnDestroy {
     this.chart.update();
   }
 
+  private formatChartDate(day: string): string {
+    const [year, month, date] = day.split('-').map(Number);
+    const monthName = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
+      .format(new Date(Date.UTC(year, month - 1, date)))
+      .replace(/\.$/, '');
+    const includeYear = year !== new Date().getFullYear();
+    return `${monthName}. ${date}${includeYear ? `, ${year}` : ''}`;
+  }
+
   private loadAccountData(accountId: string) {
     this.http
       .get<{ cashBalance: number | null }>(`/accounts/${accountId}`)
       .pipe(catchError(() => of({ cashBalance: 0 })))
       .subscribe((a) => {
         if (this.auth.selectedAccountId() === accountId) {
-          this.cash.set(Number(a.cashBalance ?? 0));
+          this.cash.set(roundToCents(Number(a.cashBalance ?? 0)));
           this.cdr.markForCheck();
         }
       });
@@ -441,7 +463,7 @@ export class Home implements OnDestroy {
                 marketId: h.marketId,
                 symbol: h.instrumentSymbol,
                 quantity: h.quantity,
-                marketValue: prices[i] * h.quantity,
+                marketValue: roundToCents(prices[i] * h.quantity),
               })),
             );
             this.cdr.markForCheck();
