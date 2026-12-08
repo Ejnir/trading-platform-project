@@ -2,6 +2,7 @@ package com.neueda.leap.rest;
 
 import com.neueda.leap.dtos.PerformancePointResponse;
 import com.neueda.leap.service.CurrentUserProvider;
+import com.neueda.leap.enums.Currency;
 import com.neueda.leap.service.PortfolioPerformanceService;
 import lombok.AllArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -22,7 +23,8 @@ public class PerformanceController {
 
     @GetMapping
     public List<PerformancePointResponse> getPerformance(@PathVariable("accountId") UUID accountId,
-                                                         @RequestParam(defaultValue = "week") String range) {
-        return portfolioPerformanceService.getPerformance(accountId, currentUserProvider.getCurrentUserId(), range);
+                                                         @RequestParam(defaultValue = "week") String range,
+                                                         @RequestParam(defaultValue = "USD") Currency currency) {
+        return portfolioPerformanceService.getPerformance(accountId, currentUserProvider.getCurrentUserId(), range, currency);
     }
 }

@@ -19,6 +19,7 @@ import {
 } from '@ng-icons/bootstrap-icons';
 import { catchError, forkJoin, map, of, timeout } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { Breakdown } from '../breakdown/breakdown';
 import { Footer } from '../footer/footer';
 
 type Range = 'week' | 'month' | 'year';
@@ -29,12 +30,14 @@ interface HoldingDto {
   instrumentSymbol: string;
   quantity: number;
   averageCost: number;
+  currency: string;
 }
 
 interface HoldingRow {
   symbol: string;
   quantity: number;
   marketValue: number;
+  currency: string;
 }
 
 interface OrderDto {
@@ -78,7 +81,7 @@ const TOP = 12;
 const BOTTOM = 26;
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, NgClass, NgIcon, RouterLink, Footer],
+  imports: [Breakdown, CurrencyPipe, DatePipe, DecimalPipe, NgClass, NgIcon, RouterLink, Footer],
   standalone: true,
   selector: 'app-home',
   styleUrls: ['./home.css'],
@@ -121,11 +124,51 @@ export class Home {
   readonly orders = signal<OrderDto[]>([]);
   readonly market = signal<MarketQuote[]>([]);
   readonly news = signal<NewsItem[]>([]);
-  readonly cash = signal(0);
+  readonly balances = signal<Record<string, number>>({});
+  readonly defaultCurrency = signal('USD');
+  readonly settingsLoaded = signal(false);
+  // Units of the default currency per unit of each currency
+  readonly rates = signal<Record<string, number> | null>(null);
   readonly series = signal<PerformancePoint[]>([]);
   readonly selectedRange = signal<Range>('week');
 
-  readonly holdingsValue = computed(() => this.holdings().reduce((s, h) => s + h.marketValue, 0));
+  // Converted into the default currency; the default currency itself needs no rate
+  private toDefault(amount: number, currency: string): number {
+    const rate = currency === this.defaultCurrency() ? 1 : (this.rates()?.[currency] ?? 0);
+    return amount * rate;
+  }
+
+  readonly cash = computed(() =>
+    Object.entries(this.balances()).reduce((s, [currency, amount]) => s + this.toDefault(amount, currency), 0),
+  );
+  readonly holdingsValue = computed(() =>
+    this.holdings().reduce((s, h) => s + this.toDefault(h.marketValue, h.currency), 0),
+  );
+  private readonly holdingsByCurrency = computed(() => {
+    const totals: Record<string, number> = {};
+    for (const h of this.holdings()) {
+      totals[h.currency] = (totals[h.currency] ?? 0) + h.marketValue;
+    }
+    return totals;
+  });
+
+  // One line per non-zero amount, for the hover text on each total
+  readonly cashLines = computed(() => this.lines(this.balances()));
+  readonly holdingsLines = computed(() => this.lines(this.holdingsByCurrency()));
+  readonly totalLines = computed(() => {
+    const combined: Record<string, number> = { ...this.balances() };
+    for (const [currency, amount] of Object.entries(this.holdingsByCurrency())) {
+      combined[currency] = (combined[currency] ?? 0) + amount;
+    }
+    return this.lines(combined);
+  });
+
+  private lines(amounts: Record<string, number>): string[] {
+    return Object.entries(amounts)
+      .filter(([, amount]) => amount > 0)
+      .map(([currency, amount]) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount));
+  }
+
   readonly totalValue = computed(() => this.cash() + this.holdingsValue());
 
   private readonly bounds = computed(() => {
@@ -199,11 +242,20 @@ export class Home {
   });
 
   constructor() {
+    this.auth.getSettings().subscribe({
+      next: (settings) => this.useDefaultCurrency(settings.defaultCurrency || 'USD'),
+      error: () => this.useDefaultCurrency('USD'),
+    });
+
     effect(() => {
       const accountId = this.auth.selectedAccountId();
       const range = this.selectedRange();
+      if (!this.settingsLoaded()) {
+        return;
+      }
+      const currency = this.defaultCurrency();
       if (accountId) {
-        this.loadPerformance(accountId, range);
+        this.loadPerformance(accountId, range, currency);
       } else {
         this.series.set([]);
       }
@@ -214,7 +266,7 @@ export class Home {
       if (accountId) {
         this.loadAccountData(accountId);
       } else {
-        this.cash.set(0);
+        this.balances.set({});
         this.holdings.set([]);
         this.orders.set([]);
       }
@@ -267,7 +319,7 @@ export class Home {
   private compact(value: number): string {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency: this.defaultCurrency(),
       notation: 'compact',
       maximumFractionDigits: 1,
     }).format(value);
@@ -281,9 +333,21 @@ export class Home {
     });
   }
 
-  private loadPerformance(accountId: string, range: Range) {
+  private useDefaultCurrency(currency: string) {
+    this.defaultCurrency.set(currency);
+    this.settingsLoaded.set(true);
     this.http
-      .get<PerformancePoint[]>(`/accounts/${accountId}/performance`, { params: { range } })
+      .get<Record<string, number>>('/fx/rates', { params: { to: currency } })
+      .pipe(catchError(() => of(null)))
+      .subscribe((rates) => {
+        this.rates.set(rates);
+        this.cdr.markForCheck();
+      });
+  }
+
+  private loadPerformance(accountId: string, range: Range, currency: string) {
+    this.http
+      .get<PerformancePoint[]>(`/accounts/${accountId}/performance`, { params: { range, currency } })
       .pipe(catchError(() => of([] as PerformancePoint[])))
       .subscribe((points) => {
         if (this.auth.selectedAccountId() === accountId && this.selectedRange() === range) {
@@ -295,11 +359,11 @@ export class Home {
 
   private loadAccountData(accountId: string) {
     this.http
-      .get<{ cashBalance: number | null }>(`/accounts/${accountId}`)
-      .pipe(catchError(() => of({ cashBalance: 0 })))
+      .get<{ balances: Record<string, number> | null }>(`/accounts/${accountId}`)
+      .pipe(catchError(() => of({ balances: {} as Record<string, number> })))
       .subscribe((a) => {
         if (this.auth.selectedAccountId() === accountId) {
-          this.cash.set(Number(a.cashBalance ?? 0));
+          this.balances.set(a.balances ?? {});
           this.cdr.markForCheck();
         }
       });
@@ -348,6 +412,7 @@ export class Home {
                 symbol: h.instrumentSymbol,
                 quantity: h.quantity,
                 marketValue: prices[i] * h.quantity,
+                currency: h.currency,
               })),
             );
             this.cdr.markForCheck();

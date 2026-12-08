@@ -554,3 +554,31 @@
 		text-align: left;
 	}
 }
+
+.conversion-panel {
+  padding: 0.75rem 1rem;
+  border: 1px solid var(--bs-warning-border-subtle, #ffe69c);
+  border-radius: 0.5rem;
+  background: var(--bs-warning-bg-subtle, #fff3cd);
+  color: var(--bs-body-color, #212529);
+}
+
+.confirm-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 1060;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgba(0, 0, 0, 0.55);
+}
+
+.confirm-dialog {
+  width: min(32rem, 100%);
+  padding: 1.5rem;
+  border-radius: 0.75rem;
+  background: var(--bs-body-bg, #fff);
+  color: var(--bs-body-color, #212529);
+  box-shadow: 0 1rem 3rem rgba(0, 0, 0, 0.35);
+}

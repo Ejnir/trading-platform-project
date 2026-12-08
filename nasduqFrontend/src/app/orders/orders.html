@@ -115,14 +115,18 @@
 								<div class="order-action-panel">
 									<section class="mb-4 p-3 border rounded bg-body-tertiary" aria-label="Buying power and holdings">
 										<h4 class="h6 mb-3">Account snapshot</h4>
-										<div class="d-flex justify-content-between gap-3 mb-2">
-											<span class="text-body-secondary">Buying power</span>
-											<strong>
-												@if (accountBalanceLoading) { Loading… }
-												@else if (accountBalance !== null) { {{ accountBalance | currency: defaultCurrency }} }
-												@else { Unavailable }
-											</strong>
-										</div>
+										@if (accountBalanceLoading) {
+											<div class="d-flex justify-content-between gap-3 mb-2"><span class="text-body-secondary">Buying power</span><strong>Loading…</strong></div>
+										} @else if (buyingPowers) {
+											@for (power of visibleBuyingPowers; track power.code) {
+												<div class="d-flex justify-content-between gap-3 mb-2">
+													<span class="text-body-secondary">Buying power ({{ power.code }})</span>
+													<strong>{{ power.amount | currency: power.code }}</strong>
+												</div>
+											}
+										} @else {
+											<div class="d-flex justify-content-between gap-3 mb-2"><span class="text-body-secondary">Buying power</span><strong>Unavailable</strong></div>
+										}
 										<div class="d-flex justify-content-between gap-3">
 											<span class="text-body-secondary">Units held</span>
 											<strong>
@@ -175,6 +179,37 @@
 										<div class="form-text">How many units would you like to {{ side === 'BUY' ? 'buy' : 'sell' }}?</div>
 									</div>
 
+									@if (conversionOptions.length > 0 && instrumentCurrency; as instrumentCode) {
+										<section class="conversion-panel mb-4" aria-label="Currency conversion" aria-live="polite">
+											<h4 class="h6 mb-2">{{ side === 'BUY' ? 'Currency conversion required' : 'Receive proceeds in' }}</h4>
+											@if (side === 'BUY') {
+												<p class="small mb-2">Your {{ instrumentCode }} balance is short by {{ buyShortfall | currency: instrumentCode }}. Only that difference will be converted.</p>
+											}
+											@if (side === 'SELL' || conversionOptions.length > 1) {
+												<label for="settlement" class="form-label small mb-1">{{ side === 'BUY' ? 'Convert from' : 'Convert proceeds to' }}</label>
+												<select id="settlement" class="form-select mb-2" name="settlement" [(ngModel)]="settlementChoice">
+													@if (side === 'SELL') {
+														<option value="">Keep in {{ instrumentCode }} (no conversion)</option>
+													}
+													@for (option of conversionOptions; track option.currency) {
+														<option [value]="option.currency" [selected]="selectedConversion?.currency === option.currency">
+															{{ option.currency }} · balance {{ option.balance | number: '1.2-2' }} · 1 {{ side === 'BUY' ? option.currency : instrumentCode }} = {{ option.rate | number: '1.4-4' }} {{ side === 'BUY' ? instrumentCode : option.currency }}
+														</option>
+													}
+												</select>
+											}
+											@if (selectedConversion; as option) {
+												<p class="small mb-0">
+													@if (side === 'BUY') {
+														≈ {{ option.amount | currency: option.currency }} would be converted at 1 {{ option.currency }} = {{ option.rate | number: '1.4-4' }} {{ instrumentCode }}.
+													} @else {
+														≈ {{ option.amount | currency: option.currency }} would be received at 1 {{ instrumentCode }} = {{ option.rate | number: '1.4-4' }} {{ option.currency }}.
+													}
+												</p>
+											}
+										</section>
+									}
+
 									<button
 										class="btn btn-primary btn-lg submit-button w-100"
 										type="submit"
@@ -200,5 +235,22 @@
 				</div>
 			</section>
 		</div>
+		@if (confirmingConversion && selectedConversion; as option) {
+			<div class="confirm-backdrop" role="dialog" aria-modal="true" aria-labelledby="conversion-title">
+				<div class="confirm-dialog">
+					<h3 id="conversion-title" class="h5 mb-3">This order involves a currency conversion</h3>
+					@if (side === 'BUY') {
+						<p>Your {{ instrumentCurrency }} balance cannot cover this purchase. At current rates about <strong>{{ option.amount | currency: option.currency }}</strong> of your {{ option.currency }} balance (1 {{ option.currency }} = {{ option.rate | number: '1.4-4' }} {{ instrumentCurrency }}) will be converted to cover the {{ buyShortfall | currency: instrumentCurrency ?? 'USD' }} shortfall.</p>
+					} @else {
+						<p>The proceeds of about {{ orderTotal | currency: instrumentCurrency ?? 'USD' }} will be converted into <strong>{{ option.currency }}</strong> (≈ {{ option.amount | currency: option.currency }} at 1 {{ instrumentCurrency }} = {{ option.rate | number: '1.4-4' }} {{ option.currency }}).</p>
+					}
+					<p class="small text-body-secondary">The conversion happens once, when the order fills, at the rate then. If the rate or price moves enough that your balance no longer covers the order, it will be rejected for insufficient funds.</p>
+					<div class="d-flex justify-content-end gap-2">
+						<button type="button" class="btn btn-outline-secondary" (click)="cancelConversion()">Cancel</button>
+						<button type="button" class="btn btn-primary" (click)="confirmConversion()">Convert and place order</button>
+					</div>
+				</div>
+			</div>
+		}
 	</div>
 </main>
