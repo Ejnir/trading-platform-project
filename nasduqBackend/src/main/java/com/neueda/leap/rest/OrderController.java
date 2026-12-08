@@ -60,6 +60,7 @@ public class OrderController {
         Order order = new Order();
         order.setSide(request.side());
         order.setQuantity(request.quantity());
+        order.setSettlementCurrency(request.settlementCurrency());
         order.setTradeDate(Instant.now());
         return OrderResponse.from(orderService.placeOrder(accountId, request.instrumentId(), order));
     }

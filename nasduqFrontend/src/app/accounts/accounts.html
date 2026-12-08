@@ -20,25 +20,31 @@
 						</div>
 						<div class="account-value">
 							@if (account.role === 'INVESTOR') {
-							        <span class="value-label">Cash balance</span>
-							        @switch (balances[account.accountId]?.state) {
-							                @case ('ready') {
-							                        <strong class="value-amount mb-2">{{ balances[account.accountId].amount | currency: currency : 'symbol' : '1.2-2' }}</strong>
-							                }
-							                @case ('error') {
-							                        <span class="value-muted d-block mb-2">Unavailable</span>
-							                }
-							                @default {
-							                        <span class="value-muted d-block mb-2">Loading…</span>
-							                }
-							        }
-								<span class="value-label">Holdings value</span>
+								<span class="value-label">Cash balance ({{ currency }})</span>
+								@switch (balances[account.accountId]?.state) {
+									@case ('ready') {
+										@if (totalCash(account.accountId); as total) {
+											<app-breakdown [lines]="cashBreakdown(account.accountId)" heading="Cash by currency"><strong class="value-amount">{{ total | currency: currency : 'symbol' : '1.2-2' }}</strong></app-breakdown>
+										} @else if (rates) {
+											<strong class="value-amount">{{ 0 | currency: currency : 'symbol' : '1.2-2' }}</strong>
+										} @else {
+											<span class="value-muted d-block mb-2">Total unavailable</span>
+										}
+									}
+									@case ('error') {
+										<span class="value-muted d-block mb-2">Unavailable</span>
+									}
+									@default {
+										<span class="value-muted d-block mb-2">Loading…</span>
+									}
+								}
+								<span class="value-label">Holdings value ({{ currency }})</span>
 								@switch (values[account.accountId]?.state) {
 									@case ('ready') {
-										@for (t of values[account.accountId].totals; track t.currency) {
-											<strong class="value-amount">{{ t.total | currency: t.currency : 'symbol' : '1.2-2' }}</strong>
-										} @empty {
-											<strong class="value-amount">{{ 0 | currency: 'USD' : 'symbol' : '1.2-2' }}</strong>
+										@if (rates) {
+											<app-breakdown [lines]="holdingsBreakdown(account.accountId)" heading="Holdings by currency"><strong class="value-amount">{{ totalHoldings(account.accountId) ?? 0 | currency: currency : 'symbol' : '1.2-2' }}</strong></app-breakdown>
+										} @else {
+											<span class="value-muted d-block">Total unavailable</span>
 										}
 									}
 									@case ('error') {

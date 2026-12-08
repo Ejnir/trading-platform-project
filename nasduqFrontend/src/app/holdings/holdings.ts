@@ -5,6 +5,7 @@ import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
 import { forkJoin, map, of, switchMap, timeout } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
+import { Breakdown } from '../breakdown/breakdown';
 import { Footer } from '../footer/footer';
 
 interface HoldingDto {
@@ -45,7 +46,7 @@ interface HoldingsResult {
 }
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink, Footer],
+  imports: [Breakdown, CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink, Footer],
   selector: 'app-holdings',
   styleUrl: './holdings.css',
   templateUrl: './holdings.html',
@@ -60,7 +61,10 @@ export class Holdings implements OnInit {
   lastUpdated: Date | null = null;
   searchTerm = '';
   defaultCurrency = 'USD';
-  cashBalance: number | null = null;
+  cashBalances: Record<string, number> | null = null;
+  readonly currencies = ['USD', 'GBP', 'INR'];
+  // Units of the default currency per unit of each currency
+  rates: Record<string, number> | null = null;
   cashLoading = false;
   loaded = false;
   loading = false;
@@ -68,6 +72,47 @@ export class Holdings implements OnInit {
 
   get selectedAccount(): UserAccount | undefined {
     return this.auth.accounts().find((account) => account.accountId === this.auth.selectedAccountId());
+  }
+
+  get cashTotal(): number | null {
+    const balances = this.cashBalances;
+    return balances ? this.convertAll(this.currencies.map((code) => [code, balances[code] ?? 0])) : null;
+  }
+
+  get cashBreakdown(): string[] {
+    const balances = this.cashBalances ?? {};
+    return this.breakdown(this.currencies.map((code) => [code, balances[code] ?? 0]));
+  }
+
+  get holdingsBreakdown(): string[] {
+    return this.breakdown(this.totals.map((total) => [total.currency, total.marketValue]));
+  }
+
+  // One line per non-zero amount, for the hover text on a total
+  private breakdown(entries: (string | number)[][]): string[] {
+    return entries
+      .filter(([, amount]) => (amount as number) > 0)
+      .map(([code, amount]) => new Intl.NumberFormat(undefined, { style: 'currency', currency: code as string }).format(amount as number));
+  }
+
+  get holdingsTotal(): number | null {
+    return this.convertAll(this.totals.map((total) => [total.currency, total.marketValue]));
+  }
+
+  // Null when a non-zero amount can't be converted because rates haven't loaded
+  private convertAll(entries: (string | number)[][]): number | null {
+    let sum = 0;
+    for (const [code, amount] of entries as [string, number][]) {
+      if (amount <= 0) {
+        continue;
+      }
+      const rate = code === this.defaultCurrency ? 1 : this.rates?.[code];
+      if (rate === undefined) {
+        return null;
+      }
+      sum += amount * rate;
+    }
+    return sum;
   }
 
   get filteredRows(): HoldingRow[] {
@@ -91,7 +136,7 @@ export class Holdings implements OnInit {
         this.totals = [];
         this.lastUpdated = null;
         this.searchTerm = '';
-        this.cashBalance = null;
+        this.cashBalances = null;
         this.cashLoading = false;
         this.loaded = false;
         this.loading = false;
@@ -104,28 +149,42 @@ export class Holdings implements OnInit {
     this.auth.getSettings().subscribe({
       next: (settings) => {
         this.defaultCurrency = settings.defaultCurrency || 'USD';
+        this.loadRates();
         this.cdr.markForCheck();
       },
-      error: () => undefined,
+      error: () => this.loadRates(),
     });
   }
 
+  private loadRates(): void {
+    this.http
+      .get<Record<string, number>>('/fx/rates', { params: { to: this.defaultCurrency } })
+      .pipe(timeout({ first: 30000 }))
+      .subscribe({
+        next: (rates) => {
+          this.rates = rates;
+          this.cdr.markForCheck();
+        },
+        error: () => undefined,
+      });
+  }
+
   private loadCash(accountId: string, role: string | undefined): void {
-    this.cashBalance = null;
+    this.cashBalances = null;
     this.cashLoading = false;
     if (role !== 'INVESTOR') {
       return;
     }
     this.cashLoading = true;
     this.http
-      .get<{ cashBalance: number | null }>(`/accounts/${accountId}`)
+      .get<{ balances: Record<string, number> | null }>(`/accounts/${accountId}`)
       .pipe(timeout({ first: 30000 }))
       .subscribe({
         next: (account) => {
           if (this.auth.selectedAccountId() !== accountId) {
             return;
           }
-          this.cashBalance = account.cashBalance;
+          this.cashBalances = account.balances;
           this.cashLoading = false;
           this.cdr.markForCheck();
         },

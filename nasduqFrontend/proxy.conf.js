@@ -10,6 +10,7 @@ module.exports = {
   '/accounts/**': api('http://localhost:8081'),
   '/order-events': api('http://localhost:8081'),
   '/insights': api('http://localhost:8081'),
+  '/fx': api('http://localhost:8081'),
   '/markets': api('http://localhost:8081'),
   '/markets/**': api('http://localhost:8081'),
 };

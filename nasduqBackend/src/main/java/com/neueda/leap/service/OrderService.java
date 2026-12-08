@@ -2,6 +2,7 @@ package com.neueda.leap.service;
 
 import com.neueda.leap.dtos.data.Quote;
 import com.neueda.leap.entity.*;
+import com.neueda.leap.enums.Currency;
 import com.neueda.leap.enums.Side;
 import com.neueda.leap.repo.AccountRepo;
 import com.neueda.leap.repo.CashMovementRepo;
@@ -19,8 +20,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Stream;
@@ -38,6 +42,8 @@ public class OrderService {
     private final PriceService priceService;
     private final OrderRejectionRecorder rejectionRecorder;
     private final OrderStatusHistoryService historyService;
+    private final FxService fxService;
+    private final CashLedger cashLedger;
 
     public Stream<Order> findByAccountAccountId(UUID accountId) {
         verifyInvestorAccount(accountId);
@@ -59,6 +65,9 @@ public class OrderService {
         }
         order.setAccount(account);
         order.setInstrument(instrument);
+        if (order.getSettlementCurrency() == instrument.getCurrency()) {
+            order.setSettlementCurrency(null);
+        }
         order.setStatus(OrderStatus.SUBMITTED);
         orderRepo.save(order);
         historyService.recordOrderStatus(order.getOrderId(), OrderStatus.SUBMITTED);
@@ -82,16 +91,21 @@ public class OrderService {
         BigDecimal marketPrice = fetchUnitPrice(order.getInstrument(), heldInstruments(account));
         BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
 
-        boolean insufficient = order.getSide() == Side.BUY
-                ? orderTotal.compareTo(getBuyingPower(account, order.getOrderId())) > 0
-                : heldQuantity(account, order.getInstrument()) < order.getQuantity();
+        Funding funding = NO_CONVERSION;
+        boolean insufficient;
+        if (order.getSide() == Side.BUY) {
+            funding = planBuy(account, order, orderTotal);
+            insufficient = funding == null;
+        } else {
+            insufficient = heldQuantity(account, order.getInstrument()) < order.getQuantity();
+        }
         if (insufficient) {
             rejectOrder(order, orderTotal);
             return;
         }
         order.setStatus(OrderStatus.ACCEPTED);
         historyService.recordOrderStatus(order.getOrderId(), OrderStatus.ACCEPTED);
-        executeOrder(order, marketPrice, orderTotal);
+        executeOrder(order, marketPrice, orderTotal, funding);
     }
 
     private int heldQuantity(Investor account, Instrument instrument) {
@@ -118,21 +132,52 @@ public class OrderService {
         order.setAccount(account);
         BigDecimal marketPrice = fetchUnitPrice(order.getInstrument(), heldInstruments(account));
         BigDecimal orderTotal = marketPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
-        if (order.getSide() == Side.BUY && orderTotal.compareTo(getBuyingPower(account)) > 0) {
-            rejectInsufficientBuyingPower(order, orderTotal);
-        }
-        return executeOrder(order, marketPrice, orderTotal);
-    }
-
-    private OrderEvent executeOrder(Order order, BigDecimal marketPrice, BigDecimal orderTotal) {
-        Investor account = (Investor) order.getAccount();
-        Instrument instrument = order.getInstrument();
-
+        Funding funding = NO_CONVERSION;
         if (order.getSide() == Side.BUY) {
-            if (orderTotal.compareTo(account.getCashBalance()) > 0) {
+            funding = planBuy(account, order, orderTotal);
+            if (funding == null) {
                 rejectInsufficientBuyingPower(order, orderTotal);
             }
-            account.setCashBalance(account.getCashBalance().subtract(orderTotal));
+        }
+        return executeOrder(order, marketPrice, orderTotal, funding);
+    }
+
+    // The single conversion a BUY needs at fill time: only the shortfall in the instrument currency is bought.
+    private record Funding(Currency source, BigDecimal sourceAmount, BigDecimal shortfall, BigDecimal rate) {}
+
+    private static final Funding NO_CONVERSION = new Funding(null, BigDecimal.ZERO, BigDecimal.ZERO, null);
+
+    // Null when the held balance plus the chosen conversion currency can't cover the total at the current rate.
+    private Funding planBuy(Investor account, Order order, BigDecimal orderTotal) {
+        Currency currency = order.getInstrument().getCurrency();
+        BigDecimal shortfall = orderTotal.subtract(getBuyingPower(account, currency, order.getOrderId()));
+        if (shortfall.signum() <= 0) {
+            return NO_CONVERSION;
+        }
+        Currency source = order.getSettlementCurrency();
+        if (source == null || source == currency) {
+            return null;
+        }
+        BigDecimal rate = fxService.getRate(source, currency);
+        // Rounded up so the credited shortfall is always fully paid for
+        BigDecimal sourceAmount = shortfall.divide(rate, 2, RoundingMode.UP);
+        if (sourceAmount.compareTo(getBuyingPower(account, source, order.getOrderId())) > 0) {
+            return null;
+        }
+        return new Funding(source, sourceAmount, shortfall, rate);
+    }
+
+    private OrderEvent executeOrder(Order order, BigDecimal marketPrice, BigDecimal orderTotal, Funding funding) {
+        Investor account = (Investor) order.getAccount();
+        Instrument instrument = order.getInstrument();
+        Currency currency = instrument.getCurrency();
+
+        if (order.getSide() == Side.BUY) {
+            if (funding.source() != null) {
+                cashLedger.convert(account, funding.source(), funding.sourceAmount(), currency,
+                        funding.shortfall(), funding.rate());
+            }
+            account.setBalance(currency, account.getBalance(currency).subtract(orderTotal));
 
             Holding holding = new Holding();
             holding.setInstrument(instrument);
@@ -141,8 +186,16 @@ public class OrderService {
             holding.setAverageCost(marketPrice);
             holdingService.addHolding(account.getAccountId(), holding);
         } else {
+            Currency target = order.getSettlementCurrency();
+            boolean convertProceeds = target != null && target != currency;
+            // Fetched before any state changes so an unavailable rate leaves the order untouched
+            BigDecimal rate = convertProceeds ? fxService.getRate(currency, target) : null;
             holdingService.reduceHolding(account.getAccountId(), instrument.getInstrumentId(), order.getQuantity());
-            account.setCashBalance(account.getCashBalance().add(orderTotal));
+            account.setBalance(currency, account.getBalance(currency).add(orderTotal));
+            if (convertProceeds) {
+                cashLedger.convert(account, currency, orderTotal, target,
+                        orderTotal.multiply(rate).setScale(2, RoundingMode.HALF_DOWN), rate);
+            }
         }
 
         accountRepo.save(account);
@@ -155,21 +208,26 @@ public class OrderService {
         CashMovement movement = new CashMovement();
         movement.setAccount(account);
         movement.setMovementType(order.getSide().name());
-        // Signed so movements sum to the change in cash balance
+        // Signed so movements sum to the change in the currency's balance
         movement.setAmount(order.getSide() == Side.BUY ? orderTotal.negate() : orderTotal);
+        movement.setCurrency(currency);
         movement.setOrderEvent(savedEvent);
         cashMovementRepo.save(movement);
         return savedEvent;
     }
 
-    public BigDecimal getBuyingPower(Investor account) {
-        return getBuyingPower(account, null);
+    public Map<Currency, BigDecimal> getBuyingPowers(Investor account) {
+        return getBuyingPowers(account, null);
+    }
+
+    public BigDecimal getBuyingPower(Investor account, Currency currency, UUID excludedOrderId) {
+        return getBuyingPowers(account, excludedOrderId).get(currency);
     }
 
     // Excluding an order lets it be validated without reserving funds against itself
-    public BigDecimal getBuyingPower(Investor account, UUID excludedOrderId) {
-        BigDecimal cashBalance = account.getCashBalance() == null ? BigDecimal.ZERO : account.getCashBalance();
-        BigDecimal reserved = BigDecimal.ZERO;
+    private Map<Currency, BigDecimal> getBuyingPowers(Investor account, UUID excludedOrderId) {
+        Map<Currency, BigDecimal> reserved = new EnumMap<>(Currency.class);
+        Set<Currency> unpriced = EnumSet.noneOf(Currency.class);
         List<Order> pendingBuys = orderRepo.findByAccountAccountIdAndSideAndStatusIn(
                 account.getAccountId(), Side.BUY, List.of(OrderStatus.SUBMITTED, OrderStatus.ACCEPTED));
         if (pendingBuys != null) {
@@ -177,15 +235,24 @@ public class OrderService {
                 if (pending.getOrderId() != null && pending.getOrderId().equals(excludedOrderId)) {
                     continue;
                 }
+                Currency currency = pending.getInstrument().getCurrency();
                 try {
                     BigDecimal price = fetchUnitPrice(pending.getInstrument());
-                    reserved = reserved.add(price.multiply(BigDecimal.valueOf(pending.getQuantity())));
+                    reserved.merge(currency, price.multiply(BigDecimal.valueOf(pending.getQuantity())),
+                            BigDecimal::add);
                 } catch (RuntimeException unavailablePrice) {
-                    return BigDecimal.ZERO;
+                    unpriced.add(currency);
                 }
             }
         }
-        return cashBalance.subtract(reserved).max(BigDecimal.ZERO);
+        Map<Currency, BigDecimal> powers = new EnumMap<>(Currency.class);
+        for (Currency currency : Currency.values()) {
+            powers.put(currency, unpriced.contains(currency)
+                    ? BigDecimal.ZERO
+                    : account.getBalance(currency).subtract(reserved.getOrDefault(currency, BigDecimal.ZERO))
+                            .max(BigDecimal.ZERO));
+        }
+        return powers;
     }
 
     private void rejectInsufficientBuyingPower(Order order, BigDecimal orderTotal) {

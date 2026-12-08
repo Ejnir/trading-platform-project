@@ -142,3 +142,17 @@
 		text-align: left;
 	}
 }
+
+.currency-breakdown {
+  padding: 0;
+  margin: 0.25rem 0 0;
+  list-style: none;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.currency-breakdown li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}

@@ -1,5 +1,6 @@
 package com.neueda.leap.dtos;
 
+import com.neueda.leap.enums.Currency;
 import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.Admin;
 import com.neueda.leap.entity.Analyst;
@@ -29,26 +30,34 @@ class AccountResponseTest {
         return account;
     }
 
+    private static java.util.Map<Currency, BigDecimal> balances(String usd) {
+        java.util.Map<Currency, BigDecimal> balances = new java.util.EnumMap<>(Currency.class);
+        balances.put(Currency.USD, new BigDecimal(usd));
+        balances.put(Currency.GBP, BigDecimal.ZERO);
+        balances.put(Currency.INR, BigDecimal.ZERO);
+        return balances;
+    }
+
     @Test
     void testInvestorExposesCashAndUsesItAsDefaultBuyingPower() {
         Investor investor = account(new Investor());
-        investor.setCashBalance(new BigDecimal("125.50"));
+        investor.setBalance(Currency.USD, new BigDecimal("125.50"));
 
         AccountResponse response = AccountResponse.from(investor);
 
         assertEquals(new AccountResponse(accountId, "main", AccountStatus.ACTIVE, "INVESTOR", userId,
-                new BigDecimal("125.50"), new BigDecimal("125.50")), response);
+                balances("125.50"), balances("125.50")), response);
     }
 
     @Test
     void testExplicitBuyingPowerOverridesCashBalance() {
         Investor investor = account(new Investor());
-        investor.setCashBalance(new BigDecimal("100"));
+        investor.setBalance(Currency.USD, new BigDecimal("100"));
 
-        AccountResponse response = AccountResponse.from(investor, new BigDecimal("40"));
+        AccountResponse response = AccountResponse.from(investor, balances("40"));
 
-        assertEquals(new BigDecimal("100"), response.cashBalance());
-        assertEquals(new BigDecimal("40"), response.buyingPower());
+        assertEquals(balances("100"), response.balances());
+        assertEquals(balances("40"), response.buyingPowers());
     }
 
     @Test
@@ -69,8 +78,8 @@ class AccountResponseTest {
         assertEquals("TRADING_HEAD", head.role());
         assertEquals("ADMIN", admin.role());
         for (AccountResponse response : new AccountResponse[] {analyst, head, admin}) {
-            assertNull(response.cashBalance());
-            assertNull(response.buyingPower());
+            assertNull(response.balances());
+            assertNull(response.buyingPowers());
             assertEquals(userId, response.userId());
         }
     }
