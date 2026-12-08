@@ -309,7 +309,6 @@
 	font-size: 0.75rem;
 }
 
-.sell-notice,
 .price-unavailable {
 	color: var(--o-warn);
 }
@@ -511,11 +510,7 @@
 }
 
 .status-badge:focus-visible,
-.cancel-order-button:focus-visible {
-        outline: 3px solid var(--bs-body-color);
-        outline-offset: 2px;
-}
-
+.cancel-order-button:focus-visible,
 .side-option:focus-visible,
 .submit-button:focus-visible {
 	outline: 3px solid var(--bs-body-color);
