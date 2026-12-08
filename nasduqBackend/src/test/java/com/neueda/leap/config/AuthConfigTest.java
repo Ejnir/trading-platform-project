@@ -1,6 +1,9 @@
 package com.neueda.leap.config;
 
+import com.neueda.leap.api.InsightsClient;
+import com.neueda.leap.rest.InsightsController;
 import com.neueda.leap.rest.MarketInsightsController;
+import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.MarketInsightsService;
 import org.junit.jupiter.api.Test;
@@ -22,7 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 // MarketInsightsController never checks the user itself, so any 401 here comes from the interceptor.
-@WebMvcTest(MarketInsightsController.class)
+@WebMvcTest({MarketInsightsController.class, InsightsController.class})
 @Import(AuthConfig.class)
 class AuthConfigTest {
 
@@ -30,6 +33,10 @@ class AuthConfigTest {
     private MockMvc mockMvc;
     @MockitoBean
     private MarketInsightsService marketInsightsService;
+    @MockitoBean
+    private InsightsClient insightsClient;
+    @MockitoBean
+    private AccountService accountService;
     @MockitoBean
     private CurrentUserProvider currentUserProvider;
 
@@ -40,6 +47,18 @@ class AuthConfigTest {
 
         mockMvc.perform(get("/markets/snapshot")).andExpect(status().isUnauthorized());
         verify(marketInsightsService, never()).getSnapshot();
+    }
+
+    @Test
+    void testInsightsRoutesAreCoveredByTheTokenCheck() throws Exception {
+        when(currentUserProvider.getCurrentUserId())
+                .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
+
+        // No accountId: without the interceptor this would fail argument binding with a 400 instead.
+        for (String path : new String[]{"/insights/daily-volume", "/insights/buyer-types",
+                "/insights/trading-hours", "/insights/daily-volume.png"}) {
+            mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
+        }
     }
 
     @Test

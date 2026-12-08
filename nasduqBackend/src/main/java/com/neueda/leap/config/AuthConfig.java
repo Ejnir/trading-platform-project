@@ -23,6 +23,6 @@ public class AuthConfig implements WebMvcConfigurer {
                 }
                 return true;
             }
-        }).addPathPatterns("/accounts/**", "/markets/**", "/order-events/**", "/users/**", "/fx/**");
+        }).addPathPatterns("/accounts/**", "/markets/**", "/order-events/**", "/users/**", "/fx/**", "/insights/**");
     }
 }
