@@ -1,7 +1,7 @@
 import { inject } from '@angular/core';
-import { CanActivateFn, Router } from '@angular/router';
+import { CanActivateChildFn, CanActivateFn, Router } from '@angular/router';
 import { catchError, map, of } from 'rxjs';
-import { PAGE_ROLES, canAccess } from './access';
+import { ADMIN_PATHS, PAGE_ROLES, canAccess } from './access';
 import { AuthService } from './auth.service';
 
 export const authGuard: CanActivateFn = () => {
@@ -35,5 +35,21 @@ export const roleGuard =
     const auth = inject(AuthService);
     return canAccess(auth.selectedRole(), allowed) ? true : inject(Router).createUrlTree([auth.landingPath()]);
   };
+
+// Admins may only open the pages in ADMIN_PATHS.
+export const adminRestrictGuard: CanActivateChildFn = (_route, state) => {
+  const auth = inject(AuthService);
+  if (auth.selectedRole() !== 'ADMIN') {
+    return true;
+  }
+  const path = state.url.split(/[?#]/)[0];
+  return ADMIN_PATHS.some((allowed) => path === allowed) ? true : inject(Router).createUrlTree([auth.landingPath()]);
+};
+
+// Admins can't create accounts, so they never see the create-account page.
+export const nonAdminGuard: CanActivateFn = () => {
+  const auth = inject(AuthService);
+  return auth.selectedRole() === 'ADMIN' ? inject(Router).createUrlTree([auth.landingPath()]) : true;
+};
 
 export const investorGuard = roleGuard(PAGE_ROLES.holdings);

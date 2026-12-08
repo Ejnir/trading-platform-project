@@ -65,6 +65,7 @@ export class LoginService {
 
   async getProfile(username: string) {
     try {
+      await this.assertNotAdmin(username);
       const [user] = await this.db
         .select({ username: users.username, email: users.email })
         .from(users)
@@ -80,6 +81,7 @@ export class LoginService {
 
   async updateProfile(currentUsername: string, { username, email, currentPassword }: UpdateProfileDto) {
     try {
+      await this.assertNotAdmin(currentUsername);
       const [user] = await this.db
         .select({ userId: users.userId, passwordHash: users.passwordHash })
         .from(users)
@@ -179,8 +181,42 @@ export class LoginService {
     return user.userId;
   }
 
+  // Admins don't create accounts themselves; one is made for them the first time they log in.
+  private async ensureAdminAccount(username: string): Promise<void> {
+    try {
+      const [user] = await this.db.select({ userId: users.userId }).from(users).where(eq(users.username, username));
+      if (!user) {
+        return;
+      }
+      const existing = await this.db
+        .select({ accountId: accounts.accountId })
+        .from(accounts)
+        .where(and(eq(accounts.userId, user.userId), eq(accounts.role, 'ADMIN')));
+      if (existing.length === 0) {
+        await this.db.insert(accounts).values({
+          accountId: randomUUID(),
+          userId: user.userId,
+          accountName: 'Admin',
+          role: 'ADMIN',
+          status: 'ACTIVE',
+          cashBalance: '0',
+        });
+      }
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  private async assertNotAdmin(username: string): Promise<void> {
+    const [user] = await this.db.select({ role: users.role }).from(users).where(eq(users.username, username));
+    if (user?.role === 'ADMIN') {
+      throw new ForbiddenException('Admin users cannot use this feature.');
+    }
+  }
+
   async createAccount(username: string, accountName: string, role: 'INVESTOR' | 'ANALYST' = 'INVESTOR') {
     try {
+      await this.assertNotAdmin(username);
       const [user] = await this.db.select({ userId: users.userId }).from(users).where(eq(users.username, username));
       if (!user) {
         throw new UnauthorizedException('Invalid or expired access token.');
@@ -231,10 +267,10 @@ export class LoginService {
       throw err;
     }
 
-    let user: { username: string; passwordHash: string } | undefined;
+    let user: { username: string; passwordHash: string; role: string } | undefined;
     try {
       [user] = await this.db
-        .select({ username: users.username, passwordHash: users.passwordHash, sessionVersion: users.sessionVersion })
+        .select({ username: users.username, passwordHash: users.passwordHash, sessionVersion: users.sessionVersion, role: users.role })
         .from(users)
         .where(or(eq(users.username, username), eq(users.email, username)));
     } catch (err) {
@@ -260,6 +296,9 @@ export class LoginService {
 
     await this.attempts.recordSuccess(ip, username);
     this.logger.log(`Login succeeded ${who}`);
+    if (user.role === 'ADMIN') {
+      await this.ensureAdminAccount(user.username);
+    }
     return this.issueToken(user.username);
   }
 

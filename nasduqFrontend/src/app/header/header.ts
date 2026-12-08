@@ -18,7 +18,7 @@ import {
   bootstrapCashCoin,
 } from '@ng-icons/bootstrap-icons'
 
-import { PAGE_ROLES, canAccess } from '../auth/access';
+import { NON_ADMIN_ROLES, PAGE_ROLES, canAccess } from '../auth/access';
 import { AuthService } from '../auth/auth.service';
 
 @Component({
@@ -67,7 +67,8 @@ export class Header {
   // `roles` omitted means every account sees the link.
   private allMenuLinks: { label: string; icon: string; url: string; roles?: readonly string[] }[] = [
     { label: 'Dashboard', icon: 'bootstrapHouse', url: '/dashboard', roles: PAGE_ROLES.dashboard },
-    { label: 'Accounts', icon: 'bootstrapPeople', url: '/accounts' },
+    { label: 'Users', icon: 'bootstrapPeople', url: '/users', roles: PAGE_ROLES.users },
+    { label: 'Accounts', icon: 'bootstrapPeople', url: '/accounts', roles: NON_ADMIN_ROLES },
     { label: 'Holdings', icon: 'bootstrapWallet2', url: '/holdings', roles: PAGE_ROLES.holdings },
     { label: 'Deposit', icon: 'bootstrapCashCoin', url: '/deposit', roles: PAGE_ROLES.deposit },
     { label: 'Orders', icon: 'bootstrapClockHistory', url: '/orders', roles: PAGE_ROLES.newOrder },
@@ -82,11 +83,20 @@ export class Header {
     return this.allMenuLinks.filter((l) => !l.roles || canAccess(role, l.roles));
   }
 
-  profileMenuLinks = [
-    { label: 'Profile Information', icon: 'bootstrapPerson', url: '/profile' },
-    { label: 'Manage Accounts', icon: 'bootstrapPeople', url: '/accounts' },
+  private allProfileMenuLinks: { label: string; icon: string; url: string; roles?: readonly string[] }[] = [
+    { label: 'Profile Information', icon: 'bootstrapPerson', url: '/profile', roles: NON_ADMIN_ROLES },
+    { label: 'Manage Accounts', icon: 'bootstrapPeople', url: '/accounts', roles: NON_ADMIN_ROLES },
     { label: 'Settings', icon: 'bootstrapGear', url: '/settings' },
   ];
+
+  get profileMenuLinks() {
+    const role = this.auth.selectedRole();
+    return this.allProfileMenuLinks.filter((l) => !l.roles || canAccess(role, l.roles));
+  }
+
+  get isAdmin() {
+    return this.auth.selectedRole() === 'ADMIN';
+  }
 
   openMenu(content: TemplateRef<unknown>, position: 'start' | 'end' = 'start') {
     this.offcanvas.open(content, {
