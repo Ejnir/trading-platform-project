@@ -12,6 +12,7 @@ import java.util.UUID;
 public record OrderResponse(
         UUID orderId,
         UUID accountId,
+        String accountName,
         UUID instrumentId,
         String instrumentSymbol,
         Side side,
@@ -29,6 +30,7 @@ public record OrderResponse(
         return new OrderResponse(
                 order.getOrderId(),
                 order.getAccount().getAccountId(),
+                order.getAccount().getAccountName(),
                 order.getInstrument().getInstrumentId(),
                 order.getInstrument().getSymbol(),
                 order.getSide(),

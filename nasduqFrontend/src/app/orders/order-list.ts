@@ -2,7 +2,7 @@ import { DatePipe, formatDate } from '@angular/common';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, LOCALE_ID, OnDestroy, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { forkJoin, of, TimeoutError, timeout } from 'rxjs';
+import { forkJoin, TimeoutError, timeout } from 'rxjs';
 import { BACKGROUND_REQUEST } from '../auth/auth.interceptor';
 import { AuthService, UserAccount } from '../auth/auth.service';
 import { Footer } from '../footer/footer';
@@ -20,6 +20,7 @@ export const ORDER_REFRESH_INTERVAL_MS = 5000;
 interface OrderRow {
   orderId: string;
   accountId: string;
+  accountName?: string | null;
   instrumentId: string;
   instrumentSymbol: string;
   side: 'BUY' | 'SELL';
@@ -32,6 +33,7 @@ interface OrderRow {
 
 interface OrderEventRow {
   eventId: string;
+  accountId?: string | null;
   instrumentSymbol: string;
   tradeDate: string;
   settlementDate: string | null;
@@ -41,6 +43,11 @@ interface OrderEventRow {
   quantity: number;
   statusHistory?: StatusChange[] | null;
   accountName?: string | null;
+}
+
+interface ClientActivityPoint {
+  date: Date;
+  activeClients: number;
 }
 
 @Component({
@@ -68,6 +75,50 @@ export class OrderList implements OnDestroy {
     return this.selectedAccount?.role === 'TRADING_HEAD';
   }
 
+  get tradingVolume(): number {
+    return this.events
+      .filter((event) => event.status === 'FILLED' || event.status === 'PARTIALLY_FILLED')
+      .reduce((total, event) => total + event.quantity, 0);
+  }
+
+  get activeInstruments(): number {
+    return this.activeInstrumentSymbols.length;
+  }
+
+  get activeInstrumentSymbols(): string[] {
+    return [...new Set(
+      [...this.orders.map((order) => order.instrumentSymbol), ...this.events.map((event) => event.instrumentSymbol)]
+        .filter(Boolean)
+        .map((symbol) => symbol.toUpperCase()),
+    )].sort();
+  }
+
+  get clientActivityTrend(): ClientActivityPoint[] {
+    const today = new Date();
+    const endOfToday = Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate());
+    const activityByDate = new Map<string, Set<string>>();
+
+    for (const activity of [...this.orders, ...this.events]) {
+      if (!activity.accountId) {
+        continue;
+      }
+      const timestamp = Date.parse(activity.tradeDate);
+      if (!Number.isFinite(timestamp)) {
+        continue;
+      }
+      const date = new Date(timestamp).toISOString().slice(0, 10);
+      const clients = activityByDate.get(date) ?? new Set<string>();
+      clients.add(activity.accountId);
+      activityByDate.set(date, clients);
+    }
+
+    return Array.from({ length: 7 }, (_, index) => {
+      const date = new Date(endOfToday - (6 - index) * 24 * 60 * 60 * 1000);
+      const key = date.toISOString().slice(0, 10);
+      return { date, activeClients: activityByDate.get(key)?.size ?? 0 };
+    });
+  }
+
   orders: OrderRow[] = [];
   events: OrderEventRow[] = [];
   loaded = false;
@@ -79,6 +130,7 @@ export class OrderList implements OnDestroy {
   readonly cancelling = new Set<string>();
 
   readonly statusLabel = statusLabel;
+  readonly statusDetailLabel = statusDetailLabel;
   readonly statusKind = statusKind;
   readonly isCancellable = isCancellable;
 
@@ -129,7 +181,34 @@ export class OrderList implements OnDestroy {
     ]);
   }
 
+  orderLifecycle(order: OrderRow): StatusChange[] {
+    return order.statusHistory?.length
+      ? order.statusHistory
+      : [{ status: order.status, changedAt: order.tradeDate }];
+  }
+
+  eventLifecycle(event: OrderEventRow): StatusChange[] {
+    return event.statusHistory?.length
+      ? event.statusHistory
+      : [
+          { status: 'SUBMITTED', changedAt: event.tradeDate },
+          { status: event.status, changedAt: event.settlementDate ?? event.tradeDate },
+        ];
+  }
+
+  eventUnitPrice(event: OrderEventRow): number | null {
+    return event.amount > 0 && event.quantity > 0 ? event.amount / event.quantity : null;
+  }
+
+  activityBarHeight(activeClients: number): number {
+    const maxClients = Math.max(1, ...this.clientActivityTrend.map((point) => point.activeClients));
+    return activeClients === 0 ? 4 : Math.max(12, (activeClients / maxClients) * 100);
+  }
+
   cancelOrder(order: OrderRow): void {
+    if (this.isTradingHead) {
+      return;
+    }
     const accountId = this.selectedAccount?.accountId;
     if (!accountId || this.cancelling.has(order.orderId)) {
       return;
@@ -196,7 +275,7 @@ export class OrderList implements OnDestroy {
     }
     const context = new HttpContext().set(BACKGROUND_REQUEST, silent);
     forkJoin({
-      orders: this.isTradingHead ? of<OrderRow[]>([]) : this.http.get<OrderRow[]>(`/accounts/${id}/orders`, { context }),
+      orders: this.http.get<OrderRow[]>(`/accounts/${id}/orders`, { context }),
       events: this.http.get<OrderEventRow[]>('/order-events', { params: { accountId: id }, context }),
     })
       .pipe(timeout({ first: 30000 }))

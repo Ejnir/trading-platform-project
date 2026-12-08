@@ -303,8 +303,24 @@ describe('OrderList for a trading head', () => {
 
   const text = () => (fixture.nativeElement as HTMLElement).textContent ?? '';
 
-  it("shows every account's order history and never requests per-account orders", () => {
-    httpTesting.expectNone(`/accounts/${headId}/orders`);
+  it("loads every client's pending orders and order events", () => {
+    const ordersRequest = httpTesting.expectOne(`/accounts/${headId}/orders`);
+    expect(ordersRequest.request.method).toBe('GET');
+    ordersRequest.flush([
+      {
+        orderId: 'o1',
+        accountId: 'a1',
+        accountName: 'Alice Investments',
+        instrumentId: 'i1',
+        instrumentSymbol: 'AAPL',
+        side: 'BUY',
+        quantity: 3,
+        status: 'SUBMITTED',
+        tradeDate: '2026-01-01T00:00:00Z',
+        price: 10,
+        statusHistory: [{ status: 'SUBMITTED', changedAt: '2026-01-01T00:00:00Z' }],
+      },
+    ]);
     httpTesting
       .expectOne((r) => r.url === '/order-events' && r.params.get('accountId') === headId)
       .flush([
@@ -335,12 +351,28 @@ describe('OrderList for a trading head', () => {
       ]);
     fixture.detectChanges();
 
-    expect(text()).toContain('All order history');
+    expect(text()).toContain('Pending orders across clients');
+    expect(text()).toContain('Executed, rejected and other order events');
     expect(text()).toContain('Alice Investments');
     expect(text()).toContain('Bob Trading');
+    expect(text()).toContain('Pending');
   });
 
-  it('is read-only: no new-order prompt, no current orders, no cancel or holdings buttons', () => {
+  it('is read-only: no new-order prompt, cancel controls, or holdings buttons', () => {
+    httpTesting.expectOne(`/accounts/${headId}/orders`).flush([
+      {
+        orderId: 'o1',
+        accountId: 'a1',
+        accountName: 'Alice Investments',
+        instrumentId: 'i1',
+        instrumentSymbol: 'AAPL',
+        side: 'BUY',
+        quantity: 2,
+        status: 'SUBMITTED',
+        tradeDate: '2026-01-01T00:00:00Z',
+        price: 10,
+      },
+    ]);
     httpTesting
       .expectOne((r) => r.url === '/order-events')
       .flush([
@@ -360,8 +392,78 @@ describe('OrderList for a trading head', () => {
 
     const el = fixture.nativeElement as HTMLElement;
     expect(text()).not.toContain('Place a new order');
-    expect(text()).not.toContain('Current orders');
+    expect(text()).toContain('Pending orders across clients');
     expect(el.querySelector('.cancel-order-button')).toBeNull();
     expect(el.querySelector('a[href="/holdings"]')).toBeNull();
+  });
+
+  it('summarizes filled units and active instruments and shows pricing and lifecycle details', () => {
+    httpTesting.expectOne(`/accounts/${headId}/orders`).flush([
+      {
+        orderId: 'o1',
+        accountId: 'a1',
+        accountName: 'Alice Investments',
+        instrumentId: 'i1',
+        instrumentSymbol: 'AAPL',
+        side: 'BUY',
+        quantity: 2,
+        status: 'SUBMITTED',
+        tradeDate: new Date().toISOString(),
+        price: 10,
+      },
+    ]);
+    httpTesting
+      .expectOne((r) => r.url === '/order-events')
+      .flush([
+        {
+          eventId: 'e1',
+          accountId: 'a1',
+          accountName: 'Alice Investments',
+          instrumentSymbol: 'AAPL',
+          tradeDate: new Date().toISOString(),
+          settlementDate: '2026-01-01T00:00:30Z',
+          status: 'FILLED',
+          amount: 100,
+          side: 'BUY',
+          quantity: 2,
+          statusHistory: [
+            { status: 'SUBMITTED', changedAt: '2026-01-01T00:00:00Z' },
+            { status: 'ACCEPTED', changedAt: '2026-01-01T00:00:15Z' },
+            { status: 'FILLED', changedAt: '2026-01-01T00:00:30Z' },
+          ],
+        },
+        {
+          eventId: 'e2',
+          accountId: 'a2',
+          accountName: 'Bob Trading',
+          instrumentSymbol: 'HSBA',
+          tradeDate: '2026-01-02T00:00:00Z',
+          settlementDate: null,
+          status: 'REJECTED',
+          amount: 25,
+          side: 'SELL',
+          quantity: 1,
+        },
+        {
+          eventId: 'e3',
+          accountId: 'a1',
+          accountName: 'Alice Investments',
+          instrumentSymbol: 'AAPL',
+          tradeDate: new Date().toISOString(),
+          settlementDate: null,
+          status: 'PARTIALLY_FILLED',
+          amount: 25,
+          side: 'BUY',
+          quantity: 1,
+        },
+      ]);
+    fixture.detectChanges();
+
+    expect(fixture.componentInstance.tradingVolume).toBe(3);
+    expect(fixture.componentInstance.activeInstruments).toBe(2);
+    expect(fixture.componentInstance.clientActivityTrend[6].activeClients).toBe(1);
+    expect(text()).toContain('50');
+    expect(text()).toContain('Accepted');
+    expect(text()).toContain('Filled');
   });
 });

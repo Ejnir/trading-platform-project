@@ -65,8 +65,11 @@ public class AccountController {
     }
 
     private Account createAccount(AccountType role) {
+        if (role == AccountType.TRADING_HEAD) {
+            return new TradingHead();
+        }
         if (role != AccountType.INVESTOR) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only investor accounts may be self-created.");
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only investor and trading head accounts may be self-created.");
         }
         return new Investor();
     }

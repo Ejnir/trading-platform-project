@@ -1,6 +1,7 @@
 package com.neueda.leap.rest;
 
 import com.neueda.leap.entity.Investor;
+import com.neueda.leap.entity.TradingHead;
 import com.neueda.leap.entity.User;
 import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
@@ -120,10 +121,21 @@ class AccountControllerTest {
                         .content("{\"accountName\":\"research\",\"role\":\"ANALYST\"}"))
                 .andExpect(status().isForbidden());
 
-            mockMvc.perform(post("/accounts")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"accountName\":\"trading\",\"role\":\"TRADING_HEAD\"}"))
-                .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void testAddTradingHeadAccount() throws Exception {
+        TradingHead head = new TradingHead();
+        ReflectionTestUtils.setField(head, "accountId", accountId);
+        head.setAccountName("trading");
+        head.setUser(new User(user, "username", "pw", "email"));
+        when(accountService.addAccount(any(TradingHead.class), eq(user))).thenReturn(head);
+
+        mockMvc.perform(post("/accounts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accountName\":\"trading\",\"role\":\"TRADING_HEAD\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("TRADING_HEAD"));
     }
 
     @Test

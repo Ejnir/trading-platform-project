@@ -15,7 +15,7 @@ export class CreateAccount {
   private auth = inject(AuthService);
 
   accountName = '';
-  role: 'INVESTOR' | 'ANALYST' = 'INVESTOR';
+  role: 'INVESTOR' | 'ANALYST' | 'TRADING_HEAD' = 'INVESTOR';
   error = signal('');
   submitting = signal(false);
 

@@ -178,7 +178,11 @@ export class LoginService {
     return user.userId;
   }
 
-  async createAccount(username: string, accountName: string, role: 'INVESTOR' | 'ANALYST' = 'INVESTOR') {
+  async createAccount(
+    username: string,
+    accountName: string,
+    role: 'INVESTOR' | 'ANALYST' | 'TRADING_HEAD' = 'INVESTOR',
+  ) {
     try {
       const [user] = await this.db.select({ userId: users.userId }).from(users).where(eq(users.username, username));
       if (!user) {

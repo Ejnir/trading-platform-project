@@ -476,6 +476,40 @@
 .status-cancelled { color: var(--o-st-cancelled-c); background: var(--o-st-cancelled-bg); border-color: var(--o-st-cancelled-b); }
 .status-rejected { color: var(--o-st-rejected-c); background: var(--o-st-rejected-bg); border-color: var(--o-st-rejected-b); }
 
+.trading-summary {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: 1rem;
+}
+
+.summary-label,
+.summary-note,
+.activity-date,
+.activity-count {
+	color: var(--o-muted);
+	font-size: 0.75rem;
+}
+
+.summary-value {
+	display: block;
+	color: var(--o-head);
+	font-size: 1.8rem;
+}
+
+.activity-summary {
+	grid-column: 1 / -1;
+}
+
+.activity-chart {
+	height: 7rem;
+}
+
+.activity-bar {
+	width: 1rem;
+	min-height: 0.2rem;
+	background: var(--o-accent);
+}
+
 .status-badge:focus-visible,
 .cancel-order-button:focus-visible {
         outline: 3px solid var(--bs-body-color);
@@ -491,6 +525,16 @@
 @media (max-width: 575.98px) {
 	.page-heading {
 		align-items: flex-start;
+	}
+}
+
+@media (min-width: 992px) {
+	.trading-summary {
+		grid-template-columns: repeat(4, minmax(0, 1fr));
+	}
+
+	.activity-summary {
+		grid-column: span 2;
 	}
 }
 

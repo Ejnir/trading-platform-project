@@ -44,6 +44,10 @@ public class OrderService {
         return orderRepo.findByAccountAccountId(accountId).stream();
     }
 
+    public Stream<Order> findAllOrdersNewestFirst() {
+        return orderRepo.findAllByOrderByTradeDateDesc().stream();
+    }
+
     public Order getOrderById(UUID id) {
         return orderRepo.findById(id)
                 .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Order not found: " + id));
