@@ -4,9 +4,9 @@ import { verify, type JwtPayload } from 'jsonwebtoken';
 import { getJwtSecret } from './jwt-secret';
 import { LoginService } from './login.service';
 
-export type AuthenticatedRequest = Request & { username?: string };
+export type AuthenticatedRequest = Request & { username?: string; activityAt?: number };
 
-// Seconds since issuance after which a refresh is refused (idle log-out).
+// Seconds since the last user activity after which a refresh is refused (idle log-out).
 export const IDLE_TIMEOUT_SECONDS = 300;
 
 @Injectable()
@@ -25,6 +25,7 @@ export class JwtAuthGuard implements CanActivate {
     }
 
     let payload: JwtPayload;
+    let activityAt: number | undefined;
     try {
       payload = verify(token, getJwtSecret(), {
         algorithms: ['HS256'],
@@ -33,7 +34,9 @@ export class JwtAuthGuard implements CanActivate {
       if (typeof payload.sub !== 'string') {
         throw new UnauthorizedException('Invalid access token.');
       }
-      if (this.allowExpired && (typeof payload.iat !== 'number' || payload.iat + IDLE_TIMEOUT_SECONDS < Date.now() / 1000)) {
+      // `act` is the last user activity; background refreshes keep it so polling can't extend the session.
+      activityAt = typeof payload.act === 'number' ? payload.act : payload.iat;
+      if (this.allowExpired && (typeof activityAt !== 'number' || activityAt + IDLE_TIMEOUT_SECONDS < Date.now() / 1000)) {
         throw new UnauthorizedException('Session expired.');
       }
 
@@ -44,6 +47,7 @@ export class JwtAuthGuard implements CanActivate {
       throw new UnauthorizedException('Invalid or expired access token.');
     }
     request.username = payload.sub;
+    request.activityAt = activityAt;
     return true;
   }
 }

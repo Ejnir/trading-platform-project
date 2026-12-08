@@ -5,6 +5,7 @@ import { firstValueFrom } from 'rxjs';
 import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { Footer } from '../footer/footer';
 import { AuthService } from '../auth/auth.service';
+import { StockSelect } from './stock-select';
 
 interface DailyVolume {
   labels: string[];
@@ -84,7 +85,7 @@ function axis(title: string, colors: { grid: string; text: string }) {
 }
 
 @Component({
-  imports: [BaseChartDirective, Footer],
+  imports: [BaseChartDirective, Footer, StockSelect],
   providers: [provideCharts(withDefaultRegisterables())],
   selector: 'app-insights',
   styleUrl: './insights.css',

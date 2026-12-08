@@ -7,6 +7,7 @@ import com.neueda.leap.entity.Investor;
 import com.neueda.leap.entity.Market;
 import com.neueda.leap.entity.StockExchange;
 import com.neueda.leap.enums.AssetClass;
+import com.neueda.leap.enums.Currency;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -38,6 +39,7 @@ class HoldingResponseTest {
         instrument = new Instrument();
         instrument.setInstrumentId(instrumentId);
         instrument.setSymbol("AAPL");
+        instrument.setCurrency(Currency.GBP);
         instrument.setExchange(exchange);
         instrument.setCompany(company);
         instrument.setAssetClass(AssetClass.EQUITY);
@@ -54,7 +56,7 @@ class HoldingResponseTest {
     @Test
     void testAllFieldsAreMappedFromTheHolding() {
         assertEquals(new HoldingResponse(holdingId, instrumentId, marketId, "AAPL", "NASDAQ", "Apple Inc.",
-                AssetClass.EQUITY, "main", 12, new BigDecimal("101.25")), HoldingResponse.from(holding));
+                AssetClass.EQUITY, "main", 12, new BigDecimal("101.25"), Currency.GBP), HoldingResponse.from(holding));
     }
 
     @Test

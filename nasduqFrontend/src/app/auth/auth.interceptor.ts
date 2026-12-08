@@ -17,11 +17,11 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
       : next(r);
   };
 
-  if (req.context.get(BACKGROUND_REQUEST) || isPublic(req.url) || req.url.startsWith('/auth/refresh') || !auth.needsRefresh()) {
+  if (isPublic(req.url) || req.url.startsWith('/auth/refresh') || !auth.needsRefresh()) {
     return send(req);
   }
-  // Rotate the token before sending so activity keeps the session alive.
-  return auth.refreshToken().pipe(
+  // Rotate the token before sending so activity keeps the session alive; polling rotates it without counting as activity.
+  return auth.refreshToken(req.context.get(BACKGROUND_REQUEST)).pipe(
     switchMap(() => send(req)),
     catchError((error: unknown) => {
       auth.expireSession();

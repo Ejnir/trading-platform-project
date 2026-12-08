@@ -164,7 +164,7 @@
 										<td role="cell" data-label="Instrument">{{ order.instrumentSymbol }}</td>
 										<td role="cell" data-label="Side">{{ order.side }}</td>
 										<td role="cell" data-label="Quantity" class="text-end">{{ order.quantity }}</td>
-										<td role="cell" data-label="Price" class="text-end">{{ order.price ?? '—' }}</td>
+										<td role="cell" data-label="Price" class="text-end"><span [attr.title]="order.price">{{ order.price !== null ? (order.price | number: '1.2-4') : '—' }}</span></td>
 										<td role="cell" data-label="Action" class="text-end">
 											@if (isCancellable(order.status)) {
 												<button type="button" class="btn btn-sm btn-outline-danger cancel-order-button" [disabled]="cancelling.has(order.orderId)" [attr.aria-label]="'Cancel order to ' + order.side.toLowerCase() + ' ' + order.quantity + ' ' + order.instrumentSymbol" (click)="cancelOrder(order)">{{ cancelling.has(order.orderId) ? 'Cancelling…' : 'Cancel' }}</button>
@@ -271,7 +271,7 @@
 										<td role="cell" data-label="Instrument">{{ event.instrumentSymbol }}</td>
 										<td role="cell" data-label="Side">{{ event.side }}</td>
 										<td role="cell" data-label="Quantity" class="text-end">{{ event.quantity }}</td>
-										<td role="cell" data-label="Price" class="text-end">{{ event.amount > 0 ? event.amount : '—' }}</td>
+										<td role="cell" data-label="Price" class="text-end"><span [attr.title]="event.amount">{{ event.amount > 0 ? (event.amount | number: '1.2-4') : '—' }}</span></td>
 										@if (isTradingHead) {
 											<td role="cell" data-label="Account" class="text-end">{{ event.accountName ?? '—' }}</td>
 										} @else {

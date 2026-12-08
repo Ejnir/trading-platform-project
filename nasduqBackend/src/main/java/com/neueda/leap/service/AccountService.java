@@ -4,6 +4,7 @@ import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.CashMovement;
 import com.neueda.leap.entity.Investor;
 import com.neueda.leap.enums.AccountStatus;
+import com.neueda.leap.enums.Currency;
 import com.neueda.leap.entity.User;
 import com.neueda.leap.repo.AccountRepo;
 import com.neueda.leap.repo.CashMovementRepo;
@@ -55,7 +56,7 @@ public class AccountService {
     }
 
     @Transactional
-    public Investor deposit(UUID accountId, UUID userId, BigDecimal amount) {
+    public Investor deposit(UUID accountId, UUID userId, BigDecimal amount, Currency currency) {
         // Lock the row so concurrent deposits and orders don't overwrite each other's balance
         Account account = accountRepo.findByIdForUpdate(accountId)
                 .filter(a -> a.getUser().getUserId().equals(userId))
@@ -66,14 +67,14 @@ public class AccountService {
         if (investor.getAccountStatus() != AccountStatus.ACTIVE) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Account is not active.");
         }
-        BigDecimal current = investor.getCashBalance() == null ? BigDecimal.ZERO : investor.getCashBalance();
-        investor.setCashBalance(current.add(amount));
+        investor.setBalance(currency, investor.getBalance(currency).add(amount));
         Investor saved = accountRepo.save(investor);
 
         CashMovement movement = new CashMovement();
         movement.setAccount(saved);
         movement.setMovementType("DEPOSIT");
         movement.setAmount(amount);
+        movement.setCurrency(currency);
         cashMovementRepo.save(movement);
         return saved;
     }

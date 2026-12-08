@@ -3,7 +3,10 @@ package com.neueda.leap.entity;
 import java.util.UUID;
 
 import jakarta.persistence.Column;
+import com.neueda.leap.enums.Currency;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -36,6 +39,15 @@ public class CashMovement {
     @Setter 
     @Column(nullable = false)
     private BigDecimal amount;
+
+    @Setter
+    @Column(nullable = false)
+    @Enumerated(EnumType.STRING)
+    private Currency currency;
+
+    // Set on conversion legs: units of the credited currency per unit of the debited one
+    @Setter
+    private BigDecimal fxRate;
 
     @Setter 
     @OneToOne 

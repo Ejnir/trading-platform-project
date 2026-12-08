@@ -1,4 +1,4 @@
-import { DatePipe, formatDate } from '@angular/common';
+import { DatePipe, DecimalPipe, formatDate } from '@angular/common';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, LOCALE_ID, OnDestroy, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -51,7 +51,7 @@ interface ClientActivityPoint {
 }
 
 @Component({
-  imports: [RouterLink, DatePipe, Footer],
+  imports: [RouterLink, DatePipe, DecimalPipe, Footer],
   selector: 'app-order-list',
   styleUrl: './orders.css',
   templateUrl: './order-list.html',

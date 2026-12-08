@@ -1,12 +1,16 @@
 pipeline {
     agent none
-    options { timestamps() }
+    options {
+        timestamps()
+        disableConcurrentBuilds()
+    }
     stages {
         stage('Checkout') {
             agent any
             steps {
+                deleteDir()
                 checkout scm
-                stash name: 'src', includes: '**'
+                stash name: 'src', includes: '**', excludes: '**/node_modules/**'
             }
         }
         stage('Build & Test') {
@@ -16,7 +20,7 @@ pipeline {
                     steps {
                         unstash 'src'
                         dir('nasduqBackend') {
-                            sh 'mvn -B clean verify'
+                            sh 'mvn -B -Dmaven.repo.local=$WORKSPACE/.m2/repository clean verify'
                         }
                     }
                     post {
@@ -25,6 +29,9 @@ pipeline {
                 }
                 stage('Frontend') {
                     agent { docker { image 'node:22' } }
+                    environment {
+                        npm_config_cache = "${WORKSPACE}/.npm"
+                    }
                     steps {
                         unstash 'src'
                         dir('nasduqFrontend') {
@@ -57,6 +64,9 @@ pipeline {
                 }
                 stage('Auth') {
                     agent { docker { image 'node:22' } }
+                    environment {
+                        npm_config_cache = "${WORKSPACE}/.npm"
+                    }
                     steps {
                         unstash 'src'
                         dir('nasduqAuth') {

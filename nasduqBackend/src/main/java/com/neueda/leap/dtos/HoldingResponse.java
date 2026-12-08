@@ -2,6 +2,7 @@ package com.neueda.leap.dtos;
 
 import com.neueda.leap.entity.Holding;
 import com.neueda.leap.enums.AssetClass;
+import com.neueda.leap.enums.Currency;
 
 import java.math.BigDecimal;
 import java.util.UUID;
@@ -16,7 +17,8 @@ public record HoldingResponse (
     AssetClass assetClass,
     String accountName,
     int quantity,
-    BigDecimal averageCost
+    BigDecimal averageCost,
+    Currency currency
 ) {
     public static HoldingResponse from(Holding holding) {
         return new HoldingResponse(
@@ -29,7 +31,8 @@ public record HoldingResponse (
                 holding.getInstrument().getAssetClass(),
                 holding.getAccount().getAccountName(),
                 holding.getQuantity(),
-                holding.getAverageCost()
+                holding.getAverageCost(),
+                holding.getInstrument().getCurrency()
         );
     }
 }

@@ -1,5 +1,6 @@
 package com.neueda.leap.rest;
 
+import com.neueda.leap.enums.Currency;
 import com.neueda.leap.entity.Investor;
 import com.neueda.leap.entity.TradingHead;
 import com.neueda.leap.entity.User;
@@ -39,6 +40,8 @@ class AccountControllerTest {
 
     @Autowired
     private MockMvc mockMvc;
+    @MockitoBean
+    private com.neueda.leap.service.CurrencyConversionService conversionService;
     @MockitoBean
     private AccountService accountService;
     @MockitoBean
@@ -94,14 +97,14 @@ class AccountControllerTest {
 
     @Test
     void testDeposit() throws Exception {
-        account.setCashBalance(new java.math.BigDecimal("125.50"));
-        when(accountService.deposit(accountId, user, new java.math.BigDecimal("25.50"))).thenReturn(account);
+        account.setBalance(Currency.USD, new java.math.BigDecimal("125.50"));
+        when(accountService.deposit(accountId, user, new java.math.BigDecimal("25.50"), Currency.USD)).thenReturn(account);
 
         mockMvc.perform(post("/accounts/" + accountId + "/deposits")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"amount\":25.50}"))
+                        .content("{\"amount\":25.50,\"currency\":\"USD\"}"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.cashBalance").value(125.50));
+                .andExpect(jsonPath("$.balances.USD").value(125.50));
     }
 
     @Test
@@ -155,11 +158,11 @@ class AccountControllerTest {
     @Test
     void testInvestorResponseIncludesBuyingPowerFromTheOrderService() throws Exception {
         when(accountService.getOwnedAccount(accountId, user)).thenReturn(account);
-        when(orderService.getBuyingPower(account)).thenReturn(new java.math.BigDecimal("250.00"));
+        when(orderService.getBuyingPowers(account)).thenReturn(java.util.Map.of(Currency.USD, new java.math.BigDecimal("250.00")));
 
         mockMvc.perform(get("/accounts/" + accountId))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.buyingPower").value(250.00));
+                .andExpect(jsonPath("$.buyingPowers.USD").value(250.00));
     }
 
     @Test
@@ -173,6 +176,6 @@ class AccountControllerTest {
         mockMvc.perform(get("/accounts/" + accountId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.role").value("ANALYST"));
-        verify(orderService, never()).getBuyingPower(any());
+        verify(orderService, never()).getBuyingPowers(any());
     }
 }

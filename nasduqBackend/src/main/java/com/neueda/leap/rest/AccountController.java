@@ -2,6 +2,7 @@ package com.neueda.leap.rest;
 
 import com.neueda.leap.dtos.AccountCreateRequest;
 import com.neueda.leap.dtos.AccountResponse;
+import com.neueda.leap.dtos.ConversionRequest;
 import com.neueda.leap.dtos.DepositRequest;
 import com.neueda.leap.entity.Analyst;
 import com.neueda.leap.entity.Account;
@@ -12,6 +13,7 @@ import com.neueda.leap.enums.AccountType;
 import com.neueda.leap.repo.AccountRepo;
 import com.neueda.leap.repo.UserRepo;
 import com.neueda.leap.service.AccountService;
+import com.neueda.leap.service.CurrencyConversionService;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.OrderService;
 import jakarta.validation.Valid;
@@ -32,6 +34,7 @@ public class AccountController {
 
     private final CurrentUserProvider currentUserProvider;
     private final OrderService orderService;
+    private final CurrencyConversionService conversionService;
     
     @GetMapping
     public List<AccountResponse> getAllAccounts() {
@@ -47,7 +50,13 @@ public class AccountController {
     
     @PostMapping("/{accountId}/deposits")
     public AccountResponse deposit(@PathVariable("accountId") UUID id, @Valid @RequestBody DepositRequest request) {
-        return toResponse(accountService.deposit(id, currentUserProvider.getCurrentUserId(), request.amount()));
+        return toResponse(accountService.deposit(id, currentUserProvider.getCurrentUserId(), request.amount(), request.currency()));
+    }
+
+    @PostMapping("/{accountId}/conversions")
+    public AccountResponse convert(@PathVariable("accountId") UUID id, @Valid @RequestBody ConversionRequest request) {
+        return toResponse(conversionService.convert(id, currentUserProvider.getCurrentUserId(),
+                request.from(), request.to(), request.amount()));
     }
 
     @PostMapping
@@ -60,7 +69,7 @@ public class AccountController {
 
     private AccountResponse toResponse(Account account) {
         return AccountResponse.from(account, account instanceof Investor investor
-                ? orderService.getBuyingPower(investor)
+                ? orderService.getBuyingPowers(investor)
                 : null);
     }
 

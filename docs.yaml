@@ -590,8 +590,16 @@ components:
           type: string
         accountName:
           type: string
-        cashBalance:
-          type: number
+        balances:
+          type: object
+          description: Cash balance per currency (USD, GBP, INR).
+          additionalProperties:
+            type: number
+        buyingPowers:
+          type: object
+          description: Balance per currency minus funds reserved by pending buy orders.
+          additionalProperties:
+            type: number
     NewOrder:
       type: object
       required:
