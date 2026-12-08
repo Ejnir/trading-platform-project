@@ -118,12 +118,18 @@ class AccountControllerTest {
     }
 
     @Test
-    void testAddAnalystAccountIsForbidden() throws Exception {
+    void testAddAnalystAccount() throws Exception {
+        com.neueda.leap.entity.Analyst analyst = new com.neueda.leap.entity.Analyst();
+        ReflectionTestUtils.setField(analyst, "accountId", accountId);
+        analyst.setAccountName("research");
+        analyst.setUser(new User(user, "username", "pw", "email"));
+        when(accountService.addAccount(any(com.neueda.leap.entity.Analyst.class), eq(user))).thenReturn(analyst);
+
         mockMvc.perform(post("/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"accountName\":\"research\",\"role\":\"ANALYST\"}"))
-                .andExpect(status().isForbidden());
-
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ANALYST"));
     }
 
     @Test

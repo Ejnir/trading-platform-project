@@ -18,8 +18,6 @@ import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -74,12 +72,10 @@ public class AccountController {
     }
 
     private Account createAccount(AccountType role) {
-        if (role == AccountType.TRADING_HEAD) {
-            return new TradingHead();
-        }
-        if (role != AccountType.INVESTOR) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only investor and trading head accounts may be self-created.");
-        }
-        return new Investor();
+        return switch (role) {
+            case INVESTOR -> new Investor();
+            case ANALYST -> new Analyst();
+            case TRADING_HEAD -> new TradingHead();
+        };
     }
 }
