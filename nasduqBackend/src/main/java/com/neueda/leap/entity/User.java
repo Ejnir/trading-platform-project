@@ -15,6 +15,7 @@ import lombok.Setter;
 
 import java.util.List;
 import java.util.UUID;
+import com.neueda.leap.enums.UserRoles;
 
 @Entity
 @Getter
@@ -47,10 +48,13 @@ public class User {
     @OneToMany(mappedBy = "user")
     private List<Account> accounts;
 
+    private UserRole role;
+
     public User(UUID userId, String username, String hashedPassword, String email) {
         this.userId = userId;
         this.username = username;
         this.hashedPassword = hashedPassword;
         this.email = email;
+        this.role = UserRole.USER;
     }
 }
