@@ -1,8 +1,27 @@
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { Instruments } from './instruments';
+
+// Chart.js needs real layout, which the test DOM lacks.
+vi.mock('chart.js', () => ({
+  Chart: class {
+    static register = vi.fn();
+    data = {};
+    options = {};
+    update = vi.fn();
+    destroy = vi.fn();
+  },
+  CategoryScale: {},
+  Filler: {},
+  Legend: {},
+  LineController: {},
+  LineElement: {},
+  LinearScale: {},
+  PointElement: {},
+  Tooltip: {},
+}));
 
 describe('Instruments', () => {
   let fixture: ComponentFixture<Instruments>;
@@ -13,6 +32,25 @@ describe('Instruments', () => {
     { marketId: otherMarketId, marketSymbol: 'UK' },
     { marketId, marketSymbol: 'US' },
   ];
+  const instruments = [
+    { instrumentId: 'i1', symbol: 'AAA', exchangeName: 'NasDuq', companyName: 'Alpha', assetClass: 'EQUITY', currency: 'USD', latestPrice: 10 },
+    { instrumentId: 'i2', symbol: 'BBB', exchangeName: 'NasDuq', companyName: 'Beta', assetClass: 'EQUITY', currency: 'USD', latestPrice: 20 },
+  ];
+  const el = () => fixture.nativeElement as HTMLElement;
+  const rows = () => Array.from(el().querySelectorAll<HTMLElement>('.instrument-row'));
+  const click = (node: Element | null | undefined) => {
+    (node as HTMLElement).click();
+    fixture.detectChanges();
+  };
+
+  async function openDefaultMarket(): Promise<void> {
+    httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: marketId });
+    await fixture.whenStable();
+    httpTesting.expectOne('/markets').flush(markets);
+    httpTesting.expectOne(`/markets/${marketId}/instruments`).flush(instruments);
+    await fixture.whenStable();
+    fixture.detectChanges();
+  }
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
@@ -30,41 +68,78 @@ describe('Instruments', () => {
     httpTesting.verify();
   });
 
-  it('waits for settings before showing the instrument picker', () => {
-    expect(fixture.nativeElement.querySelector('app-instrument-picker')).toBeNull();
+  it('waits for settings before showing the market list', () => {
+    expect(el().querySelector('#market-select')).toBeNull();
 
     httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: null });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('app-instrument-picker')).not.toBeNull();
+    expect(el().querySelector('#market-select')).not.toBeNull();
     httpTesting.expectOne('/markets').flush(markets);
-  });
-
-  it('preselects the default market and loads its instruments', async () => {
-    httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: marketId });
-    fixture.detectChanges();
-    httpTesting.expectOne('/markets').flush(markets);
-    httpTesting.expectOne(`/markets/${marketId}/instruments`).flush([]);
-    await fixture.whenStable();
-
-    expect(fixture.componentInstance.defaultMarketId).toBe(marketId);
   });
 
   it('does not preselect a market when no default is set', () => {
     httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: null });
-    fixture.detectChanges();
     httpTesting.expectOne('/markets').flush(markets);
 
     httpTesting.expectNone(`/markets/${marketId}/instruments`);
     httpTesting.expectNone(`/markets/${otherMarketId}/instruments`);
   });
 
-  it('still shows the picker when settings fail to load', () => {
+  it('still shows the page when settings fail to load', () => {
     httpTesting.expectOne('/auth/settings').flush('error', { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
 
-    expect(fixture.nativeElement.querySelector('app-instrument-picker')).not.toBeNull();
+    expect(el().querySelector('#market-select')).not.toBeNull();
     httpTesting.expectOne('/markets').flush(markets);
-    httpTesting.expectNone(`/markets/${marketId}/instruments`);
+  });
+
+  it('lists the default market instruments on the page and highlights the selected one', async () => {
+    await openDefaultMarket();
+
+    expect(rows()).toHaveLength(2);
+    click(rows()[1].querySelector('.row-main'));
+
+    expect(rows()).toHaveLength(2);
+    expect(rows()[1].classList).toContain('selected');
+    expect(rows()[0].classList).not.toContain('selected');
+    expect(el().querySelector('.selected-bar')?.textContent).toContain('BBB');
+  });
+
+  it('creates an order for the first charted instrument by default, or the chosen one', async () => {
+    await openDefaultMarket();
+    const router = TestBed.inject(Router);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
+
+    click(rows()[1].querySelector('.chart-toggle'));
+    httpTesting.expectOne(`/markets/${marketId}/instruments/i2/candles`).flush([]);
+    click(rows()[0].querySelector('.chart-toggle'));
+    httpTesting.expectOne(`/markets/${marketId}/instruments/i1/candles`).flush([]);
+
+    click(el().querySelector('.selected-bar button'));
+    expect(navigate).toHaveBeenLastCalledWith(['/orders/new'], { queryParams: { instrumentId: 'i2', marketId } });
+
+    fixture.componentInstance.orderTargetId = 'i1';
+    click(el().querySelector('.selected-bar button'));
+    expect(navigate).toHaveBeenLastCalledWith(['/orders/new'], { queryParams: { instrumentId: 'i1', marketId } });
+  });
+
+  it('adds, removes and resets charted instruments', async () => {
+    await openDefaultMarket();
+    expect(el().textContent).toContain('Add instruments to the chart to see their price history.');
+
+    click(rows()[0].querySelector('.chart-toggle'));
+    httpTesting.expectOne('/markets/' + marketId + '/instruments/i1/candles').flush([]);
+    click(rows()[1].querySelector('.chart-toggle'));
+    httpTesting.expectOne('/markets/' + marketId + '/instruments/i2/candles').flush([]);
+    expect(el().querySelectorAll('.stock-chip')).toHaveLength(2);
+
+    click(el().querySelector('.chip-remove'));
+    expect(el().querySelectorAll('.stock-chip')).toHaveLength(1);
+    expect(rows()[0].querySelector('.chart-toggle')?.textContent?.trim()).toBe('Add to chart');
+
+    click(el().querySelector('.reset-chart'));
+    expect(el().querySelectorAll('.stock-chip')).toHaveLength(0);
+    expect(el().textContent).toContain('Add instruments to the chart to see their price history.');
   });
 });
