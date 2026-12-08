@@ -15,12 +15,7 @@
               <option [value]="d" [selected]="d === reportDays">Last {{ d }} days</option>
             }
           </select>
-          <select class="form-select form-select-sm w-auto" aria-label="Report stock" (change)="reportSymbol = $any($event.target).value">
-            <option value="" [selected]="!reportSymbol">All stocks</option>
-            @for (s of symbols; track s) {
-              <option [value]="s" [selected]="s === reportSymbol">{{ s }}</option>
-            }
-          </select>
+          <app-stock-select label="Report stock" allLabel="All stocks" [options]="symbols" [value]="reportSymbol" (valueChange)="reportSymbol = $event"></app-stock-select>
           <button type="button" class="btn btn-primary btn-sm" [disabled]="reportBusy" (click)="generateReport()">
             {{ reportBusy ? 'Generating…' : 'Generate report (PDF)' }}
           </button>
@@ -44,12 +39,7 @@
             }
           </div>
           @if (symbols.length) {
-            <select class="form-select form-select-sm w-auto" aria-label="Stock" (change)="setSymbol($any($event.target).value)">
-              <option value="" [selected]="!symbol">All stocks</option>
-              @for (s of symbols; track s) {
-                <option [value]="s" [selected]="s === symbol">{{ s }}</option>
-              }
-            </select>
+            <app-stock-select label="Stock" allLabel="All stocks" [options]="symbols" [value]="symbol" (valueChange)="setSymbol($event)"></app-stock-select>
           }
         </div>
       </div>
@@ -78,12 +68,7 @@
             }
           </div>
           @if (buyerSymbols.length) {
-            <select class="form-select form-select-sm w-auto" aria-label="Buyer stock" (change)="setBuyerSymbol($any($event.target).value)">
-              <option value="" [selected]="!buyerSymbol">All stocks</option>
-              @for (s of buyerSymbols; track s) {
-                <option [value]="s" [selected]="s === buyerSymbol">{{ s }}</option>
-              }
-            </select>
+            <app-stock-select label="Buyer stock" allLabel="All stocks" [options]="buyerSymbols" [value]="buyerSymbol" (valueChange)="setBuyerSymbol($event)"></app-stock-select>
           }
         </div>
       </div>
