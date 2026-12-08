@@ -29,6 +29,9 @@ pipeline {
                 }
                 stage('Frontend') {
                     agent { docker { image 'node:22' } }
+                    environment {
+                        npm_config_cache = "${WORKSPACE}/.npm"
+                    }
                     steps {
                         unstash 'src'
                         dir('nasduqFrontend') {
@@ -61,6 +64,9 @@ pipeline {
                 }
                 stage('Auth') {
                     agent { docker { image 'node:22' } }
+                    environment {
+                        npm_config_cache = "${WORKSPACE}/.npm"
+                    }
                     steps {
                         unstash 'src'
                         dir('nasduqAuth') {
