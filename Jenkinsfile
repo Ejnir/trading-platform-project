@@ -20,7 +20,7 @@ pipeline {
                     steps {
                         unstash 'src'
                         dir('nasduqBackend') {
-                            sh 'mvn -B clean verify'
+                            sh 'mvn -B -Dmaven.repo.local=$WORKSPACE/.m2/repository clean verify'
                         }
                     }
                     post {
