@@ -35,7 +35,7 @@ public class MarketInsightsService {
     public List<MarketSnapshotResponse> getSnapshot() {
         List<MarketPriceRepo.PriceMove> moves = marketPriceRepo.findLatestMoves();
         Map<String, Quote> liveQuotes = liveQuotes(moves);
-        return moves.stream().map(move -> {
+        return moves.stream().filter(move -> move.getPrice() != null || liveQuotes.get(move.getSymbol()) != null).map(move -> {
             Quote quote = liveQuotes.get(move.getSymbol());
             if (quote == null) {
                 return new MarketSnapshotResponse(move.getSymbol(), move.getCurrency(), move.getPrice(),

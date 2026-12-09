@@ -2,22 +2,17 @@ package com.neueda.leap.rest;
 
 import com.neueda.leap.DTOs.AccountCreateRequest;
 import com.neueda.leap.DTOs.AccountResponse;
+import com.neueda.leap.DTOs.CashMovementResponse;
 import com.neueda.leap.DTOs.DepositRequest;
-import com.neueda.leap.entity.Analyst;
 import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.Investor;
-import com.neueda.leap.entity.TradingHead;
-import com.neueda.leap.entity.User;
 import com.neueda.leap.enums.AccountType;
-import com.neueda.leap.repo.AccountRepo;
-import com.neueda.leap.repo.UserRepo;
 import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
@@ -44,6 +39,11 @@ public class AccountController {
     @GetMapping("/{accountId}")
     public AccountResponse getAccountById(@PathVariable("accountId") UUID id) {
         return toResponse(accountService.getOwnedAccount(id, currentUserProvider.getCurrentUserId()));
+    }
+
+    @GetMapping("/{accountId}/cash-movements")
+    public List<CashMovementResponse> getCashMovements(@PathVariable("accountId") UUID id) {
+        return accountService.getCashMovements(id, currentUserProvider.getCurrentUserId());
     }
     
     @PostMapping("/{accountId}/deposits")

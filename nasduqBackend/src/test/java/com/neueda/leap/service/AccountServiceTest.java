@@ -121,6 +121,7 @@ public class AccountServiceTest {
         assertEquals("DEPOSIT", captor.getValue().getMovementType());
         assertEquals(new BigDecimal("5.25"), captor.getValue().getAmount());
         assertNull(captor.getValue().getOrderEvent());
+        assertNotNull(captor.getValue().getOccurredAt());
     }
 
     @Test

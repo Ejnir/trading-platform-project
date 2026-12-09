@@ -143,6 +143,7 @@ public class OrderServiceTest {
         assertEquals("BUY", movement.getValue().getMovementType());
         assertEquals(new BigDecimal("-50"), movement.getValue().getAmount());
         assertSame(event, movement.getValue().getOrderEvent());
+        assertEquals(event.getSettlementDate(), movement.getValue().getOccurredAt());
     }
 
     @Test

@@ -162,6 +162,7 @@ public class OrderService {
         // Signed so movements sum to the change in cash balance
         movement.setAmount(order.getSide() == Side.BUY ? orderTotal.negate() : orderTotal);
         movement.setOrderEvent(savedEvent);
+        movement.setOccurredAt(savedEvent.getSettlementDate());
         cashMovementRepo.save(movement);
         return savedEvent;
     }

@@ -141,23 +141,23 @@ WHERE i.exchange_id = e.exchange_id AND i.symbol = c.symbol AND i.company_id IS 
 
 -- Populate roughly 400 days of deterministic demo closes for chart/snapshot fallbacks.
 -- India instruments are duplicated for NSE and BSE, matching the catalog in db/seed.sql.
-INSERT INTO market_prices (instrument_id, price_date, close_price)
-SELECT i.instrument_id,
-       d.day::timestamp AT TIME ZONE 'UTC',
-       round((v.base_price
-              * (1 - v.growth * (CURRENT_DATE - d.day::date) / 365.0)
-              * (1 + 0.03 * sin((CURRENT_DATE - d.day::date) / 11.0 + v.phase)
-                   + 0.012 * sin((CURRENT_DATE - d.day::date) * 0.9 + v.phase * 2)))::numeric, 2)
-FROM expanded_seed_catalog c
-JOIN stock_exchanges e ON e.name = c.exchange_name
-JOIN instruments i ON i.exchange_id = e.exchange_id AND i.symbol = c.symbol
-CROSS JOIN LATERAL (
-    SELECT (40 + mod(abs(hashtextextended(c.symbol, 0)), 1000))::numeric AS base_price,
-           (0.03 + mod(abs(hashtextextended(c.symbol, 1)), 40) / 100.0)::numeric AS growth,
-           (mod(abs(hashtextextended(c.symbol, 2)), 628) / 100.0)::numeric AS phase
-) v
-CROSS JOIN generate_series(CURRENT_DATE - 400, CURRENT_DATE, INTERVAL '1 day') AS d(day)
-WHERE extract(isodow FROM d.day) < 6
-ON CONFLICT (instrument_id, price_date) DO NOTHING;
+-- INSERT INTO market_prices (instrument_id, price_date, close_price)
+-- SELECT i.instrument_id,
+--        d.day::timestamp AT TIME ZONE 'UTC',
+--        round((v.base_price
+--               * (1 - v.growth * (CURRENT_DATE - d.day::date) / 365.0)
+--               * (1 + 0.03 * sin((CURRENT_DATE - d.day::date) / 11.0 + v.phase)
+--                    + 0.012 * sin((CURRENT_DATE - d.day::date) * 0.9 + v.phase * 2)))::numeric, 2)
+-- FROM expanded_seed_catalog c
+-- JOIN stock_exchanges e ON e.name = c.exchange_name
+-- JOIN instruments i ON i.exchange_id = e.exchange_id AND i.symbol = c.symbol
+-- CROSS JOIN LATERAL (
+--     SELECT (40 + mod(abs(hashtextextended(c.symbol, 0)), 1000))::numeric AS base_price,
+--            (0.03 + mod(abs(hashtextextended(c.symbol, 1)), 40) / 100.0)::numeric AS growth,
+--            (mod(abs(hashtextextended(c.symbol, 2)), 628) / 100.0)::numeric AS phase
+-- ) v
+-- CROSS JOIN generate_series(CURRENT_DATE - 400, CURRENT_DATE, INTERVAL '1 day') AS d(day)
+-- WHERE extract(isodow FROM d.day) < 6
+-- ON CONFLICT (instrument_id, price_date) DO NOTHING;
 
 DROP TABLE expanded_seed_catalog;

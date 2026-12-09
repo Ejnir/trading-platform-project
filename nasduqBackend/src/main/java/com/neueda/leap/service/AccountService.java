@@ -5,6 +5,7 @@ import com.neueda.leap.entity.CashMovement;
 import com.neueda.leap.entity.Investor;
 import com.neueda.leap.enums.AccountStatus;
 import com.neueda.leap.entity.User;
+import com.neueda.leap.DTOs.CashMovementResponse;
 import com.neueda.leap.repo.AccountRepo;
 import com.neueda.leap.repo.CashMovementRepo;
 import com.neueda.leap.repo.UserRepo;
@@ -15,7 +16,9 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
+import java.util.List;
 import java.util.stream.Stream;
 
 @Service
@@ -43,6 +46,14 @@ public class AccountService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Account not found: " + accountId);
         }
         return account;
+    }
+
+    @Transactional(readOnly = true)
+    public List<CashMovementResponse> getCashMovements(UUID accountId, UUID userId) {
+        getOwnedAccount(accountId, userId, Investor.class);
+        return cashMovementRepo.findByAccountAccountIdOrderByOccurredAtAsc(accountId).stream()
+                .map(CashMovementResponse::from)
+                .toList();
     }
 
     // 403 rather than 404: the account is the caller's own, it just has the wrong role for this resource
@@ -74,6 +85,7 @@ public class AccountService {
         movement.setAccount(saved);
         movement.setMovementType("DEPOSIT");
         movement.setAmount(amount);
+        movement.setOccurredAt(Instant.now());
         cashMovementRepo.save(movement);
         return saved;
     }

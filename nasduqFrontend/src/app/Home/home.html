@@ -53,6 +53,9 @@
       </div>
 
       <div class="chart-total fw-semibold small">Total: {{ totalValue() | currency: 'USD':'symbol':'1.2-2' }}</div>
+      @if (cashHistoryIncomplete()) {
+        <p class="small text-warning-emphasis mb-1">Some older cash movements have no date, so historical cash values may be incomplete.</p>
+      }
       <div class="chart-wrap">
         @if (chartLoading()) {
           <p class="chart-message">Loading price history…</p>
@@ -75,8 +78,8 @@
         <table class="table table-sm small align-middle mb-0">
           <thead><tr><th>Symbol</th><th class="text-end">Quantity</th><th class="text-end">Market Value</th></tr></thead>
           <tbody>
-            @for (h of holdings().slice(0, 5); track h.symbol) {
-              <tr><td class="fw-semibold">{{ h.symbol }}</td><td class="text-end">{{ h.quantity }}</td>
+            @for (h of holdings().slice(0, 5); track h.instrumentId) {
+              <tr><td class="fw-semibold">{{ h.symbol }}@if (h.exchangeName) { <span class="ms-1 text-body-secondary fw-normal">({{ h.exchangeName }})</span> }</td><td class="text-end">{{ h.quantity }}</td>
                 <td class="text-end">{{ h.marketValue | currency: 'USD':'symbol':'1.2-2' }}</td></tr>
             } @empty {
               <tr><td colspan="3" class="text-center text-body-secondary">No holdings yet.</td></tr>

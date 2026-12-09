@@ -122,6 +122,7 @@ CREATE TABLE cash_movements (
 	account_id UUID REFERENCES accounts(account_id) NOT NULL,
 	movement_type VARCHAR NOT NULL, 
     amount NUMERIC NOT NULL,
+	occurred_at TIMESTAMPTZ,
 	order_event_id UUID REFERENCES order_events(event_id) UNIQUE
 );
 

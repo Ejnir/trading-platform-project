@@ -40,6 +40,7 @@ interface HoldingDto {
   instrumentId: string;
   marketId: string;
   instrumentSymbol: string;
+  exchangeName?: string | null;
   quantity: number;
   averageCost: number;
 }
@@ -48,6 +49,7 @@ interface HoldingRow {
   instrumentId: string;
   marketId: string;
   symbol: string;
+  exchangeName?: string | null;
   quantity: number;
   marketValue: number;
 }
@@ -55,11 +57,23 @@ interface HoldingRow {
 interface OrderDto {
   orderId?: string;
   eventId?: string;
+  instrumentId?: string;
+  marketId?: string;
   instrumentSymbol: string;
   side: string;
   quantity: number;
+  amount?: number;
   status: string;
   tradeDate: string;
+  settlementDate?: string | null;
+}
+
+interface CashMovementDto {
+  movementId: string;
+  movementType: string;
+  amount: number;
+  occurredAt: string | null;
+  orderEventId: string | null;
 }
 
 interface RecentOrder {
@@ -129,11 +143,16 @@ export class Home implements OnDestroy {
 
   readonly holdings = signal<HoldingRow[]>([]);
   readonly orders = signal<RecentOrder[]>([]);
+  readonly tradeHistory = signal<OrderDto[]>([]);
+  readonly cashMovements = signal<CashMovementDto[]>([]);
+  readonly cashHistoryIncomplete = signal(false);
   readonly market = signal<MarketQuote[]>([]);
   readonly news = this.newsService.articles;
   readonly cash = signal(0);
   readonly selectedRange = signal<Range>('week');
   readonly chartLoading = signal(false);
+  readonly chartHistoryLoading = signal(false);
+  readonly firstPurchaseDay = signal<string | null>(null);
   readonly change = signal(0);
   readonly hasSeries = signal(false);
 
@@ -161,6 +180,12 @@ export class Home implements OnDestroy {
       if (accountId) {
         this.loadAccountData(accountId);
       } else {
+        this.chartSeq++;
+        this.chartHistoryLoading.set(false);
+        this.firstPurchaseDay.set(null);
+        this.tradeHistory.set([]);
+        this.cashMovements.set([]);
+        this.cashHistoryIncomplete.set(false);
         this.cash.set(0);
         this.holdings.set([]);
         this.orders.set([]);
@@ -172,6 +197,8 @@ export class Home implements OnDestroy {
       this.holdings();
       this.cash();
       this.selectedRange();
+      this.chartHistoryLoading();
+      this.firstPurchaseDay();
       this.loadChartData();
     });
 
@@ -221,9 +248,21 @@ export class Home implements OnDestroy {
   }
 
   private loadChartData() {
+    if (this.chartHistoryLoading()) {
+      this.chartSeq++;
+      this.chartLoading.set(true);
+      return;
+    }
     const holdings = this.holdings();
+    const instruments = new Map<string, { instrumentId: string; marketId: string }>();
+    holdings.forEach((holding) => instruments.set(holding.instrumentId, holding));
+    this.tradeHistory().forEach((trade) => {
+      if (trade.instrumentId && trade.marketId && trade.status === 'FILLED') {
+        instruments.set(trade.instrumentId, { instrumentId: trade.instrumentId, marketId: trade.marketId });
+      }
+    });
     const seq = ++this.chartSeq;
-    const missing = holdings.filter((h) => !this.candleCache.has(h.instrumentId));
+    const missing = [...instruments.values()].filter((h) => !this.candleCache.has(h.instrumentId));
     if (!missing.length) {
       this.chartLoading.set(false);
       this.renderChart();
@@ -252,42 +291,131 @@ export class Home implements OnDestroy {
     });
   }
 
-  // Daily account value: cash plus holdings at each close (carried over gaps), ending at live prices.
-  private buildSeries(): { day: string; value: number }[] {
-    const holdings = this.holdings();
-    const cutoff = new Date();
-    cutoff.setDate(cutoff.getDate() - RANGE_DAYS[this.selectedRange()]);
-    const cutoffKey = cutoff.toISOString().slice(0, 10);
-    const perHolding = holdings.map((h) => {
-      const points = new Map<string, number>();
-      for (const c of this.candleCache.get(h.instrumentId) ?? []) {
-        const day = c.date.slice(0, 10);
-        if (day >= cutoffKey && c.adjclose != null) {
-          points.set(day, c.adjclose * h.quantity);
+  // Replay filled trades and dated cash flows against each day's latest available close.
+  private buildSeries(): { day: string; value: number | null }[] {
+    const todayDate = new Date();
+    const today = todayDate.toISOString().slice(0, 10);
+    const startDate = new Date(todayDate);
+    startDate.setUTCDate(startDate.getUTCDate() - RANGE_DAYS[this.selectedRange()]);
+    const startDay = startDate.toISOString().slice(0, 10);
+    const trades = this.tradeHistory()
+      .flatMap((trade) => {
+        if (trade.status !== 'FILLED' || !trade.instrumentId || (trade.side !== 'BUY' && trade.side !== 'SELL')) {
+          return [];
+        }
+        const day = this.chartDay(trade.settlementDate ?? trade.tradeDate);
+        return day ? [{ ...trade, day, instrumentId: trade.instrumentId }] : [];
+      })
+      .sort((a, b) => a.day.localeCompare(b.day) || (a.settlementDate ?? a.tradeDate).localeCompare(b.settlementDate ?? b.tradeDate));
+    const firstPurchaseDay = trades.find((trade) => trade.side === 'BUY')?.day ?? null;
+    this.firstPurchaseDay.set(firstPurchaseDay);
+
+    const tradeById = new Map(trades.map((trade) => [trade.eventId, trade]));
+    const flows: { day: string; amount: number }[] = [];
+    const movementsWithTrade = new Set<string>();
+    let incompleteCashHistory = false;
+    for (const movement of this.cashMovements()) {
+      const relatedTrade = movement.orderEventId ? tradeById.get(movement.orderEventId) : undefined;
+      const day = movement.occurredAt
+        ? this.chartDay(movement.occurredAt)
+        : relatedTrade?.day ?? null;
+      if (movement.orderEventId && relatedTrade) {
+        movementsWithTrade.add(movement.orderEventId);
+      }
+      if (day) {
+        flows.push({ day, amount: Number(movement.amount) });
+      } else {
+        incompleteCashHistory = true;
+      }
+    }
+    for (const trade of trades) {
+      if (trade.eventId && movementsWithTrade.has(trade.eventId)) {
+        continue;
+      }
+      const amount = Number(trade.amount ?? 0);
+      flows.push({ day: trade.day, amount: trade.side === 'BUY' ? -amount : amount });
+    }
+    this.cashHistoryIncomplete.set(incompleteCashHistory);
+    const totalKnownFlows = flows.reduce((total, flow) => total + flow.amount, 0);
+    const openingCash = this.cash() - totalKnownFlows;
+
+    const instruments = new Map<string, {
+      quantity: number;
+      prices: { day: string; value: number }[];
+      priceIndex: number;
+      lastPrice?: number;
+    }>();
+    for (const trade of trades) {
+      if (!instruments.has(trade.instrumentId)) {
+        const prices = (this.candleCache.get(trade.instrumentId) ?? [])
+          .filter((point) => point.adjclose != null)
+          .map((point) => ({ day: this.chartDay(point.date), value: Number(point.adjclose) }))
+          .filter((point): point is { day: string; value: number } => point.day !== null)
+          .sort((a, b) => a.day.localeCompare(b.day));
+        instruments.set(trade.instrumentId, { quantity: 0, prices, priceIndex: 0 });
+      }
+    }
+    let tradeIndex = 0;
+    let flowIndex = 0;
+    let cash = openingCash;
+    flows.sort((a, b) => a.day.localeCompare(b.day));
+    const days: string[] = [];
+    const cursor = new Date(`${startDay}T00:00:00Z`);
+    const end = new Date(`${today}T00:00:00Z`);
+    while (cursor <= end) {
+      days.push(cursor.toISOString().slice(0, 10));
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    return days.map((day) => {
+      if (firstPurchaseDay === null || day < firstPurchaseDay) {
+        return { day, value: null };
+      }
+      while (tradeIndex < trades.length && trades[tradeIndex].day <= day) {
+        const trade = trades[tradeIndex++];
+        const position = instruments.get(trade.instrumentId)!;
+        position.quantity += trade.side === 'BUY' ? trade.quantity : -trade.quantity;
+      }
+      while (flowIndex < flows.length && flows[flowIndex].day <= day) {
+        cash += flows[flowIndex++].amount;
+      }
+
+      let total = cash;
+      let missingPrice = false;
+      for (const position of instruments.values()) {
+        while (position.priceIndex < position.prices.length && position.prices[position.priceIndex].day <= day) {
+          position.lastPrice = position.prices[position.priceIndex++].value;
+        }
+        if (position.quantity > 0) {
+          if (position.lastPrice == null) {
+            missingPrice = true;
+          } else {
+            total += position.quantity * position.lastPrice;
+          }
         }
       }
-      return points;
-    });
-    const today = new Date().toISOString().slice(0, 10);
-    const days = [...new Set(perHolding.flatMap((p) => [...p.keys()]).concat(holdings.length ? [today] : []))].sort();
-    const last: (number | undefined)[] = perHolding.map(() => undefined);
-    return days.map((day) => {
-      let total = this.cash();
-      perHolding.forEach((p, i) => {
-        last[i] = day === today ? holdings[i].marketValue : (p.get(day) ?? last[i]);
-        total += last[i] ?? 0;
-      });
+      if (missingPrice) {
+        return { day, value: null };
+      }
       return { day, value: total };
     });
+  }
+
+  private chartDay(value: string | null | undefined): string | null {
+    if (!value) {
+      return null;
+    }
+    const timestamp = Date.parse(value);
+    return Number.isNaN(timestamp) ? null : new Date(timestamp).toISOString().slice(0, 10);
   }
 
   private renderChart() {
     const canvas = this.canvas?.nativeElement;
     const series = this.buildSeries();
-    this.hasSeries.set(series.length > 1);
-    const first = series[0]?.value;
-    const lastValue = series[series.length - 1]?.value;
-    const change = series.length > 1 && first ? ((lastValue - first) / first) * 100 : 0;
+    const populated = series.filter((point): point is { day: string; value: number } => point.value !== null);
+    this.hasSeries.set(populated.length > 0);
+    const first = populated[0]?.value;
+    const lastValue = populated[populated.length - 1]?.value;
+    const change = populated.length > 1 && first ? ((lastValue - first) / first) * 100 : 0;
     this.change.set(change);
     if (!canvas) {
       return;
@@ -303,7 +431,7 @@ export class Home implements OnDestroy {
       currency: 'USD',
       maximumFractionDigits: 0,
     });
-    const values = series.map((point) => point.value);
+    const values = populated.map((point) => point.value);
     const dataMin = values.length ? Math.min(...values) : 0;
     const dataMax = values.length ? Math.max(...values) : 0;
     const padding = Math.max((dataMax - dataMin) * 0.15, Math.abs(dataMax) * 0.001, 1);
@@ -329,7 +457,7 @@ export class Home implements OnDestroy {
           borderWidth: 2.5,
           fill: true,
           tension: 0.3,
-          pointRadius: 0,
+          pointRadius: populated.length === 1 ? 3 : 0,
           pointHoverRadius: 6,
           pointHoverBackgroundColor: color,
         },
@@ -392,6 +520,10 @@ export class Home implements OnDestroy {
   }
 
   private loadAccountData(accountId: string) {
+    this.chartSeq++;
+    this.chartHistoryLoading.set(true);
+    this.chartLoading.set(true);
+    this.firstPurchaseDay.set(null);
     this.http
       .get<{ cashBalance: number | null }>(`/accounts/${accountId}`)
       .pipe(catchError(() => of({ cashBalance: 0 })))
@@ -408,10 +540,22 @@ export class Home implements OnDestroy {
       events: this.http
         .get<OrderDto[]>('/order-events', { params: { accountId } })
         .pipe(catchError(() => of([] as OrderDto[]))),
-    }).subscribe(({ open, events }) => {
+      cashMovements: this.http
+        .get<CashMovementDto[]>(`/accounts/${accountId}/cash-movements`)
+        .pipe(catchError(() => of([] as CashMovementDto[]))),
+    }).subscribe(({ open, events, cashMovements }) => {
       if (this.auth.selectedAccountId() !== accountId) {
         return;
       }
+      this.tradeHistory.set(events);
+      this.cashMovements.set(cashMovements);
+      const firstPurchase = events
+        .filter((event) => event.status === 'FILLED' && event.side === 'BUY')
+        .map((event) => event.settlementDate ?? event.tradeDate)
+        .filter((date) => Boolean(date))
+        .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+      this.firstPurchaseDay.set(firstPurchase ? firstPurchase.slice(0, 10) : null);
+      this.chartHistoryLoading.set(false);
       const seen = new Set<string>();
       const merged: RecentOrder[] = [];
       for (const o of [...open, ...events]) {
@@ -462,6 +606,7 @@ export class Home implements OnDestroy {
                 instrumentId: h.instrumentId,
                 marketId: h.marketId,
                 symbol: h.instrumentSymbol,
+                exchangeName: h.exchangeName,
                 quantity: h.quantity,
                 marketValue: roundToCents(prices[i] * h.quantity),
               })),

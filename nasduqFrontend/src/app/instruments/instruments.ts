@@ -226,7 +226,8 @@ export class Instruments implements OnInit {
       marketId,
       label: `${instrument.symbol} (${instrument.exchangeName})`,
       currency: instrument.currency,
-      latestPrice: instrument.latestPrice,
+      // The stored close is seeded demo data, so it must not replace the real candle history's last point.
+      latestPrice: null,
       trades: this.fills.filter((e) => e.instrumentId === instrument.instrumentId),
     }));
   }

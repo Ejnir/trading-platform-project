@@ -231,7 +231,7 @@ export class PriceHistoryChart {
       pointHoverBorderWidth: 2,
     }));
 
-    const options = this.options(text, grid, format, yTitle, notes);
+    const options = this.options(text, grid, format, yTitle, notes, labels);
     if (!this.chart) {
       this.chart = new Chart(canvas, { type: 'line', data: { labels, datasets }, options });
       return;
@@ -247,6 +247,7 @@ export class PriceHistoryChart {
     format: (v: number) => string,
     yTitle: string,
     notes: TradeNotes[],
+    labels: string[],
   ) {
     return {
       responsive: true,
@@ -265,6 +266,8 @@ export class PriceHistoryChart {
           titleColor: '#d4f1cd',
           bodyColor: '#fff',
           callbacks: {
+            title: (items: { dataIndex: number }[]) =>
+              items.length ? this.formatChartDate(labels[items[0].dataIndex]) : '',
             afterLabel: (item: { datasetIndex: number; dataIndex: number }) =>
               notes[item.datasetIndex]?.get(item.dataIndex)?.map((n) => n.note) ?? [],
             label: (item: { dataset: { label?: string }; parsed: { y: number | null } }) =>
@@ -276,7 +279,13 @@ export class PriceHistoryChart {
         x: {
           grid: { display: false },
           border: { display: false },
-          ticks: { color: text, maxTicksLimit: 8, maxRotation: 0 },
+          ticks: {
+            color: text,
+            maxTicksLimit: 8,
+            maxRotation: 0,
+            autoSkip: true,
+            callback: (_value: string | number, index: number) => this.formatChartDate(labels[index]),
+          },
           title: { display: true, text: 'Day', color: text },
         },
         y: {
@@ -287,5 +296,14 @@ export class PriceHistoryChart {
         },
       },
     };
+  }
+
+  private formatChartDate(day: string): string {
+    const [year, month, date] = day.split('-').map(Number);
+    const monthName = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
+      .format(new Date(Date.UTC(year, month - 1, date)))
+      .replace(/\.$/, '');
+    const includeYear = year !== new Date().getFullYear();
+    return `${monthName}. ${date}${includeYear ? `, ${year}` : ''}`;
   }
 }
