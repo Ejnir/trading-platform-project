@@ -2,18 +2,144 @@
   <div class="instruments-shell mx-auto">
     <header class="mb-4">
       <h2 class="mb-2">Instruments</h2>
-      <p class="mb-0">Choose a market to browse or search its instruments.</p>
+      <p class="mb-0">Choose a market, browse its instruments, and add them to the chart to compare price history.</p>
     </header>
     @if (settingsLoaded) {
-      <app-instrument-picker [defaultMarketId]="defaultMarketId" (instrumentSelected)="selection = $event">
-        @if (selection; as s) {
-          <a
-            class="btn btn-primary"
-            routerLink="/orders/new"
-            [queryParams]="{ instrumentId: s.instrumentId, marketId: s.marketId }"
-          >Create Order</a>
+      <section class="browser-card" aria-label="Browse instruments">
+        <label class="form-label" for="market-select">Market</label>
+        <select
+          id="market-select"
+          class="form-select form-select-lg mb-2"
+          name="marketId"
+          [ngModel]="selectedMarketId"
+          (ngModelChange)="selectMarket($event)"
+          [ngModelOptions]="{ standalone: true }"
+          [disabled]="marketsLoading || marketsUnavailable || markets.length === 0"
+        >
+          <option value="">Choose a market</option>
+          @for (market of markets; track market.marketId) {
+            <option [value]="market.marketId">{{ market.marketSymbol }}</option>
+          }
+        </select>
+        <div class="form-text mb-3">
+          @if (marketsLoading) {
+            Loading markets…
+          } @else if (marketsUnavailable) {
+            Market list is unavailable. Check that the trading service is running.
+          } @else if (markets.length === 0) {
+            No markets are available.
+          }
+        </div>
+
+        @if (!selectedMarketId) {
+          <p class="market-prompt mb-0">Select a market to browse its tradable instruments.</p>
+        } @else {
+          <label class="form-label" for="instrument-search">Instrument</label>
+          <input
+            id="instrument-search"
+            class="form-control form-control-lg mb-2"
+            type="search"
+            name="instrumentSearch"
+            [(ngModel)]="searchTerm"
+            [ngModelOptions]="{ standalone: true }"
+            placeholder="Search symbol, company, exchange, or asset class"
+            autocomplete="off"
+          >
+          <div class="form-text mb-2">
+            @if (instrumentsLoading) {
+              Loading instruments for this market…
+            } @else if (instrumentsUnavailable) {
+              Instruments for this market are unavailable. Try selecting the market again.
+            } @else {
+              {{ filteredInstruments.length }} of {{ instruments.length }} instruments.
+              @if (chartFull) { The chart is full ({{ maxCharted }} instruments); remove one to add another. }
+            }
+          </div>
+
+          <div class="selected-bar">
+            <label class="visually-hidden" for="order-instrument">Instrument to order</label>
+            <select
+              id="order-instrument"
+              class="form-select order-select"
+              name="orderInstrument"
+              [ngModel]="orderTarget?.instrument?.instrumentId ?? ''"
+              (ngModelChange)="orderTargetId = $event"
+              [ngModelOptions]="{ standalone: true }"
+              [disabled]="orderCandidates.length === 0"
+            >
+              @if (orderCandidates.length === 0) {
+                <option value="">Select or add an instrument to the chart to buy or sell</option>
+              }
+              @for (c of orderCandidates; track c.instrument.instrumentId) {
+                <option [value]="c.instrument.instrumentId">{{ c.instrument.symbol }}@if (c.instrument.companyName) { — {{ c.instrument.companyName }} }</option>
+              }
+            </select>
+            <button type="button" class="btn btn-primary btn-sm" [disabled]="!orderTarget" (click)="createOrder()">Create Order</button>
+          </div>
+
+          <div class="instrument-list" role="list" aria-label="Instruments">
+            @for (instrument of filteredInstruments; track instrument.instrumentId) {
+              <div class="instrument-row" role="listitem" [class.selected]="instrument.instrumentId === selectedInstrument?.instrumentId">
+                <button
+                  type="button"
+                  class="row-main"
+                  [attr.aria-pressed]="instrument.instrumentId === selectedInstrument?.instrumentId"
+                  (click)="select(instrument)"
+                >
+                  <span class="result-symbol">{{ instrument.symbol }}</span>
+                  <span class="result-company">{{ instrument.companyName ?? '' }}</span>
+                  <span class="result-exchange">{{ instrument.exchangeName }}</span>
+                  <span class="asset-badge">{{ instrument.assetClass }}</span>
+                  <span class="result-price">
+                    @if (instrument.latestPrice !== null) {
+                      {{ instrument.latestPrice | currency: instrument.currency : 'symbol' : '1.2-2' }}
+                    } @else {
+                      —
+                    }
+                  </span>
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-sm chart-toggle"
+                  [class.btn-outline-danger]="isCharted(instrument.instrumentId)"
+                  [class.btn-outline-success]="!isCharted(instrument.instrumentId)"
+                  [disabled]="!isCharted(instrument.instrumentId) && chartFull"
+                  [attr.aria-label]="(isCharted(instrument.instrumentId) ? 'Remove ' : 'Add ') + instrument.symbol + (isCharted(instrument.instrumentId) ? ' from chart' : ' to chart')"
+                  (click)="toggleChart(instrument)"
+                >{{ isCharted(instrument.instrumentId) ? 'Remove' : 'Add to chart' }}</button>
+              </div>
+            } @empty {
+              <p class="empty-results mb-0" role="status">
+                @if (instrumentsLoading) {
+                  Loading instruments…
+                } @else if (instrumentsUnavailable) {
+                  Search is unavailable right now.
+                } @else if (searchTerm.trim()) {
+                  No instruments match “{{ searchTerm }}”.
+                } @else {
+                  No instruments are available in this market.
+                }
+              </p>
+            }
+          </div>
         }
-      </app-instrument-picker>
+      </section>
+
+      <app-price-history-chart
+        title="Price history"
+        emptyMessage="Add instruments to the chart to see their price history."
+        [series]="chartSeries"
+      >
+        <div class="chip-row" role="group" aria-label="Instruments on the chart">
+          @for (item of charted; track item.instrument.instrumentId; let i = $index) {
+            <span class="stock-chip">
+              <span class="chip-dot" [style.background]="colorAt(i)"></span>{{ item.instrument.symbol }}
+              <button type="button" class="chip-remove" [attr.aria-label]="'Remove ' + item.instrument.symbol + ' from chart'" (click)="removeFromChart(item.instrument.instrumentId)">×</button>
+            </span>
+          }
+          <button type="button" class="btn btn-sm btn-outline-secondary reset-chart" [disabled]="charted.length === 0" (click)="resetChart()">Reset chart</button>
+        </div>
+      </app-price-history-chart>
     }
   </div>
 </main>

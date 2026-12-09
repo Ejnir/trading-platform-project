@@ -3,10 +3,11 @@ import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { RouterLink } from '@angular/router';
-import { forkJoin, map, of, switchMap, timeout } from 'rxjs';
+import { catchError, forkJoin, map, of, switchMap, timeout } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
 import { Breakdown } from '../breakdown/breakdown';
 import { Footer } from '../footer/footer';
+import { ChartSeries, PriceHistoryChart } from '../price-history-chart/price-history-chart';
 
 interface HoldingDto {
   holdingId: string;
@@ -45,8 +46,20 @@ interface HoldingsResult {
   lastUpdated: Date;
 }
 
+interface OrderEventRow {
+  instrumentId: string;
+  tradeDate: string;
+  status: string;
+  amount: number;
+  side: 'BUY' | 'SELL';
+  quantity: number;
+}
+
+const SERIES_COLORS = ['#368727', '#c9a227'];
+const MAX_SELECTED = 2;
+
 @Component({
-  imports: [Breakdown, CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink, Footer],
+  imports: [Breakdown, CurrencyPipe, DatePipe, DecimalPipe, FormsModule, RouterLink, Footer, PriceHistoryChart],
   selector: 'app-holdings',
   styleUrl: './holdings.css',
   templateUrl: './holdings.html',
@@ -55,6 +68,12 @@ export class Holdings implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
+  private requestSeq = 0;
+
+  fills: OrderEventRow[] = [];
+  buys: OrderEventRow[] = [];
+  selectedIds: string[] = [];
+  chartSeries: ChartSeries[] = [];
 
   rows: HoldingRow[] = [];
   totals: CurrencyTotal[] = [];
@@ -72,6 +91,37 @@ export class Holdings implements OnInit {
 
   get selectedAccount(): UserAccount | undefined {
     return this.auth.accounts().find((account) => account.accountId === this.auth.selectedAccountId());
+  }
+
+  get selectedRows(): HoldingRow[] {
+    return this.selectedIds
+      .map((id) => this.rows.find((r) => r.instrumentId === id))
+      .filter((r): r is HoldingRow => !!r);
+  }
+
+  label(row: HoldingRow): string {
+    return `${row.instrumentSymbol} (${row.exchangeName})`;
+  }
+
+  isSelected(row: HoldingRow): boolean {
+    return this.selectedIds.includes(row.instrumentId);
+  }
+
+  colorFor(row: HoldingRow): string | null {
+    const index = this.selectedIds.indexOf(row.instrumentId);
+    return index >= 0 ? SERIES_COLORS[index] : null;
+  }
+
+  toggle(row: HoldingRow): void {
+    const id = row.instrumentId;
+    if (this.selectedIds.includes(id)) {
+      this.selectedIds = this.selectedIds.filter((x) => x !== id);
+    } else {
+      // A third pick replaces the oldest one.
+      this.selectedIds = [...this.selectedIds, id].slice(-MAX_SELECTED);
+    }
+    this.updateChartSeries();
+    this.cdr.markForCheck();
   }
 
   get cashTotal(): number | null {
@@ -132,6 +182,11 @@ export class Holdings implements OnInit {
         this.load(accountId);
         this.loadCash(accountId, this.selectedAccount?.role);
       } else {
+        this.requestSeq++;
+        this.selectedIds = [];
+        this.fills = [];
+        this.buys = [];
+        this.chartSeries = [];
         this.rows = [];
         this.totals = [];
         this.lastUpdated = null;
@@ -198,6 +253,41 @@ export class Holdings implements OnInit {
       });
   }
 
+  // Purchase history only adds markers and the default pick, so failure is non-fatal.
+  private loadBuys(accountId: string, seq: number): void {
+    this.http
+      .get<OrderEventRow[]>('/order-events', { params: { accountId } })
+      .pipe(catchError(() => of<OrderEventRow[]>([])))
+      .subscribe((events) => {
+        if (seq !== this.requestSeq) {
+          return;
+        }
+        this.fills = events.filter((e) => e.status === 'FILLED');
+        this.buys = this.fills
+          .filter((e) => e.side === 'BUY')
+          .sort((a, b) => b.tradeDate.localeCompare(a.tradeDate));
+        const latest = this.buys.find((e) => this.rows.some((r) => r.instrumentId === e.instrumentId));
+        if (latest && this.selectedIds.length === 1 && this.selectedIds[0] !== latest.instrumentId) {
+          this.selectedIds = [latest.instrumentId];
+        }
+        this.updateChartSeries();
+        this.cdr.markForCheck();
+      });
+  }
+
+  // The chart input must keep a stable reference between changes.
+  private updateChartSeries(): void {
+    this.chartSeries = this.selectedRows.map((row) => ({
+      instrumentId: row.instrumentId,
+      marketId: row.marketId,
+      label: this.label(row),
+      currency: row.currency,
+      quantity: row.quantity,
+      latestPrice: row.price,
+      trades: this.fills.filter((e) => e.instrumentId === row.instrumentId),
+    }));
+  }
+
   private summarize(rows: HoldingRow[]): CurrencyTotal[] {
     const byCurrency = new Map<string, CurrencyTotal>();
     for (const row of rows) {
@@ -210,10 +300,15 @@ export class Holdings implements OnInit {
   }
 
   private load(accountId: string): void {
+    const seq = ++this.requestSeq;
     this.loading = true;
     this.loaded = false;
     this.errorMessage = '';
     this.searchTerm = '';
+    this.selectedIds = [];
+    this.fills = [];
+    this.buys = [];
+    this.chartSeries = [];
     this.http
       .get<HoldingDto[]>(`/accounts/${accountId}/holdings`)
       .pipe(
@@ -263,6 +358,11 @@ export class Holdings implements OnInit {
           this.lastUpdated = lastUpdated;
           this.loaded = true;
           this.loading = false;
+          this.selectedIds = rows.length ? [rows[0].instrumentId] : [];
+          this.updateChartSeries();
+          if (rows.length) {
+            this.loadBuys(accountId, seq);
+          }
           this.cdr.markForCheck();
         },
         error: () => {

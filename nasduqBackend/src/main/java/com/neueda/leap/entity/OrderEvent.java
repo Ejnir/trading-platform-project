@@ -4,8 +4,8 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.neueda.leap.enums.OrderStatus;
 import com.neueda.leap.enums.Side;
+import com.neueda.leap.enums.Currency;
 
-import jakarta.annotation.Generated;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -103,6 +103,23 @@ public class OrderEvent {
     @JsonProperty("instrumentSymbol")
     public String getInstrumentSymbol() {
         return instrument == null ? null : instrument.getSymbol();
+    }
+
+    @JsonProperty("currency")
+    public Currency getCurrency() {
+        return instrument == null ? null : instrument.getCurrency();
+    }
+
+    @JsonProperty("instrumentId")
+    public UUID getInstrumentId() {
+        return instrument == null ? null : instrument.getInstrumentId();
+    }
+
+    @JsonProperty("marketId")
+    public UUID getMarketId() {
+        return instrument == null || instrument.getExchange() == null || instrument.getExchange().getMarket() == null
+                ? null
+                : instrument.getExchange().getMarket().getMarketId();
     }
 
     public OrderEvent(Instant tradeDate, OrderStatus status, Side side, int quantity, BigDecimal amount,

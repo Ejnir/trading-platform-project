@@ -2,7 +2,11 @@ package com.neueda.leap.service;
 
 import com.neueda.leap.dtos.MarketSnapshotResponse;
 import com.neueda.leap.dtos.NewsResponse;
+import com.neueda.leap.dtos.data.Quote;
 import com.neueda.leap.entity.NewsArticle;
+import com.neueda.leap.enums.AssetClass;
+import com.neueda.leap.enums.Currency;
+import com.neueda.leap.enums.Region;
 import com.neueda.leap.repo.MarketPriceRepo;
 import com.neueda.leap.repo.MarketPriceRepo.PriceMove;
 import com.neueda.leap.repo.NewsRepo;
@@ -20,26 +24,48 @@ import org.springframework.test.util.ReflectionTestUtils;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
 class MarketInsightsServiceTest {
-
     @Mock
     private MarketPriceRepo marketPriceRepo;
     @Mock
     private NewsRepo newsRepo;
+    @Mock
+    private PriceService priceService;
 
     private MarketInsightsService service;
 
     @BeforeEach
     void setUp() {
-        service = new MarketInsightsService(marketPriceRepo, newsRepo);
+        service = new MarketInsightsService(marketPriceRepo, newsRepo, priceService);
+    }
+
+    @Test
+    void usesStoredPreviousCloseWhenLiveQuoteOmitsChangeData() {
+        PriceMove move = mock(PriceMove.class);
+        when(move.getSymbol()).thenReturn("GOOGL");
+        when(move.getPreviousClose()).thenReturn(new BigDecimal("100.00"));
+        when(marketPriceRepo.findLatestMoves()).thenReturn(List.of(move));
+
+        Quote quote = new Quote();
+        quote.setPrice(new BigDecimal("110.00"));
+        quote.setCurrency("USD");
+        when(priceService.getStockInfo(any(String[].class), eq(Region.US), eq(AssetClass.EQUITY), eq(Currency.USD)))
+                .thenReturn(Map.of("GOOGL", quote));
+
+        assertEquals(List.of(new MarketSnapshotResponse(
+                        "GOOGL", "USD", new BigDecimal("110.00"), new BigDecimal("10.00"))),
+                service.getSnapshot());
     }
 
     private static PriceMove move(String symbol, String price, String previousClose) {
@@ -67,24 +93,16 @@ class MarketInsightsServiceTest {
     }
 
     @ParameterizedTest
-    @CsvSource({
-            "110, 100, 10.00",
-            "90, 100, -10.00",
-            "100, 100, 0.00",
-            "100, 3, 3233.33",
-            "1.5, 1.2, 25.00"
-    })
-    void testChangePercentIsRoundedToTwoPlaces(String price, String previous, String expected) {
+    @CsvSource({"110, 100, 10.00", "90, 100, -10.00", "100, 100, 0.00", "100, 3, 3233.33", "1.5, 1.2, 25.00"})
+    void calculatesStoredPriceChangeToTwoPlaces(String price, String previous, String expected) {
         when(marketPriceRepo.findLatestMoves()).thenReturn(List.of(move("AAPL", price, previous)));
 
         assertEquals(new BigDecimal(expected), service.getSnapshot().get(0).changePercent());
     }
 
     @Test
-    void testMissingOrZeroPreviousCloseGivesZeroChange() {
-        when(marketPriceRepo.findLatestMoves()).thenReturn(List.of(
-                move("AAA", "10", null),
-                move("BBB", "10", "0")));
+    void missingOrZeroPreviousCloseGivesZeroChange() {
+        when(marketPriceRepo.findLatestMoves()).thenReturn(List.of(move("AAA", "10", null), move("BBB", "10", "0")));
 
         List<MarketSnapshotResponse> snapshot = service.getSnapshot();
 
@@ -102,7 +120,7 @@ class MarketInsightsServiceTest {
 
     @ParameterizedTest
     @CsvSource({"-5, 1", "0, 1", "1, 1", "10, 10", "50, 50", "51, 50", "1000, 50"})
-    void testNewsLimitIsClampedBetweenOneAndFifty(int limit, int expectedSize) {
+    void clampsNewsLimitBetweenOneAndFifty(int limit, int expectedSize) {
         when(newsRepo.findAllByOrderByPublishedAtDesc(any(Pageable.class))).thenReturn(List.of());
 
         service.getNews(limit);
@@ -114,7 +132,7 @@ class MarketInsightsServiceTest {
     }
 
     @Test
-    void testNewsArticlesAreMappedToResponses() {
+    void mapsNewsArticlesToResponses() {
         UUID id = new UUID(1, 1);
         Instant published = Instant.parse("2026-12-01T10:00:00Z");
         NewsArticle article = new NewsArticle();
@@ -125,9 +143,7 @@ class MarketInsightsServiceTest {
         article.setUrl("https://example.com/rally");
         when(newsRepo.findAllByOrderByPublishedAtDesc(any(Pageable.class))).thenReturn(List.of(article));
 
-        List<NewsResponse> news = service.getNews(10);
-
         assertEquals(List.of(new NewsResponse(id, "Markets rally", "Reuters", published, "https://example.com/rally")),
-                news);
+                service.getNews(10));
     }
 }

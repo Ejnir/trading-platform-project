@@ -1,0 +1,74 @@
+:host {
+	display: block;
+}
+
+.chart-card {
+	background: var(--bs-body-bg);
+	border: 1px solid var(--bs-border-color);
+	border-radius: 0.75rem;
+	padding: 1.25rem;
+	margin-bottom: 1.5rem;
+}
+
+.card-hint,
+.chart-message {
+	color: var(--bs-secondary-color);
+}
+
+.chart-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 1rem;
+	margin-bottom: 1rem;
+}
+
+.range-group {
+	padding: 0.25rem;
+	background: var(--bs-tertiary-bg);
+	border-radius: 0.9rem;
+}
+
+.range-btn {
+	border: 0;
+	border-radius: 0.65rem !important;
+	color: var(--bs-secondary-color);
+	font-weight: 650;
+}
+
+.range-btn.active {
+	color: #fff;
+	background: #368727;
+	box-shadow: 0 4px 12px rgba(54, 135, 39, 0.3);
+}
+
+.range-btn:disabled {
+	opacity: 0.45;
+}
+
+.range-btn:focus-visible {
+	outline: 3px solid var(--bs-body-color);
+	outline-offset: 2px;
+}
+
+.chart-wrap {
+	position: relative;
+	height: 22rem;
+}
+
+.chart-message {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	margin: 0;
+	text-align: center;
+}
+
+@media (max-width: 575.98px) {
+	.chart-wrap {
+		height: 18rem;
+	}
+}

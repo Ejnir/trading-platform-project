@@ -216,6 +216,7 @@ public class OrderService {
         movement.setAmount(order.getSide() == Side.BUY ? orderTotal.negate() : orderTotal);
         movement.setCurrency(currency);
         movement.setOrderEvent(savedEvent);
+        movement.setOccurredAt(savedEvent.getSettlementDate());
         cashMovementRepo.save(movement);
         return savedEvent;
     }

@@ -18,6 +18,25 @@
 			<div class="holdings-card" role="status" aria-live="polite">Loading holdings…</div>
 		}
 
+		@if (loaded && rows.length) {
+			<app-price-history-chart
+				class="d-block"
+				title="Performance"
+				hint="Select up to two holdings to compare."
+				valueTitle="Position value"
+				emptyMessage="Select a holding to see its chart."
+				[series]="chartSeries"
+			>
+				<div class="chip-row" role="group" aria-label="Holdings to compare">
+					@for (row of rows; track row.holdingId) {
+						<button type="button" class="stock-chip" [class.on]="isSelected(row)" [attr.aria-pressed]="isSelected(row)" (click)="toggle(row)">
+							<span class="chip-dot" [style.background]="colorFor(row) ?? 'transparent'"></span>{{ row.instrumentSymbol }}@if (row.exchangeName) { <span class="chip-tag">({{ row.exchangeName }})</span> }
+						</button>
+					}
+				</div>
+			</app-price-history-chart>
+		}
+
 		@if (selectedAccount) {
 			<section class="summary-grid" aria-label="Account summary">
 				<div class="holdings-card summary-card">
@@ -117,13 +136,13 @@
 											</td>
 											<td class="text-end text-nowrap">
 												<a
-													class="btn btn-sm btn-success me-1"
+													class="btn btn-sm btn-buy me-1"
 													routerLink="/orders/new"
 													[queryParams]="{ instrumentId: row.instrumentId, marketId: row.marketId, side: 'BUY', symbol: row.instrumentSymbol, companyName: row.companyName, assetClass: row.assetClass, exchangeName: row.exchangeName }"
 													[attr.aria-label]="'Buy ' + row.instrumentSymbol"
 												>Buy</a>
 												<a
-													class="btn btn-sm btn-outline-danger"
+													class="btn btn-sm btn-sell"
 													routerLink="/orders/new"
 													[queryParams]="{ instrumentId: row.instrumentId, marketId: row.marketId, side: 'SELL', symbol: row.instrumentSymbol, companyName: row.companyName, assetClass: row.assetClass, exchangeName: row.exchangeName }"
 													[attr.aria-label]="'Sell ' + row.instrumentSymbol"

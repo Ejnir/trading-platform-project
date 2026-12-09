@@ -2,6 +2,7 @@ package com.neueda.leap.rest;
 
 import com.neueda.leap.dtos.AccountCreateRequest;
 import com.neueda.leap.dtos.AccountResponse;
+import com.neueda.leap.dtos.CashMovementResponse;
 import com.neueda.leap.dtos.ConversionRequest;
 import com.neueda.leap.dtos.DepositRequest;
 import com.neueda.leap.entity.Analyst;
@@ -41,6 +42,11 @@ public class AccountController {
     @GetMapping("/{accountId}")
     public AccountResponse getAccountById(@PathVariable("accountId") UUID id) {
         return toResponse(accountService.getOwnedAccount(id, currentUserProvider.getCurrentUserId()));
+    }
+
+    @GetMapping("/{accountId}/cash-movements")
+    public List<CashMovementResponse> getCashMovements(@PathVariable("accountId") UUID id) {
+        return accountService.getCashMovements(id, currentUserProvider.getCurrentUserId());
     }
     
     @PostMapping("/{accountId}/deposits")

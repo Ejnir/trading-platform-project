@@ -294,8 +294,13 @@ public class PriceService {
         Map<String, Quote> quotes = getStockInfo(
                 new String[] {symbol}, region, instrument.getAssetClass(), instrument.getCurrency(), filler);
 
+        return pickQuote(instrument, quotes);
+    }
+
+    public Quote pickQuote(Instrument instrument, Map<String, Quote> quotes) {
+        Region region = instrument.getExchange().getRegion();
         List<String> apiSymbols = reformatSymbols(
-                List.of(symbol), region, instrument.getAssetClass(), instrument.getCurrency());
+                List.of(instrument.getSymbol()), region, instrument.getAssetClass(), instrument.getCurrency());
         if (region == Region.IN && instrument.getAssetClass() == AssetClass.EQUITY) {
             String exchangeName = instrument.getExchange().getName().toUpperCase(Locale.ROOT);
             String preferredSuffix = indianExchangeSuffix(exchangeName);
