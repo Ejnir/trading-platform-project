@@ -182,7 +182,6 @@ export class LoginService {
     return user.userId;
   }
 
-<<<<<<< HEAD
   // Admins don't create accounts themselves; one is made for them the first time they log in.
   private async ensureAdminAccount(username: string): Promise<void> {
     try {
@@ -303,14 +302,11 @@ export class LoginService {
     }
   }
 
-  async createAccount(username: string, accountName: string, role: 'INVESTOR' | 'ANALYST' = 'INVESTOR') {
-=======
   async createAccount(
     username: string,
     accountName: string,
     role: 'INVESTOR' | 'ANALYST' | 'TRADING_HEAD' = 'INVESTOR',
   ) {
->>>>>>> origin/dev
     try {
       await this.assertNotAdmin(username);
       const [user] = await this.db.select({ userId: users.userId }).from(users).where(eq(users.username, username));
