@@ -147,7 +147,7 @@ describe('report captions', () => {
     expect(busiestDayCaption(labels, [1, 5, 2], 'AAPL', 30)).toBe(
       'Most active order day for AAPL in the last 30 days: 2026-12-02, with 5 orders.',
     );
-    expect(busiestDayCaption(labels, [4, 1, 4], 'All stocks', 7)).toContain('2026-12-01, with 4 orders (tied with 1 other day)');
+    expect(busiestDayCaption(labels, [4, 1, 4], 'All stocks', 7)).toContain('for all stocks in the last 7 days: 2026-12-01, with 4 orders (tied with 1 other day)');
     expect(busiestDayCaption(labels, [0, 0, 0], 'AAPL', 7)).toBe('No orders for AAPL in the last 7 days.');
   });
 
@@ -155,7 +155,7 @@ describe('report captions', () => {
     expect(newCustomerCaption(1, 3, 'AAPL', 30)).toBe(
       '33.3% of customers who bought AAPL in the last 30 days were new (1 of 3 buyers made their first-ever purchase of AAPL in this period).',
     );
-    expect(newCustomerCaption(2, 4, 'All stocks', 30)).toContain('50% of customers');
+    expect(newCustomerCaption(2, 4, 'All stocks', 30)).toContain('50% of buyers in the last 30 days were new');
     expect(newCustomerCaption(0, 0, 'AAPL', 30)).toBe('No buy orders for AAPL in the last 30 days.');
   });
 

@@ -61,23 +61,28 @@ function peak(counts: number[]): { index: number; ties: number } | null {
 const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
 const tieNote = (ties: number, unit: string) => (ties ? ` (tied with ${plural(ties, `other ${unit}`)})` : '');
 
+const ALL_STOCKS = 'All stocks';
+const stockName = (stock: string) => (stock === ALL_STOCKS ? 'all stocks' : stock);
+
 export function busiestDayCaption(labels: string[], counts: number[], stock: string, days: number): string {
   const top = peak(counts);
   return top
-    ? `Most active order day for ${stock} in the last ${days} days: ${labels[top.index]}, with ${plural(counts[top.index], 'order')}${tieNote(top.ties, 'day')}.`
-    : `No orders for ${stock} in the last ${days} days.`;
+    ? `Most active order day for ${stockName(stock)} in the last ${days} days: ${labels[top.index]}, with ${plural(counts[top.index], 'order')}${tieNote(top.ties, 'day')}.`
+    : `No orders for ${stockName(stock)} in the last ${days} days.`;
 }
 
 export function newCustomerCaption(newBuyers: number, buyers: number, stock: string, days: number): string {
   if (!buyers) {
-    return `No buy orders for ${stock} in the last ${days} days.`;
+    return `No buy orders for ${stockName(stock)} in the last ${days} days.`;
   }
   const percent = Math.round((newBuyers / buyers) * 1000) / 10;
+  const allStocks = stock === ALL_STOCKS;
   const detail =
-    stock === 'All stocks'
+    allStocks
       ? `${newBuyers} of ${buyers} buyer and stock pairs were a first-ever purchase of that stock`
       : `${newBuyers} of ${plural(buyers, 'buyer')} made their first-ever purchase of ${stock} in this period`;
-  return `${percent}% of customers who bought ${stock} in the last ${days} days were new (${detail}).`;
+  const who = allStocks ? 'buyers' : `customers who bought ${stock}`;
+  return `${percent}% of ${who} in the last ${days} days were new (${detail}).`;
 }
 
 export function busiestHourCaption(labels: string[], counts: number[], days: number): string {
