@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
-import { Insights, bucketSeries } from './insights';
+import { Insights, bucketSeries, busiestDayCaption, busiestHourCaption, newCustomerCaption } from './insights';
 
 describe('Insights', () => {
   let component: Insights;
@@ -138,5 +138,32 @@ describe('bucketSeries', () => {
     expect(component.chartData.labels?.length).toBe(10);
     expect(component.chartData.datasets[1].data).toEqual(Array(10).fill(3));
     http.match(() => true);
+  });
+});
+
+describe('report captions', () => {
+  it('names the busiest day with its order count and any ties', () => {
+    const labels = ['2026-12-01', '2026-12-02', '2026-12-03'];
+    expect(busiestDayCaption(labels, [1, 5, 2], 'AAPL', 30)).toBe(
+      'Most active order day for AAPL in the last 30 days: 2026-12-02, with 5 orders.',
+    );
+    expect(busiestDayCaption(labels, [4, 1, 4], 'All stocks', 7)).toContain('for all stocks in the last 7 days: 2026-12-01, with 4 orders (tied with 1 other day)');
+    expect(busiestDayCaption(labels, [0, 0, 0], 'AAPL', 7)).toBe('No orders for AAPL in the last 7 days.');
+  });
+
+  it('gives the share of new customers among distinct buyers', () => {
+    expect(newCustomerCaption(1, 3, 'AAPL', 30)).toBe(
+      '33.3% of customers who bought AAPL in the last 30 days were new (1 of 3 buyers made their first-ever purchase of AAPL in this period).',
+    );
+    expect(newCustomerCaption(2, 4, 'All stocks', 30)).toContain('50% of buyers in the last 30 days were new');
+    expect(newCustomerCaption(0, 0, 'AAPL', 30)).toBe('No buy orders for AAPL in the last 30 days.');
+  });
+
+  it('gives the busiest hour as a UTC range, wrapping at midnight', () => {
+    const labels = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
+    const counts = labels.map((_, h) => (h === 23 ? 6 : 1));
+    expect(busiestHourCaption(labels, counts, 30)).toBe(
+      'Most active trading time across all markets in the last 30 days: 23:00–00:00 UTC, with 6 orders.',
+    );
   });
 });

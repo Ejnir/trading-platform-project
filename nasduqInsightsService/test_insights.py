@@ -113,13 +113,21 @@ class TestBuyerTypes:
         assert sum(body["newCustomers"]) == 1
         assert body["symbols"] == ["AAPL", "HSBA"]
 
+    def test_distinct_buyer_totals_count_each_buyer_once(self):
+        df = buys((days_ago(20), A, "AAPL"), (days_ago(3), A, "AAPL"), (days_ago(2), A, "AAPL"),
+                  (days_ago(3), B, "AAPL"), (days_ago(2), B, "AAPL"), (days_ago(2), B, "HSBA"))
+        body = insights.buyer_types_series(df, 7, "AAPL")
+        assert (body["buyers"], body["newBuyers"]) == (2, 1)
+        body = insights.buyer_types_series(df, 7, "")
+        assert (body["buyers"], body["newBuyers"]) == (3, 2)
+
     def test_every_day_in_the_window_has_an_entry(self):
         body = insights.buyer_types_series(buys((days_ago(1), A, "AAPL")), 7, "")
         assert len(body["labels"]) == 8
         assert body["labels"][-1] == pd.Timestamp.now(tz="UTC").date().isoformat()
 
     def test_empty_when_nothing_in_window(self):
-        empty = {"labels": [], "newCustomers": [], "returningCustomers": [], "symbols": []}
+        empty = {"labels": [], "newCustomers": [], "returningCustomers": [], "symbols": [], "buyers": 0, "newBuyers": 0}
         assert insights.buyer_types_series(buys(), 7, "") == empty
         assert insights.buyer_types_series(buys((days_ago(30), A, "AAPL")), 7, "") == empty
 

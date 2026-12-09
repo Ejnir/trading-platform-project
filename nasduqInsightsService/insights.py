@@ -105,7 +105,7 @@ def daily_volume(days: int = Query(30, ge=1, le=365), accountIds: str = Query(""
 
 
 def buyer_types_series(df: pd.DataFrame, days: int, symbol: str) -> dict:
-    empty = {"labels": [], "newCustomers": [], "returningCustomers": [], "symbols": []}
+    empty = {"labels": [], "newCustomers": [], "returningCustomers": [], "symbols": [], "buyers": 0, "newBuyers": 0}
     if df.empty:
         return empty
     df = df.assign(day=pd.to_datetime(df["trade_date"], utc=True).dt.tz_localize(None).dt.normalize())
@@ -119,6 +119,10 @@ def buyer_types_series(df: pd.DataFrame, days: int, symbol: str) -> dict:
     symbols = sorted(df["symbol"].unique().tolist())
     if symbol:
         df = df[df["symbol"] == symbol]
+    # Distinct buyers over the whole period; new ones made their first-ever purchase of the stock within it.
+    first_days = df.groupby(["account_id", "symbol"])["first_day"].first()
+    buyers = len(first_days)
+    new_buyers = int((first_days >= start).sum())
     # Each buyer counts once per stock per day, however many orders they placed.
     df = df.drop_duplicates(["day", "account_id", "symbol"])
     df = df.assign(is_new=df["day"] == df["first_day"])
@@ -130,6 +134,8 @@ def buyer_types_series(df: pd.DataFrame, days: int, symbol: str) -> dict:
         "newCustomers": grouped["newCustomers"].astype(int).tolist(),
         "returningCustomers": grouped["returningCustomers"].astype(int).tolist(),
         "symbols": symbols,
+        "buyers": buyers,
+        "newBuyers": new_buyers,
     }
 
 
