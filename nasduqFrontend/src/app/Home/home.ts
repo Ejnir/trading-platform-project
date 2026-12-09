@@ -269,9 +269,10 @@ export class Home implements OnDestroy {
       case 'FILLED':
         return 'text-bg-success';
       case 'REJECTED':
+        return 'text-bg-secondary';
       case 'USER_CANCELLED':
       case 'SYSTEM_CANCELLED':
-        return 'text-bg-secondary';
+        return 'badge-cancelled';
       default:
         return 'text-bg-warning';
     }

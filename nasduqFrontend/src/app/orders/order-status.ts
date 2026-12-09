@@ -38,6 +38,7 @@ const CANCELLABLE = new Set(['SUBMITTED', 'ACCEPTED', 'PARTIALLY_FILLED']);
 export const NOTIFIABLE = new Set(['FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED']);
 
 export const statusKind = (status: string): StatusKind => KINDS[status] ?? 'pending';
-export const statusLabel = (status: string): string => LABELS[statusKind(status)];
+export const statusLabel = (status: string): string =>
+  status === 'USER_CANCELLED' ? 'User Cancelled' : LABELS[statusKind(status)];
 export const statusDetailLabel = (status: string): string => DETAIL_LABELS[status] ?? status;
 export const isCancellable = (status: string): boolean => CANCELLABLE.has(status);
