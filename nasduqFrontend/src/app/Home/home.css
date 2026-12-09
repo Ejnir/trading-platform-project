@@ -43,6 +43,61 @@
   margin-bottom: 0.25rem;
 }
 
+.dashboard-widget {
+  position: relative;
+}
+
+@media (min-width: 992px) {
+  .dashboard-widget.widget-alone {
+    flex: 0 0 100%;
+    width: 100%;
+  }
+}
+
+.widget-draggable {
+  cursor: auto;
+}
+
+.widget-draggable .card {
+  border-style: dashed;
+  border-color: var(--bs-primary);
+}
+
+.widget-editing {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.widget-editing:active {
+  cursor: grabbing;
+}
+
+.widget-editing .card {
+  pointer-events: none;
+}
+
+.widget-drag-hint {
+  position: absolute;
+  z-index: 2;
+  top: 0.25rem;
+  right: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.25rem;
+  background: var(--bs-body-bg);
+  color: var(--bs-secondary-color);
+  font-size: 0.7rem;
+  pointer-events: none;
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
 /* The list is out of flow so the news card sets the height; rows that don't fit wrap into a clipped second column. */
 .market-list {
   position: relative;

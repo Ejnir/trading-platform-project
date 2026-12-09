@@ -1,5 +1,6 @@
 import { ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild, computed, effect, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe, NgClass } from '@angular/common';
+import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
 import { NgIcon, provideIcons } from '@ng-icons/core';
@@ -36,6 +37,8 @@ import { NewsArticle, NewsService } from '../news/news.service';
 Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Filler, Tooltip);
 
 type Range = 'week' | 'month' | 'year';
+type DashboardWidget = 'accountSummary' | 'performance' | 'holdings' | 'orders' | 'market' | 'news';
+type DashboardPreset = 'default' | 'performanceFirst' | 'marketAndOrdersFirst' | 'custom';
 
 interface HoldingDto {
   instrumentId: string;
@@ -103,12 +106,20 @@ interface CandlePoint {
 }
 
 const RANGE_DAYS: Record<Range, number> = { week: 7, month: 30, year: 366 };
+const DEFAULT_WIDGET_ORDER: DashboardWidget[] = ['accountSummary', 'performance', 'holdings', 'orders', 'market', 'news'];
+const DASHBOARD_PRESETS: Record<Exclude<DashboardPreset, 'custom'>, DashboardWidget[]> = {
+  default: DEFAULT_WIDGET_ORDER,
+  performanceFirst: ['performance', 'accountSummary', 'holdings', 'orders', 'market', 'news'],
+  marketAndOrdersFirst: ['market', 'orders', 'accountSummary', 'performance', 'holdings', 'news'],
+};
+const DASHBOARD_LAYOUT_KEY_PREFIX = 'nasduq.dashboard.layout.';
+const DASHBOARD_CUSTOM_KEY_PREFIX = 'nasduq.dashboard.custom.';
 const UP = '#368727';
 const DOWN = '#b5524a';
 const roundToCents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 @Component({
-  imports: [Breakdown, CurrencyPipe, DatePipe, DecimalPipe, NgClass, NgIcon, RouterLink, Footer],
+  imports: [Breakdown, CdkDrag, CdkDropList, CurrencyPipe, DatePipe, DecimalPipe, NgClass, NgIcon, RouterLink, Footer],
   standalone: true,
   selector: 'app-home',
   styleUrls: ['./home.css'],
@@ -164,6 +175,11 @@ export class Home implements OnDestroy {
   readonly firstPurchaseDay = signal<string | null>(null);
   readonly change = signal(0);
   readonly hasSeries = signal(false);
+  readonly rearrangeMode = signal(false);
+  readonly presetMenuOpen = signal(false);
+  readonly hasCustomPreset = signal(false);
+  readonly widgetOrder = signal<DashboardWidget[]>([...DEFAULT_WIDGET_ORDER]);
+  private layoutAccountId: string | null | undefined;
 
   // The profile only stores a username, so that is the display name.
   readonly displayName = computed(() => this.auth.currentUser() ?? 'Investor');
@@ -258,6 +274,35 @@ export class Home implements OnDestroy {
 
   selectRange(r: Range) {
     this.selectedRange.set(r);
+  }
+
+  toggleRearrangeMode(): void {
+    this.rearrangeMode.update((enabled) => !enabled);
+  }
+
+  dropWidget(event: CdkDragDrop<DashboardWidget[]>): void {
+    const order = [...this.widgetOrder()];
+    moveItemInArray(order, event.previousIndex, event.currentIndex);
+    this.widgetOrder.set(order);
+  }
+
+  isWidgetAlone(index: number): boolean {
+    const order = this.widgetOrder();
+    const widget = order[index];
+    if (!widget || widget === 'performance') {
+      return false;
+    }
+
+    let segmentStart = index;
+    while (segmentStart > 0 && order[segmentStart - 1] !== 'performance') {
+      segmentStart--;
+    }
+    let segmentEnd = index;
+    while (segmentEnd + 1 < order.length && order[segmentEnd + 1] !== 'performance') {
+      segmentEnd++;
+    }
+
+    return index === segmentEnd && (segmentEnd - segmentStart + 1) % 2 === 1;
   }
 
   absChange(q: MarketQuote) {

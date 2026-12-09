@@ -23,6 +23,23 @@ describe('Home', () => {
     expect(component).toBeTruthy();
   });
 
+  it('toggles widget arrange mode and reorders dashboard panels', () => {
+    expect(component.rearrangeMode()).toBe(false);
+    expect(component.isWidgetAlone(0)).toBe(true);
+    component.toggleRearrangeMode();
+    expect(component.rearrangeMode()).toBe(true);
+
+    component.dropWidget({ previousIndex: 0, currentIndex: 2 } as Parameters<Home['dropWidget']>[0]);
+
+    expect(component.widgetOrder()).toEqual([
+      'performance', 'holdings', 'accountSummary', 'orders', 'market', 'news',
+    ]);
+    expect(component.isWidgetAlone(2)).toBe(false);
+    expect(component.isWidgetAlone(5)).toBe(true);
+    component.toggleRearrangeMode();
+    expect(component.rearrangeMode()).toBe(false);
+  });
+
   it('keeps the selected date range and leaves values blank before the first filled purchase', () => {
     const day = (offset: number) => {
       const date = new Date();
