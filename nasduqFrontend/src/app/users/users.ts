@@ -1,6 +1,5 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
-import { Footer } from '../footer/footer';
 import { AuthService } from '../auth/auth.service';
 
 export interface ManagedUser {
@@ -14,7 +13,6 @@ export interface ManagedUser {
 }
 
 @Component({
-  imports: [Footer],
   selector: 'app-users',
   styleUrl: './users.css',
   templateUrl: './users.html',
