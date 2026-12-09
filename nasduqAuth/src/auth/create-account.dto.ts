@@ -7,6 +7,6 @@ export class CreateAccountDto {
   accountName!: string;
 
   @IsOptional()
-  @IsIn(['INVESTOR', 'ANALYST'])
-  role?: 'INVESTOR' | 'ANALYST';
+  @IsIn(['INVESTOR', 'ANALYST', 'TRADING_HEAD'])
+  role?: 'INVESTOR' | 'ANALYST' | 'TRADING_HEAD';
 }
