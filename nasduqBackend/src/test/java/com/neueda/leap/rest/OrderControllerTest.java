@@ -4,6 +4,7 @@ import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.entity.Investor;
 import com.neueda.leap.entity.Order;
 import com.neueda.leap.entity.OrderEvent;
+import com.neueda.leap.entity.TradingHead;
 import com.neueda.leap.enums.OrderStatus;
 import com.neueda.leap.enums.Side;
 import com.neueda.leap.service.AccountService;
@@ -64,6 +65,7 @@ class OrderControllerTest {
     void setUp() {
         account = new Investor();
         ReflectionTestUtils.setField(account, "accountId", accountId);
+        account.setAccountName("main");
 
         Instrument instrument = new Instrument();
         instrument.setInstrumentId(instrumentId);
@@ -79,6 +81,7 @@ class OrderControllerTest {
 
         when(currentUserProvider.getCurrentUserId()).thenReturn(user);
         when(accountService.getOwnedAccount(accountId, user)).thenReturn(account);
+        when(accountService.getOwnedAccount(accountId, user, Investor.class)).thenReturn(account);
     }
 
     @Test
@@ -93,13 +96,14 @@ class OrderControllerTest {
                 .andExpect(jsonPath("$[0].statusHistory[0].status").value("SUBMITTED"))
                 .andExpect(jsonPath("$[0].statusHistory[0].changedAt").exists())
                 .andExpect(jsonPath("$[0].instrumentSymbol").value("AAPL"))
+                .andExpect(jsonPath("$[0].accountName").value("main"))
                 .andExpect(jsonPath("$[0].price").value(10))
                 .andExpect(jsonPath("$[0].status").value("SUBMITTED"));
     }
 
     @Test
     void testGetOrdersForUnownedAccount() throws Exception {
-        when(accountService.getOwnedAccount(otherAccountId, user, Investor.class))
+        when(accountService.getOwnedAccount(otherAccountId, user))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
         mockMvc.perform(get("/accounts/" + otherAccountId + "/orders"))
@@ -108,11 +112,26 @@ class OrderControllerTest {
 
     @Test
     void testGetOrdersForNonInvestorAccount() throws Exception {
-        when(accountService.getOwnedAccount(accountId, user, Investor.class))
-                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
+        com.neueda.leap.entity.Analyst analyst = new com.neueda.leap.entity.Analyst();
+        when(accountService.getOwnedAccount(accountId, user)).thenReturn(analyst);
 
         mockMvc.perform(get("/accounts/" + accountId + "/orders"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void testTradingHeadGetsAllPendingOrdersReadOnly() throws Exception {
+        TradingHead head = new TradingHead();
+        ReflectionTestUtils.setField(head, "accountId", accountId);
+        when(accountService.getOwnedAccount(accountId, user)).thenReturn(head);
+        when(orderService.findAllOrdersNewestFirst()).thenReturn(Stream.of(order));
+        when(orderService.getUnitPrice(order.getInstrument())).thenReturn(new BigDecimal("10"));
+        when(historyService.historyByOrder(any())).thenReturn(java.util.Map.of());
+
+        mockMvc.perform(get("/accounts/" + accountId + "/orders"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].accountName").value("main"))
+                .andExpect(jsonPath("$[0].status").value("SUBMITTED"));
     }
 
     @Test
@@ -177,5 +196,19 @@ class OrderControllerTest {
 
         mockMvc.perform(delete("/accounts/" + accountId + "/orders/" + orderId))
                 .andExpect(status().isConflict());
+    }
+
+    @Test
+    void testTradingHeadCannotPlaceOrCancelOrders() throws Exception {
+        when(accountService.getOwnedAccount(accountId, user, Investor.class))
+                .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
+
+        mockMvc.perform(post("/accounts/" + accountId + "/orders")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"instrumentId\":\"" + instrumentId + "\",\"side\":\"BUY\",\"quantity\":5}"))
+                .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/accounts/" + accountId + "/orders/" + orderId))
+                .andExpect(status().isForbidden());
     }
 }

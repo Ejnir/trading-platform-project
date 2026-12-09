@@ -2,6 +2,7 @@ package com.neueda.leap.rest;
 
 import com.neueda.leap.enums.Currency;
 import com.neueda.leap.entity.Investor;
+import com.neueda.leap.entity.TradingHead;
 import com.neueda.leap.entity.User;
 import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
@@ -117,16 +118,33 @@ class AccountControllerTest {
     }
 
     @Test
-    void testAddAnalystAccountIsForbidden() throws Exception {
+    void testAddAnalystAccount() throws Exception {
+        com.neueda.leap.entity.Analyst analyst = new com.neueda.leap.entity.Analyst();
+        ReflectionTestUtils.setField(analyst, "accountId", accountId);
+        analyst.setAccountName("research");
+        analyst.setUser(new User(user, "username", "pw", "email"));
+        when(accountService.addAccount(any(com.neueda.leap.entity.Analyst.class), eq(user))).thenReturn(analyst);
+
         mockMvc.perform(post("/accounts")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"accountName\":\"research\",\"role\":\"ANALYST\"}"))
-                .andExpect(status().isForbidden());
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ANALYST"));
+    }
 
-            mockMvc.perform(post("/accounts")
-                    .contentType(MediaType.APPLICATION_JSON)
-                    .content("{\"accountName\":\"trading\",\"role\":\"TRADING_HEAD\"}"))
-                .andExpect(status().isForbidden());
+    @Test
+    void testAddTradingHeadAccount() throws Exception {
+        TradingHead head = new TradingHead();
+        ReflectionTestUtils.setField(head, "accountId", accountId);
+        head.setAccountName("trading");
+        head.setUser(new User(user, "username", "pw", "email"));
+        when(accountService.addAccount(any(TradingHead.class), eq(user))).thenReturn(head);
+
+        mockMvc.perform(post("/accounts")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"accountName\":\"trading\",\"role\":\"TRADING_HEAD\"}"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("TRADING_HEAD"));
     }
 
     @Test

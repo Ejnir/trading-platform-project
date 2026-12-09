@@ -8,18 +8,13 @@ import com.neueda.leap.entity.Analyst;
 import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.Investor;
 import com.neueda.leap.entity.TradingHead;
-import com.neueda.leap.entity.User;
 import com.neueda.leap.enums.AccountType;
-import com.neueda.leap.repo.AccountRepo;
-import com.neueda.leap.repo.UserRepo;
 import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrencyConversionService;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.OrderService;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
-import org.springframework.http.HttpStatus;
-import org.springframework.web.server.ResponseStatusException;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -74,9 +69,10 @@ public class AccountController {
     }
 
     private Account createAccount(AccountType role) {
-        if (role != AccountType.INVESTOR) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Only investor accounts may be self-created.");
-        }
-        return new Investor();
+        return switch (role) {
+            case INVESTOR -> new Investor();
+            case ANALYST -> new Analyst();
+            case TRADING_HEAD -> new TradingHead();
+        };
     }
 }

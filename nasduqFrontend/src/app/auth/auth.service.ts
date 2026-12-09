@@ -220,7 +220,7 @@ export class AuthService {
     );
   }
 
-  createAccount(accountName: string, role: 'INVESTOR' | 'ANALYST'): Observable<UserAccount> {
+  createAccount(accountName: string, role: 'INVESTOR' | 'ANALYST' | 'TRADING_HEAD'): Observable<UserAccount> {
     return this.http.post<UserAccount>('/auth/accounts', { accountName, role }).pipe(
       tap((account) => {
         this.accounts.update((list) => sortByName([...list, account]));
