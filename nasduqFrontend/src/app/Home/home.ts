@@ -1,4 +1,5 @@
-import { ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, DestroyRef, ElementRef, HostListener, OnDestroy, ViewChild, computed, effect, inject, signal } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { CurrencyPipe, DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { CdkDrag, CdkDragDrop, CdkDropList, moveItemInArray } from '@angular/cdk/drag-drop';
 import { HttpClient } from '@angular/common/http';
@@ -31,6 +32,7 @@ import {
 import { catchError, forkJoin, map, of, timeout } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { Breakdown } from '../breakdown/breakdown';
+import { DashboardLayoutService } from '../dashboard-layout.service';
 import { Footer } from '../footer/footer';
 import { NewsArticle, NewsService } from '../news/news.service';
 
@@ -144,11 +146,14 @@ const roundToCents = (value: number) => Math.round((value + Number.EPSILON) * 10
 export class Home implements OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
+  private readonly dashboardLayout = inject(DashboardLayoutService);
+  private readonly destroyRef = inject(DestroyRef);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly newsService = inject(NewsService);
   private readonly candleCache = new Map<string, CandlePoint[]>();
   private chart: Chart | null = null;
   private canvas?: ElementRef<HTMLCanvasElement>;
+  private presetPicker?: ElementRef<HTMLDivElement>;
   private chartSeq = 0;
 
   readonly ranges: { key: Range; label: string }[] = [
@@ -183,6 +188,7 @@ export class Home implements OnDestroy {
 
   // The profile only stores a username, so that is the display name.
   readonly displayName = computed(() => this.auth.currentUser() ?? 'Investor');
+  readonly hasSelectedAccount = computed(() => this.auth.selectedAccountId() !== null);
   private toDefault(amount: number, currency = this.defaultCurrency()): number {
     const rate = currency === this.defaultCurrency() ? 1 : (this.rates()?.[currency] ?? 0);
     return amount * rate;
@@ -214,6 +220,11 @@ export class Home implements OnDestroy {
   }
   readonly totalValue = computed(() => roundToCents(this.cash() + this.holdingsValue()));
 
+  @ViewChild('presetPicker')
+  set presetPickerElement(ref: ElementRef<HTMLDivElement> | undefined) {
+    this.presetPicker = ref;
+  }
+
   @ViewChild('chartCanvas')
   set chartCanvas(ref: ElementRef<HTMLCanvasElement> | undefined) {
     if (ref === this.canvas) {
@@ -228,6 +239,14 @@ export class Home implements OnDestroy {
   }
 
   constructor() {
+    this.dashboardLayout.finishEditing$
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe(() => {
+        if (this.rearrangeMode()) {
+          this.toggleRearrangeMode();
+        }
+      });
+
     this.auth.getSettings().subscribe({
       next: (settings) => this.useDefaultCurrency(settings.defaultCurrency || 'USD'),
       error: () => this.useDefaultCurrency('USD'),
@@ -235,6 +254,7 @@ export class Home implements OnDestroy {
 
     effect(() => {
       const accountId = this.auth.selectedAccountId();
+      this.syncDashboardLayout(accountId);
       if (accountId) {
         this.loadAccountData(accountId);
       } else {
@@ -277,7 +297,47 @@ export class Home implements OnDestroy {
   }
 
   toggleRearrangeMode(): void {
+    if (this.rearrangeMode()) {
+      this.saveLayout(this.auth.selectedAccountId(), this.widgetOrder());
+    }
     this.rearrangeMode.update((enabled) => !enabled);
+    this.presetMenuOpen.set(false);
+  }
+
+  togglePresetMenu(): void {
+    this.presetMenuOpen.update((open) => !open);
+  }
+
+  @HostListener('document:click', ['$event'])
+  closePresetMenuOnOutsideClick(event: MouseEvent): void {
+    const target = event.target;
+    if (this.presetMenuOpen() && target instanceof Node && !this.presetPicker?.nativeElement.contains(target)) {
+      this.presetMenuOpen.set(false);
+    }
+  }
+
+  applyPreset(preset: DashboardPreset): void {
+    const accountId = this.auth.selectedAccountId();
+    if (preset === 'custom') {
+      const customOrder = accountId ? this.readStoredOrder(this.customPresetKey(accountId)) : null;
+      if (!customOrder) {
+        return;
+      }
+      this.widgetOrder.set(customOrder);
+    } else {
+      this.widgetOrder.set([...DASHBOARD_PRESETS[preset]]);
+    }
+    this.presetMenuOpen.set(false);
+  }
+
+  saveCustomPreset(): void {
+    const accountId = this.auth.selectedAccountId();
+    if (!accountId) {
+      return;
+    }
+    this.writeStoredOrder(this.customPresetKey(accountId), this.widgetOrder());
+    this.hasCustomPreset.set(this.readStoredOrder(this.customPresetKey(accountId)) !== null);
+    this.presetMenuOpen.set(false);
   }
 
   dropWidget(event: CdkDragDrop<DashboardWidget[]>): void {
@@ -303,6 +363,62 @@ export class Home implements OnDestroy {
     }
 
     return index === segmentEnd && (segmentEnd - segmentStart + 1) % 2 === 1;
+  }
+
+  private syncDashboardLayout(accountId: string | null): void {
+    if (this.layoutAccountId === accountId) {
+      return;
+    }
+    if (this.layoutAccountId && this.rearrangeMode()) {
+      this.saveLayout(this.layoutAccountId, this.widgetOrder());
+    }
+    this.layoutAccountId = accountId;
+    this.widgetOrder.set(accountId
+      ? this.readStoredOrder(this.layoutKey(accountId)) ?? [...DEFAULT_WIDGET_ORDER]
+      : [...DEFAULT_WIDGET_ORDER]);
+    this.hasCustomPreset.set(accountId !== null && this.readStoredOrder(this.customPresetKey(accountId)) !== null);
+    this.presetMenuOpen.set(false);
+  }
+
+  private saveLayout(accountId: string | null, order: DashboardWidget[]): void {
+    if (accountId) {
+      this.writeStoredOrder(this.layoutKey(accountId), order);
+    }
+  }
+
+  private normalizeWidgetOrder(value: unknown): DashboardWidget[] | null {
+    if (!Array.isArray(value)) {
+      return null;
+    }
+    const valid = new Set<DashboardWidget>(DEFAULT_WIDGET_ORDER);
+    const order = value.filter((item): item is DashboardWidget => valid.has(item));
+    const unique = [...new Set(order)];
+    return [...unique, ...DEFAULT_WIDGET_ORDER.filter((widget) => !unique.includes(widget))];
+  }
+
+  private readStoredOrder(key: string): DashboardWidget[] | null {
+    try {
+      const stored = globalThis.localStorage?.getItem(key);
+      return stored === null || stored === undefined ? null : this.normalizeWidgetOrder(JSON.parse(stored));
+    } catch {
+      return null;
+    }
+  }
+
+  private writeStoredOrder(key: string, order: DashboardWidget[]): void {
+    try {
+      globalThis.localStorage?.setItem(key, JSON.stringify(order));
+    } catch {
+      // The in-memory layout still works when browser storage is unavailable.
+    }
+  }
+
+  private layoutKey(accountId: string): string {
+    return `${DASHBOARD_LAYOUT_KEY_PREFIX}${encodeURIComponent(accountId)}`;
+  }
+
+  private customPresetKey(accountId: string): string {
+    return `${DASHBOARD_CUSTOM_KEY_PREFIX}${encodeURIComponent(accountId)}`;
   }
 
   absChange(q: MarketQuote) {

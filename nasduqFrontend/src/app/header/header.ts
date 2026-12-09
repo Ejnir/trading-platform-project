@@ -20,6 +20,7 @@ import {
 
 import { PAGE_ROLES, canAccess } from '../auth/access';
 import { AuthService } from '../auth/auth.service';
+import { DashboardLayoutService } from '../dashboard-layout.service';
 
 @Component({
   imports: [NgIcon, RouterLink, NgbDropdown, NgbDropdownToggle, NgbDropdownMenu, NgbDropdownItem],
@@ -48,6 +49,7 @@ import { AuthService } from '../auth/auth.service';
 export class Header {
   private offcanvas = inject(NgbOffcanvas);
   private router = inject(Router);
+  private readonly dashboardLayout = inject(DashboardLayoutService);
   readonly auth = inject(AuthService);
 
   get selectedAccount() {
@@ -89,6 +91,7 @@ export class Header {
   ];
 
   openMenu(content: TemplateRef<unknown>, position: 'start' | 'end' = 'start') {
+    this.dashboardLayout.finishEditing();
     this.offcanvas.open(content, {
       position,
       ariaLabelledBy: position === 'start' ? 'leftMenuTitle' : 'rightMenuTitle',

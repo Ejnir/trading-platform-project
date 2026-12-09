@@ -43,6 +43,27 @@
   margin-bottom: 0.25rem;
 }
 
+.preset-menu {
+  right: 0;
+  left: auto;
+  z-index: 1050;
+  width: min(17rem, calc(100vw - 1rem));
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+
+.preset-menu .dropdown-item {
+  white-space: normal;
+}
+
+@media (max-width: 575.98px) {
+  .preset-menu {
+    right: auto;
+    left: 0;
+  }
+}
+
 .dashboard-widget {
   position: relative;
 }

@@ -24,6 +24,7 @@ describe('Header', () => {
   it('should create', () => {
     expect(component).toBeTruthy();
   });
+
 });
 
 describe('Header menu by account role', () => {

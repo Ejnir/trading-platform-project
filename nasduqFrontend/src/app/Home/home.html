@@ -5,6 +5,24 @@
       <p class="text-body-secondary small mb-0">Here is an overview of your investments.</p>
     </div>
     <div class="d-flex align-items-center gap-2">
+      @if (rearrangeMode()) {
+        <div #presetPicker class="preset-picker position-relative">
+          <button type="button" class="btn btn-outline-secondary btn-sm" [attr.aria-expanded]="presetMenuOpen()"
+            aria-haspopup="true" (click)="togglePresetMenu()">Presets</button>
+          @if (presetMenuOpen()) {
+            <div class="dropdown-menu show preset-menu">
+              <button type="button" class="dropdown-item" (click)="applyPreset('default')">Default layout</button>
+              <button type="button" class="dropdown-item" (click)="applyPreset('performanceFirst')">Performance first</button>
+              <button type="button" class="dropdown-item" (click)="applyPreset('marketAndOrdersFirst')">Market and orders first</button>
+              <div class="dropdown-divider"></div>
+              <button type="button" class="dropdown-item" [disabled]="!hasCustomPreset()"
+                (click)="applyPreset('custom')">Load custom layout</button>
+              <button type="button" class="dropdown-item" [disabled]="!hasSelectedAccount()"
+                (click)="saveCustomPreset()">Save current as custom</button>
+            </div>
+          }
+        </div>
+      }
       <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
         [class.active]="rearrangeMode()" [attr.aria-pressed]="rearrangeMode()"
         (click)="toggleRearrangeMode()">
