@@ -100,6 +100,7 @@ describe('OrderList', () => {
     };
     const filledEvent = {
       eventId: 'e1',
+      instrumentId: 'instrument-msft',
       instrumentSymbol: 'MSFT',
       tradeDate: '2026-01-01T00:00:00Z',
       settlementDate: '2026-01-01T00:00:30Z',
@@ -185,7 +186,7 @@ describe('OrderList', () => {
       load([], [filledEvent]);
 
       const link = (fixture.nativeElement as HTMLElement).querySelector<HTMLAnchorElement>('td[data-label="Action"] a');
-      expect(link?.getAttribute('href')).toBe('/holdings');
+      expect(link?.getAttribute('href')).toBe('/holdings?instrumentId=instrument-msft');
       expect(link?.textContent).toContain('Holdings');
     });
 

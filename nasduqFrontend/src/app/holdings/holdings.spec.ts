@@ -1,7 +1,8 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, ParamMap, convertToParamMap, provideRouter } from '@angular/router';
+import { BehaviorSubject } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { Holdings } from './holdings';
 
@@ -9,6 +10,7 @@ describe('Holdings', () => {
   let component: Holdings;
   let fixture: ComponentFixture<Holdings>;
   let httpTesting: HttpTestingController;
+  let queryParamMap: BehaviorSubject<ParamMap>;
   const accountId = 'c0a80123-4567-489a-8abc-1234567890ab';
   const aaplId = 'd0a80123-4567-489a-8abc-1234567890ab';
   const marketId = 'a0a80123-4567-489a-8abc-1234567890ab';
@@ -18,9 +20,15 @@ describe('Holdings', () => {
     (fixture.nativeElement.querySelector(selector) as HTMLElement).textContent!.replace(/\s+/g, ' ').trim();
 
   beforeEach(async () => {
+    queryParamMap = new BehaviorSubject(convertToParamMap({}));
     await TestBed.configureTestingModule({
       imports: [Holdings],
-      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+      providers: [
+        provideHttpClient(),
+        provideHttpClientTesting(),
+        provideRouter([]),
+        { provide: ActivatedRoute, useValue: { queryParamMap: queryParamMap.asObservable() } },
+      ],
     }).compileComponents();
 
     httpTesting = TestBed.inject(HttpTestingController);
@@ -82,5 +90,19 @@ describe('Holdings', () => {
     const links = fixture.nativeElement.querySelectorAll('tbody tr:first-child a') as NodeListOf<HTMLAnchorElement>;
     expect(links[0].getAttribute('href')).toContain(`/orders/new?instrumentId=${aaplId}&marketId=${marketId}&side=BUY`);
     expect(links[1].getAttribute('href')).toContain(`instrumentId=${aaplId}&marketId=${marketId}&side=SELL`);
+  });
+
+  it('selects only the requested event instrument for the chart', () => {
+    queryParamMap.next(convertToParamMap({ instrumentId: msftId }));
+
+    expect(component.selectedIds).toEqual([msftId]);
+    expect(component.chartSeries.map((series) => series.instrumentId)).toEqual([msftId]);
+
+    httpTesting.expectOne((request) => request.url === '/order-events' && request.params.get('accountId') === accountId).flush([
+      { instrumentId: aaplId, tradeDate: '2026-01-01T00:00:00Z', status: 'FILLED', amount: 100, side: 'BUY', quantity: 1 },
+    ]);
+
+    expect(component.selectedIds).toEqual([msftId]);
+    expect(component.chartSeries.map((series) => series.instrumentId)).toEqual([msftId]);
   });
 });

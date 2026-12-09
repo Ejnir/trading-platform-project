@@ -34,6 +34,7 @@ interface OrderRow {
 interface OrderEventRow {
   eventId: string;
   accountId?: string | null;
+  instrumentId: string;
   instrumentSymbol: string;
   tradeDate: string;
   settlementDate: string | null;

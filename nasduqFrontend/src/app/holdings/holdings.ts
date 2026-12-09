@@ -2,7 +2,7 @@ import { CurrencyPipe, DatePipe, DecimalPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { RouterLink } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { catchError, forkJoin, map, of, switchMap, timeout } from 'rxjs';
 import { AuthService, UserAccount } from '../auth/auth.service';
 import { Breakdown } from '../breakdown/breakdown';
@@ -68,7 +68,9 @@ export class Holdings implements OnInit {
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
+  private readonly route = inject(ActivatedRoute);
   private requestSeq = 0;
+  private requestedInstrumentId: string | null = null;
 
   fills: OrderEventRow[] = [];
   buys: OrderEventRow[] = [];
@@ -201,6 +203,14 @@ export class Holdings implements OnInit {
   }
 
   ngOnInit(): void {
+    this.route.queryParamMap.subscribe((params) => {
+      this.requestedInstrumentId = params.get('instrumentId');
+      if (this.loaded) {
+        this.applyRequestedInstrument();
+        this.updateChartSeries();
+        this.cdr.markForCheck();
+      }
+    });
     this.auth.getSettings().subscribe({
       next: (settings) => {
         this.defaultCurrency = settings.defaultCurrency || 'USD';
@@ -267,7 +277,7 @@ export class Holdings implements OnInit {
           .filter((e) => e.side === 'BUY')
           .sort((a, b) => b.tradeDate.localeCompare(a.tradeDate));
         const latest = this.buys.find((e) => this.rows.some((r) => r.instrumentId === e.instrumentId));
-        if (latest && this.selectedIds.length === 1 && this.selectedIds[0] !== latest.instrumentId) {
+        if (!this.requestedInstrumentId && latest && this.selectedIds.length === 1 && this.selectedIds[0] !== latest.instrumentId) {
           this.selectedIds = [latest.instrumentId];
         }
         this.updateChartSeries();
@@ -286,6 +296,14 @@ export class Holdings implements OnInit {
       latestPrice: row.price,
       trades: this.fills.filter((e) => e.instrumentId === row.instrumentId),
     }));
+  }
+
+  private applyRequestedInstrument(): void {
+    if (this.requestedInstrumentId !== null) {
+      this.selectedIds = this.rows.some((row) => row.instrumentId === this.requestedInstrumentId)
+        ? [this.requestedInstrumentId]
+        : [];
+    }
   }
 
   private summarize(rows: HoldingRow[]): CurrencyTotal[] {
@@ -359,6 +377,7 @@ export class Holdings implements OnInit {
           this.loaded = true;
           this.loading = false;
           this.selectedIds = rows.length ? [rows[0].instrumentId] : [];
+          this.applyRequestedInstrument();
           this.updateChartSeries();
           if (rows.length) {
             this.loadBuys(accountId, seq);

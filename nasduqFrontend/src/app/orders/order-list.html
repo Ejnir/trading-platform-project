@@ -277,7 +277,7 @@
 										} @else {
 											<td role="cell" data-label="Action" class="text-end">
 												<!-- TODO: open holdings with this instrument's holding selected, and add a test for that selection. -->
-												<a class="btn btn-sm btn-outline-primary" routerLink="/holdings" [attr.aria-label]="'View ' + event.instrumentSymbol + ' in holdings'">Holdings</a>
+												<a class="btn btn-sm btn-outline-primary" routerLink="/holdings" [queryParams]="{ instrumentId: event.instrumentId }" [attr.aria-label]="'View ' + event.instrumentSymbol + ' in holdings'">Holdings</a>
 											</td>
 										}
 									</tr>
