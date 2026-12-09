@@ -33,12 +33,18 @@ services:
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
       PGHOST: db
       PGPORT: 5432
+      SEED_DATABASE: ${SEED_DATABASE:-false}
     volumes:
       - ./db/migrations:/migrations:ro
+      - ./db/seed.sql:/seed.sql:ro
     command: >-
       sh -c 'for f in /migrations/*.sql; do
         psql --set=ON_ERROR_STOP=1 --username "$${POSTGRES_USER}" --dbname "$${POSTGRES_DB}" -f "$$f" || exit $$?;
-      done && sh /docker-entrypoint-initdb.d/20-init-app-role.sh'
+      done &&
+      if [ "$${SEED_DATABASE}" = "true" ]; then
+        psql --set=ON_ERROR_STOP=1 --username "$${POSTGRES_USER}" --dbname "$${POSTGRES_DB}" -f /seed.sql || exit $$?;
+      fi &&
+      sh /docker-entrypoint-initdb.d/20-init-app-role.sh'
     networks:
       - rmrf-net
     depends_on:

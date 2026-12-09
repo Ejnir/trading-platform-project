@@ -1,7 +1,7 @@
 import { Routes } from '@angular/router';
 import { Home } from './Home/home';
 import { PAGE_ROLES } from './auth/access';
-import { authGuard, guestGuard, hasAccountGuard, roleGuard } from './auth/auth.guard';
+import { adminRestrictGuard, authGuard, guestGuard, hasAccountGuard, nonAdminGuard, roleGuard } from './auth/auth.guard';
 
 const protectedRoutes: Routes = [
     {
@@ -53,6 +53,11 @@ const protectedRoutes: Routes = [
         loadComponent: () => import('./news/news').then((m) => m.News)
     },
     {
+        path: "users",
+        canActivate: [roleGuard(PAGE_ROLES.users)],
+        loadComponent: () => import('./users/users').then((m) => m.Users)
+    },
+    {
         path: "profile",
         loadComponent: () => import('./profile/profile').then((m) => m.Profile)
     },
@@ -83,12 +88,13 @@ export const routes: Routes = [
     },
     {
         path: "create-account",
-        canActivate: [authGuard],
+        canActivate: [authGuard, nonAdminGuard],
         loadComponent: () => import('./auth/create-account/create-account').then((m) => m.CreateAccount)
     },
     {
         path: "",
         canActivate: [authGuard, hasAccountGuard],
+        canActivateChild: [adminRestrictGuard],
         children: protectedRoutes
     },
 ];

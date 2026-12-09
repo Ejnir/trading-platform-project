@@ -6,6 +6,7 @@ export const users = pgTable('users', {
   email: varchar('email').notNull(),
   passwordHash: varchar('hashed_password').notNull(),
   sessionVersion: integer('session_version').notNull().default(0),
+  role: varchar('role').notNull().default('USER'),
 });
 
 export const userSettings = pgTable('user_settings', {

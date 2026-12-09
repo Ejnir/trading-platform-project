@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   HttpException,
+  NotFoundException,
   Inject,
   Injectable,
   Logger,
@@ -65,6 +66,7 @@ export class LoginService {
 
   async getProfile(username: string) {
     try {
+      await this.assertNotAdmin(username);
       const [user] = await this.db
         .select({ username: users.username, email: users.email })
         .from(users)
@@ -80,6 +82,7 @@ export class LoginService {
 
   async updateProfile(currentUsername: string, { username, email, currentPassword }: UpdateProfileDto) {
     try {
+      await this.assertNotAdmin(currentUsername);
       const [user] = await this.db
         .select({ userId: users.userId, passwordHash: users.passwordHash })
         .from(users)
@@ -179,12 +182,133 @@ export class LoginService {
     return user.userId;
   }
 
+  // Admins don't create accounts themselves; one is made for them the first time they log in.
+  private async ensureAdminAccount(username: string): Promise<void> {
+    try {
+      const [user] = await this.db.select({ userId: users.userId }).from(users).where(eq(users.username, username));
+      if (!user) {
+        return;
+      }
+      const existing = await this.db
+        .select({ accountId: accounts.accountId })
+        .from(accounts)
+        .where(and(eq(accounts.userId, user.userId), eq(accounts.role, 'ADMIN')));
+      if (existing.length === 0) {
+        await this.db.insert(accounts).values({
+          accountId: randomUUID(),
+          userId: user.userId,
+          accountName: 'Admin',
+          role: 'ADMIN',
+          status: 'ACTIVE',
+          cashBalance: '0',
+        });
+      }
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  private async assertAdmin(username: string): Promise<{ userId: string }> {
+    const [user] = await this.db
+      .select({ userId: users.userId, role: users.role })
+      .from(users)
+      .where(eq(users.username, username));
+    if (!user) {
+      throw new UnauthorizedException('Invalid or expired access token.');
+    }
+    if (user.role !== 'ADMIN') {
+      throw new ForbiddenException('Admin access is required.');
+    }
+    return user;
+  }
+
+  async listUsers(adminUsername: string) {
+    try {
+      await this.assertAdmin(adminUsername);
+      const rows = await this.db
+        .select({
+          userId: users.userId,
+          username: users.username,
+          email: users.email,
+          role: users.role,
+          accountRole: accounts.role,
+          accountStatus: accounts.status,
+        })
+        .from(users)
+        .leftJoin(accounts, eq(accounts.userId, users.userId))
+        .orderBy(users.username);
+      const byUser = new Map<string, {
+        userId: string; username: string; email: string; role: string;
+        accountCount: number; accountTypes: string[]; hasActiveAccount: boolean;
+      }>();
+      for (const row of rows) {
+        const entry = byUser.get(row.userId) ?? {
+          userId: row.userId, username: row.username, email: row.email, role: row.role,
+          accountCount: 0, accountTypes: [], hasActiveAccount: false,
+        };
+        if (row.accountRole) {
+          entry.accountCount += 1;
+          if (!entry.accountTypes.includes(row.accountRole)) {
+            entry.accountTypes.push(row.accountRole);
+          }
+          entry.hasActiveAccount ||= row.accountStatus === 'ACTIVE';
+        }
+        byUser.set(row.userId, entry);
+      }
+      return [...byUser.values()];
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  // Removes the user and everything hanging off their accounts; admins can't be deleted, including by themselves.
+  async deleteUser(adminUsername: string, userId: string): Promise<void> {
+    try {
+      await this.assertAdmin(adminUsername);
+      const [target] = await this.db
+        .select({ userId: users.userId, role: users.role })
+        .from(users)
+        .where(eq(users.userId, userId));
+      if (!target) {
+        throw new NotFoundException('User not found.');
+      }
+      if (target.role === 'ADMIN') {
+        throw new ForbiddenException('Admin users cannot be deleted.');
+      }
+      await this.db.transaction(async (tx) => {
+        const owned = sql`(SELECT account_id FROM accounts WHERE user_id = ${userId})`;
+        await tx.execute(sql`DELETE FROM order_status_history WHERE order_id IN
+          (SELECT order_id FROM orders WHERE account_id IN ${owned}
+           UNION SELECT order_id FROM order_events WHERE account_id IN ${owned} AND order_id IS NOT NULL)`);
+        await tx.execute(sql`DELETE FROM cash_movements WHERE account_id IN ${owned}`);
+        await tx.execute(sql`DELETE FROM orders WHERE account_id IN ${owned}`);
+        await tx.execute(sql`DELETE FROM order_events WHERE account_id IN ${owned}`);
+        await tx.execute(sql`DELETE FROM holdings WHERE account_id IN ${owned}`);
+        await tx.execute(sql`DELETE FROM account_balances WHERE account_id IN ${owned}`);
+        await tx.execute(sql`DELETE FROM accounts WHERE user_id = ${userId}`);
+        await tx.execute(sql`DELETE FROM user_settings WHERE user_id = ${userId}`);
+        await tx.execute(sql`DELETE FROM users WHERE user_id = ${userId}`);
+      });
+      this.logger.log(`User deleted by admin ${this.safe(adminUsername)} userId=${this.safe(userId)}`);
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  private async assertNotAdmin(username: string): Promise<void> {
+    const [user] = await this.db.select({ role: users.role }).from(users).where(eq(users.username, username));
+    if (user?.role === 'ADMIN') {
+      throw new ForbiddenException('Admin users cannot use this feature.');
+    }
+  }
+
   async createAccount(
     username: string,
     accountName: string,
     role: 'INVESTOR' | 'ANALYST' | 'TRADING_HEAD' = 'INVESTOR',
   ) {
     try {
+      await this.assertNotAdmin(username);
       const [user] = await this.db.select({ userId: users.userId }).from(users).where(eq(users.username, username));
       if (!user) {
         throw new UnauthorizedException('Invalid or expired access token.');
@@ -235,10 +359,10 @@ export class LoginService {
       throw err;
     }
 
-    let user: { username: string; passwordHash: string } | undefined;
+    let user: { username: string; passwordHash: string; role: string } | undefined;
     try {
       [user] = await this.db
-        .select({ username: users.username, passwordHash: users.passwordHash, sessionVersion: users.sessionVersion })
+        .select({ username: users.username, passwordHash: users.passwordHash, sessionVersion: users.sessionVersion, role: users.role })
         .from(users)
         .where(or(eq(users.username, username), eq(users.email, username)));
     } catch (err) {
@@ -264,6 +388,9 @@ export class LoginService {
 
     await this.attempts.recordSuccess(ip, username);
     this.logger.log(`Login succeeded ${who}`);
+    if (user.role === 'ADMIN') {
+      await this.ensureAdminAccount(user.username);
+    }
     return this.issueToken(user.username);
   }
 

@@ -2,6 +2,8 @@ package com.neueda.leap.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
@@ -15,6 +17,7 @@ import lombok.Setter;
 
 import java.util.List;
 import java.util.UUID;
+import com.neueda.leap.enums.UserRole;
 
 @Entity
 @Getter
@@ -47,10 +50,15 @@ public class User {
     @OneToMany(mappedBy = "user")
     private List<Account> accounts;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private UserRole role;
+
     public User(UUID userId, String username, String hashedPassword, String email) {
         this.userId = userId;
         this.username = username;
         this.hashedPassword = hashedPassword;
         this.email = email;
+        this.role = UserRole.USER;
     }
 }
