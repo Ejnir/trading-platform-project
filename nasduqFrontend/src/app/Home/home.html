@@ -14,21 +14,21 @@
       <div class="card stat"><div class="card-body d-flex align-items-center gap-3">
         <span class="stat-icon bg-primary-subtle text-primary"><ng-icon name="bootstrapBank" size="1.2em" color="currentColor"></ng-icon></span>
         <div><div class="text-body-secondary small">Total Account Value</div>
-          <div class="fs-5 fw-semibold">{{ totalValue() | currency: 'USD':'symbol':'1.2-2' }}</div></div>
+          <app-breakdown [lines]="totalLines()" heading="Account value by currency"><div class="fs-5 fw-semibold">{{ totalValue() | currency: defaultCurrency() }}</div></app-breakdown></div>
       </div></div>
     </div>
     <div class="col-12 col-md-4">
       <div class="card stat"><div class="card-body d-flex align-items-center gap-3">
         <span class="stat-icon bg-success-subtle text-success"><ng-icon name="bootstrapCashStack" size="1.2em" color="currentColor"></ng-icon></span>
         <div><div class="text-body-secondary small">Available Cash</div>
-          <div class="fs-5 fw-semibold">{{ cash() | currency: 'USD':'symbol':'1.2-2' }}</div></div>
+          <app-breakdown [lines]="cashLines()" heading="Cash by currency"><div class="fs-5 fw-semibold">{{ cash() | currency: defaultCurrency() }}</div></app-breakdown></div>
       </div></div>
     </div>
     <div class="col-12 col-md-4">
       <div class="card stat"><div class="card-body d-flex align-items-center gap-3">
         <span class="stat-icon bg-warning-subtle text-warning"><ng-icon name="bootstrapPieChart" size="1.2em" color="currentColor"></ng-icon></span>
         <div><div class="text-body-secondary small">Holdings Value</div>
-          <div class="fs-5 fw-semibold">{{ holdingsValue() | currency: 'USD':'symbol':'1.2-2' }}</div></div>
+          <app-breakdown [lines]="holdingsLines()" heading="Holdings by currency"><div class="fs-5 fw-semibold">{{ holdingsValue() | currency: defaultCurrency() }}</div></app-breakdown></div>
       </div></div>
     </div>
   </div>
@@ -52,7 +52,7 @@
         </div>
       </div>
 
-      <div class="chart-total fw-semibold small">Total: {{ totalValue() | currency: 'USD':'symbol':'1.2-2' }}</div>
+      <div class="chart-total fw-semibold small">Total: {{ totalValue() | currency: defaultCurrency() }}</div>
       @if (cashHistoryIncomplete()) {
         <p class="small text-warning-emphasis mb-1">Some older cash movements have no date, so historical cash values may be incomplete.</p>
       }
@@ -80,7 +80,7 @@
           <tbody>
             @for (h of holdings().slice(0, 5); track h.instrumentId) {
               <tr><td class="fw-semibold">{{ h.symbol }}@if (h.exchangeName) { <span class="ms-1 text-body-secondary fw-normal">({{ h.exchangeName }})</span> }</td><td class="text-end">{{ h.quantity }}</td>
-                <td class="text-end">{{ h.marketValue | currency: 'USD':'symbol':'1.2-2' }}</td></tr>
+                <td class="text-end">{{ h.marketValue | currency: (h.currency ?? defaultCurrency()) }}</td></tr>
             } @empty {
               <tr><td colspan="3" class="text-center text-body-secondary">No holdings yet.</td></tr>
             }

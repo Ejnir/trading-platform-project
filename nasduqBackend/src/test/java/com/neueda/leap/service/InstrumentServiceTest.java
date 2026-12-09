@@ -1,6 +1,6 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.InstrumentResponse;
+import com.neueda.leap.dtos.InstrumentResponse;
 import com.neueda.leap.entity.Company;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.entity.Market;
@@ -31,11 +31,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class InstrumentServiceTest {
+class InstrumentServiceTest {
 
-    private final UUID MARKET = new UUID(1, 1);
-    private final UUID WRONG_MARKET = new UUID(67, 7);
-    private final UUID INSTRUMENT_1 = new UUID(6767, 6767);
+    private final UUID marketId = new UUID(1, 1);
+    private final UUID wrongMarketId = new UUID(67, 7);
+    private final UUID instrument1Id = new UUID(6767, 6767);
 
     @Mock
     private InstrumentRepo instrumentRepo;
@@ -51,7 +51,7 @@ public class InstrumentServiceTest {
     @BeforeEach
     void setUp() {
         market = new Market();
-        ReflectionTestUtils.setField(market, "marketId", MARKET);
+        ReflectionTestUtils.setField(market, "marketId", marketId);
 
         StockExchange exchange = new StockExchange();
         exchange.setName("NASDAQ");
@@ -59,7 +59,7 @@ public class InstrumentServiceTest {
         company.setName("Apple");
 
         instrument = new Instrument();
-        instrument.setInstrumentId(INSTRUMENT_1);
+        instrument.setInstrumentId(instrument1Id);
         instrument.setSymbol("AAPL");
         instrument.setExchange(exchange);
         instrument.setCompany(company);
@@ -75,33 +75,33 @@ public class InstrumentServiceTest {
 
     private MarketPrice price(Instant date, String close) {
         MarketPrice price = new MarketPrice();
-        ReflectionTestUtils.setField(price, "id", new MarketPriceId(INSTRUMENT_1, date));
+        ReflectionTestUtils.setField(price, "id", new MarketPriceId(instrument1Id, date));
         price.setClosePrice(new BigDecimal(close));
         return price;
     }
 
     @Test
     void testGetTradableInstruments() {
-        when(marketRepo.findById(MARKET)).thenReturn(Optional.of(market));
-        when(instrumentRepo.findByTradableTrueAndExchange_Market_MarketIdOrderBySymbolAsc(MARKET))
+        when(marketRepo.findById(marketId)).thenReturn(Optional.of(market));
+        when(instrumentRepo.findByTradableTrueAndExchange_Market_MarketIdOrderBySymbolAsc(marketId))
                 .thenReturn(List.of(instrument));
 
         assertEquals(
-                List.of(new InstrumentResponse(INSTRUMENT_1, "AAPL", "NASDAQ", "Apple",
+                List.of(new InstrumentResponse(instrument1Id, "AAPL", "NASDAQ", "Apple",
                         AssetClass.EQUITY, Currency.USD, new BigDecimal("120"))),
-                instrumentService.getTradableInstruments(MARKET));
-        assertThrows(ResponseStatusException.class, () -> instrumentService.getTradableInstruments(WRONG_MARKET));
+                instrumentService.getTradableInstruments(marketId));
+        assertThrows(ResponseStatusException.class, () -> instrumentService.getTradableInstruments(wrongMarketId));
     }
 
     @Test
     void testGetTradableInstrumentsWithoutCompanyOrPrices() {
         instrument.setCompany(null);
         instrument.setMarketPrices(List.of());
-        when(marketRepo.findById(MARKET)).thenReturn(Optional.of(market));
-        when(instrumentRepo.findByTradableTrueAndExchange_Market_MarketIdOrderBySymbolAsc(MARKET))
+        when(marketRepo.findById(marketId)).thenReturn(Optional.of(market));
+        when(instrumentRepo.findByTradableTrueAndExchange_Market_MarketIdOrderBySymbolAsc(marketId))
                 .thenReturn(List.of(instrument));
 
-        InstrumentResponse response = instrumentService.getTradableInstruments(MARKET).get(0);
+        InstrumentResponse response = instrumentService.getTradableInstruments(marketId).get(0);
 
         assertNull(response.companyName());
         assertNull(response.latestPrice());

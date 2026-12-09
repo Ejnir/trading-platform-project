@@ -28,7 +28,14 @@ CREATE TABLE accounts (
 	account_name VARCHAR NOT NULL,
     role VARCHAR CHECK (role IN ('INVESTOR', 'ANALYST', 'TRADING_HEAD', 'ADMIN')) NOT NULL,
 	status VARCHAR CHECK (status IN ('ACTIVE', 'FROZEN', 'CLOSED')) NOT NULL, 
-    cash_balance NUMERIC
+    cash_balance NUMERIC -- legacy, superseded by account_balances
+);
+
+CREATE TABLE account_balances (
+        account_id UUID REFERENCES accounts(account_id) NOT NULL,
+        currency VARCHAR CHECK (currency IN ('USD', 'GBP', 'INR')) NOT NULL,
+        amount NUMERIC NOT NULL DEFAULT 0,
+        PRIMARY KEY (account_id, currency)
 );
 
 CREATE TABLE markets (
@@ -82,7 +89,8 @@ CREATE TABLE orders (
 	side VARCHAR CHECK (side IN ('BUY', 'SELL', 'UNKNOWN')) NOT NULL, 
 	quantity INT NOT NULL,
 	status VARCHAR CHECK (status IN ('SUBMITTED', 'ACCEPTED', 'PARTIALLY_FILLED', 'FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED')) NOT NULL,
-	trade_date TIMESTAMPTZ NOT NULL
+	trade_date TIMESTAMPTZ NOT NULL,
+	settlement_currency VARCHAR CHECK (settlement_currency IN ('USD', 'GBP', 'INR'))
 
 );
 
@@ -121,8 +129,10 @@ CREATE TABLE cash_movements (
 	movement_id UUID PRIMARY KEY, 
 	account_id UUID REFERENCES accounts(account_id) NOT NULL,
 	movement_type VARCHAR NOT NULL, 
-    amount NUMERIC NOT NULL,
+	amount NUMERIC NOT NULL,
 	occurred_at TIMESTAMPTZ,
+	currency VARCHAR CHECK (currency IN ('USD', 'GBP', 'INR')) NOT NULL,
+	fx_rate NUMERIC,
 	order_event_id UUID REFERENCES order_events(event_id) UNIQUE
 );
 

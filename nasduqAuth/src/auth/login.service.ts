@@ -53,13 +53,14 @@ export class LoginService {
     return this.issueToken(username);
   }
 
-  async refresh(username: string): Promise<TokenResponse> {
+  // Pass the token's activity time to refresh without counting as user activity.
+  async refresh(username: string, activityAt?: number): Promise<TokenResponse> {
     try {
       await this.userIdFor(username);
     } catch (err) {
       throw this.translateError(err);
     }
-    return this.issueToken(username);
+    return this.issueToken(username, activityAt);
   }
 
   async getProfile(username: string) {
@@ -178,7 +179,11 @@ export class LoginService {
     return user.userId;
   }
 
-  async createAccount(username: string, accountName: string, role: 'INVESTOR' | 'ANALYST' = 'INVESTOR') {
+  async createAccount(
+    username: string,
+    accountName: string,
+    role: 'INVESTOR' | 'ANALYST' | 'TRADING_HEAD' = 'INVESTOR',
+  ) {
     try {
       const [user] = await this.db.select({ userId: users.userId }).from(users).where(eq(users.username, username));
       if (!user) {
@@ -292,7 +297,10 @@ export class LoginService {
     }
   }
 
-  private async issueToken(username: string): Promise<TokenResponse> {
+  private async issueToken(
+    username: string,
+    activityAt = Math.floor(Date.now() / 1000),
+  ): Promise<TokenResponse> {
     const [user] = await this.db
       .select({ sessionVersion: users.sessionVersion })
       .from(users)
@@ -301,7 +309,7 @@ export class LoginService {
       throw new UnauthorizedException('Invalid or expired access token.');
     }
     return {
-      accessToken: sign({ sub: username, ver: Number(user.sessionVersion) }, getJwtSecret(), {
+      accessToken: sign({ sub: username, ver: Number(user.sessionVersion), act: activityAt }, getJwtSecret(), {
         algorithm: 'HS256',
         expiresIn: TOKEN_TTL_SECONDS,
       }),

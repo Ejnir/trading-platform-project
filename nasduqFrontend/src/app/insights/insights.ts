@@ -1,9 +1,11 @@
 import { HttpClient } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
-import { ChartConfiguration } from 'chart.js';
+import { Chart, ChartConfiguration } from 'chart.js';
+import { firstValueFrom } from 'rxjs';
 import { BaseChartDirective, provideCharts, withDefaultRegisterables } from 'ng2-charts';
 import { Footer } from '../footer/footer';
 import { AuthService } from '../auth/auth.service';
+import { StockSelect } from './stock-select';
 
 interface DailyVolume {
   labels: string[];
@@ -39,6 +41,9 @@ function themeColors(): { grid: string; text: string } {
   const read = (name: string, fallback: string) => style.getPropertyValue(name).trim() || fallback;
   return { grid: read('--bs-border-color', '#dee2e6'), text: read('--bs-secondary-color', '#6c757d') };
 }
+
+const REPORT_CHART_WIDTH = 760;
+const REPORT_CHART_HEIGHT = 320;
 
 export const BUCKET_COUNT = 10;
 
@@ -80,7 +85,7 @@ function axis(title: string, colors: { grid: string; text: string }) {
 }
 
 @Component({
-  imports: [BaseChartDirective, Footer],
+  imports: [BaseChartDirective, Footer, StockSelect],
   providers: [provideCharts(withDefaultRegisterables())],
   selector: 'app-insights',
   styleUrl: './insights.css',
@@ -165,6 +170,132 @@ export class Insights implements OnInit {
       y: { type: 'linear', beginAtZero: true, ...axis('Orders', this.colors), ticks: { color: this.colors.text, font: { size: 10 }, precision: 0 } },
     },
   };
+
+  reportDays = 30;
+  reportSymbol = '';
+  reportBusy = false;
+  reportError = false;
+
+  async generateReport(): Promise<void> {
+    if (this.reportBusy) {
+      return;
+    }
+    this.reportBusy = true;
+    this.reportError = false;
+    try {
+      const base: Record<string, string | number> = { accountId: this.accountId, days: this.reportDays };
+      const stockParams = this.reportSymbol ? { ...base, symbol: this.reportSymbol } : base;
+      const [volume, buyers, hours] = await Promise.all([
+        firstValueFrom(this.http.get<DailyVolume>('/insights/daily-volume', { params: stockParams })),
+        firstValueFrom(this.http.get<BuyerTypes>('/insights/buyer-types', { params: stockParams })),
+        firstValueFrom(this.http.get<TradingHours>('/insights/trading-hours', { params: base })),
+      ]);
+
+      const volumeBuckets = bucketSeries(volume.labels, [volume.totalAmount, volume.orderCount], this.reportDays);
+      const buyerBuckets = bucketSeries(buyers.labels, [buyers.newCustomers, buyers.returningCustomers], this.reportDays);
+      const text = '#333333';
+      const grid = '#dee2e6';
+      const scale = (title: string, extra: object = {}) => ({
+        grid: { color: grid },
+        ticks: { color: text, font: { size: 10 } },
+        title: { display: true, text: title, color: text, font: { size: 10 } },
+        ...extra,
+      });
+      const common = { responsive: false, animation: false as const, devicePixelRatio: 2, plugins: { legend: { labels: { color: text } } } };
+
+      const volumeImage = this.renderChart({
+        type: 'line',
+        data: {
+          labels: volumeBuckets.labels,
+          datasets: [
+            { label: 'Total amount', data: volumeBuckets.series[0], yAxisID: 'amount', borderColor: GREEN, backgroundColor: GREEN_FILL, fill: true, borderWidth: 2, pointRadius: 0 },
+            { label: 'Orders', data: volumeBuckets.series[1], yAxisID: 'count', borderColor: GOLD, backgroundColor: GOLD, borderWidth: 2, pointRadius: 0 },
+          ],
+        },
+        options: {
+          ...common,
+          scales: {
+            x: scale('Date', { type: 'category' }),
+            amount: scale('Total amount', { type: 'linear', position: 'left' }),
+            count: scale('Orders', { type: 'linear', position: 'right', grid: { drawOnChartArea: false } }),
+          },
+        },
+      });
+      const buyersImage = this.renderChart({
+        type: 'bar',
+        data: {
+          labels: buyerBuckets.labels,
+          datasets: [
+            { label: 'New customers', data: buyerBuckets.series[0], backgroundColor: GREEN },
+            { label: 'Returning customers', data: buyerBuckets.series[1], backgroundColor: GOLD },
+          ],
+        },
+        options: { ...common, scales: { x: scale('Date', { type: 'category' }), y: scale('Buyers', { type: 'linear', beginAtZero: true }) } },
+      });
+      const hoursImage = this.renderChart({
+        type: 'bar',
+        data: { labels: hours.labels, datasets: [{ label: 'Orders', data: hours.orderCount, backgroundColor: GREEN }] },
+        options: { ...common, scales: { x: scale('Hour of day (UTC)', { type: 'category' }), y: scale('Orders', { type: 'linear', beginAtZero: true }) } },
+      });
+
+      const { jsPDF } = await import('jspdf');
+      const pdf = new jsPDF({ unit: 'pt', format: 'a4' });
+      const width = pdf.internal.pageSize.getWidth();
+      const margin = 40;
+      const chartWidth = width - margin * 2;
+      const chartHeight = chartWidth * (REPORT_CHART_HEIGHT / REPORT_CHART_WIDTH);
+      const stock = this.reportSymbol || 'All stocks';
+
+      pdf.setFontSize(20);
+      pdf.text('Insights report', margin, 50);
+      pdf.setFontSize(10);
+      pdf.text(`Generated ${new Date().toLocaleString()}`, margin, 68);
+      pdf.text(`Period: last ${this.reportDays} days  |  Stock: ${stock}`, margin, 82);
+
+      const section = (title: string, y: number, image: string | null, empty: string) => {
+        pdf.setFontSize(13);
+        pdf.text(title, margin, y);
+        if (image) {
+          pdf.addImage(image, 'PNG', margin, y + 10, chartWidth, chartHeight);
+        } else {
+          pdf.setFontSize(10);
+          pdf.text(empty, margin, y + 24);
+        }
+      };
+      section(`Daily order volume (${stock})`, 115, volume.labels.length ? volumeImage : null, 'No orders in this period.');
+      section(`New vs returning buyers (${stock})`, 125 + chartHeight + 40, buyers.labels.length ? buyersImage : null, 'No buy orders in this period.');
+      pdf.addPage();
+      section('Most active trading times (all markets)', 50, hours.labels.length ? hoursImage : null, 'No orders in this period.');
+
+      pdf.save(`insights-report-${stock.replace(/\s+/g, '-').toLowerCase()}-${this.reportDays}d.pdf`);
+    } catch {
+      this.reportError = true;
+    } finally {
+      this.reportBusy = false;
+      this.cdr.markForCheck();
+    }
+  }
+
+  // Draws a chart on a detached canvas with a white background and returns it as a PNG data URL.
+  private renderChart(config: ChartConfiguration): string {
+    const canvas = document.createElement('canvas');
+    canvas.width = REPORT_CHART_WIDTH;
+    canvas.height = REPORT_CHART_HEIGHT;
+    const background = {
+      id: 'reportBackground',
+      beforeDraw: (chart: Chart) => {
+        const ctx = chart.ctx;
+        ctx.save();
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, chart.width, chart.height);
+        ctx.restore();
+      },
+    };
+    const chart = new Chart(canvas, { ...config, plugins: [background] });
+    const image = canvas.toDataURL('image/png');
+    chart.destroy();
+    return image;
+  }
 
   ngOnInit(): void {
     this.load();

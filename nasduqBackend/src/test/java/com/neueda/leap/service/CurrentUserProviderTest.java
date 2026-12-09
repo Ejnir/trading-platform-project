@@ -6,8 +6,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
@@ -25,11 +29,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
 
 @ExtendWith(MockitoExtension.class)
-public class CurrentUserProviderTest {
+class CurrentUserProviderTest {
 
-    private final UUID USER = new UUID(6, 7);
-    private final String SECRET = "test-secret-test-secret-test-secret";
-    private final String USERNAME = "username1";
+    private final UUID userId = new UUID(6, 7);
+    private final String signingSecret = "test-secret-test-secret-test-secret";
+    private final String username = "username1";
 
     @Mock
     private UserRepo userRepo;
@@ -38,7 +42,7 @@ public class CurrentUserProviderTest {
 
     @BeforeEach
     void setUp() {
-        provider = new CurrentUserProvider(userRepo, SECRET);
+        provider = new CurrentUserProvider(userRepo, signingSecret);
     }
 
     @AfterEach
@@ -61,8 +65,8 @@ public class CurrentUserProviderTest {
 
     private String validToken() throws Exception {
         long exp = System.currentTimeMillis() / 1000 + 3600;
-        return token(SECRET, "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
-                "{\"sub\":\"" + USERNAME + "\",\"ver\":0,\"exp\":" + exp + "}");
+        return token(signingSecret, "{\"alg\":\"HS256\",\"typ\":\"JWT\"}",
+                "{\"sub\":\"" + username + "\",\"ver\":0,\"exp\":" + exp + "}");
     }
 
     private void request(String authorization) {
@@ -75,11 +79,11 @@ public class CurrentUserProviderTest {
 
     @Test
     void testGetCurrentUserId() throws Exception {
-        when(userRepo.findByUsername(USERNAME))
-                .thenReturn(List.of(new User(USER, USERNAME, "pw", "email")));
+        when(userRepo.findByUsername(username))
+                .thenReturn(List.of(new User(userId, username, "pw", "email")));
         request("Bearer " + validToken());
 
-        assertEquals(USER, provider.getCurrentUserId());
+        assertEquals(userId, provider.getCurrentUserId());
     }
 
     @Test
@@ -87,23 +91,11 @@ public class CurrentUserProviderTest {
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
     }
 
-    @Test
-    void testMissingHeader() {
-        request(null);
-
-        assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
-    }
-
-    @Test
-    void testNonBearerHeader() {
-        request("Basic abc");
-
-        assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
-    }
-
-    @Test
-    void testMalformedToken() {
-        request("Bearer not-a-jwt");
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {"Basic abc", "Bearer not-a-jwt"})
+    void testInvalidAuthorizationHeader(String authorization) {
+        request(authorization);
 
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
     }
@@ -112,7 +104,7 @@ public class CurrentUserProviderTest {
     void testWrongSignature() throws Exception {
         long exp = System.currentTimeMillis() / 1000 + 3600;
         request("Bearer " + token("another-secret-another-secret-12", "{\"alg\":\"HS256\"}",
-                "{\"sub\":\"" + USERNAME + "\",\"exp\":" + exp + "}"));
+                "{\"sub\":\"" + username + "\",\"exp\":" + exp + "}"));
 
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
     }
@@ -120,15 +112,15 @@ public class CurrentUserProviderTest {
     @Test
     void testExpiredToken() throws Exception {
         long exp = System.currentTimeMillis() / 1000 - 10;
-        request("Bearer " + token(SECRET, "{\"alg\":\"HS256\"}",
-                "{\"sub\":\"" + USERNAME + "\",\"exp\":" + exp + "}"));
+        request("Bearer " + token(signingSecret, "{\"alg\":\"HS256\"}",
+                "{\"sub\":\"" + username + "\",\"exp\":" + exp + "}"));
 
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
     }
 
     @Test
     void testUnknownUser() throws Exception {
-        when(userRepo.findByUsername(USERNAME)).thenReturn(List.of());
+        when(userRepo.findByUsername(username)).thenReturn(List.of());
         request("Bearer " + validToken());
 
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
@@ -136,9 +128,9 @@ public class CurrentUserProviderTest {
 
     @Test
     void testRevokedSessionVersion() throws Exception {
-        User user = new User(USER, USERNAME, "pw", "email");
+        User user = new User(userId, username, "pw", "email");
         user.setSessionVersion(1);
-        when(userRepo.findByUsername(USERNAME)).thenReturn(List.of(user));
+        when(userRepo.findByUsername(username)).thenReturn(List.of(user));
         request("Bearer " + validToken());
 
         assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
@@ -153,5 +145,95 @@ public class CurrentUserProviderTest {
     @Test
     void testShortSecretIsRejectedAtConstruction() {
         assertThrows(IllegalStateException.class, () -> new CurrentUserProvider(userRepo, "short-secret"));
+    }
+
+    @Test
+    void testNullSecretIsRejectedAtConstruction() {
+        assertThrows(IllegalStateException.class, () -> new CurrentUserProvider(userRepo, null));
+    }
+
+    private void assertRejected(String authorization) {
+        request(authorization);
+
+        ResponseStatusException e = assertThrows(ResponseStatusException.class, () -> provider.getCurrentUserId());
+        assertEquals(HttpStatus.UNAUTHORIZED, e.getStatusCode());
+    }
+
+    private long expiresIn(long seconds) {
+        return System.currentTimeMillis() / 1000 + seconds;
+    }
+
+    private String signed(String payload) throws Exception {
+        return "Bearer " + token(signingSecret, "{\"alg\":\"HS256\"}", payload);
+    }
+
+    @Test
+    void testBlankBearerTokenIsRejected() {
+        assertRejected("Bearer    ");
+    }
+
+    @Test
+    void testBearerSchemeIsCaseInsensitive() throws Exception {
+        when(userRepo.findByUsername(username)).thenReturn(List.of(new User(userId, username, "pw", "email")));
+
+        request("bearer " + validToken());
+
+        assertEquals(userId, provider.getCurrentUserId());
+    }
+
+    @Test
+    void testTokenWithoutExpiryIsRejected() throws Exception {
+        assertRejected(signed("{\"sub\":\"" + username + "\",\"ver\":0}"));
+    }
+
+    @Test
+    void testTokenWithNullExpiryIsRejected() throws Exception {
+        assertRejected(signed("{\"sub\":\"" + username + "\",\"ver\":0,\"exp\":null}"));
+    }
+
+    @Test
+    void testTokenWithoutSubjectIsRejected() throws Exception {
+        assertRejected(signed("{\"ver\":0,\"exp\":" + expiresIn(3600) + "}"));
+    }
+
+    @Test
+    void testTokenWithNullSubjectIsRejected() throws Exception {
+        assertRejected(signed("{\"sub\":null,\"ver\":0,\"exp\":" + expiresIn(3600) + "}"));
+    }
+
+    @Test
+    void testTokenWithoutSessionVersionIsRejected() throws Exception {
+        when(userRepo.findByUsername(username)).thenReturn(List.of(new User(userId, username, "pw", "email")));
+
+        assertRejected(signed("{\"sub\":\"" + username + "\",\"exp\":" + expiresIn(3600) + "}"));
+    }
+
+    @Test
+    void testCorrectlySignedTokenWithAnotherAlgorithmIsRejected() throws Exception {
+        String payload = "{\"sub\":\"" + username + "\",\"ver\":0,\"exp\":" + expiresIn(3600) + "}";
+
+        assertRejected("Bearer " + token(signingSecret, "{\"alg\":\"none\"}", payload));
+    }
+
+    @Test
+    void testTokenWithUnreadableHeaderIsRejected() throws Exception {
+        String payload = "{\"sub\":\"" + username + "\",\"ver\":0,\"exp\":" + expiresIn(3600) + "}";
+
+        assertRejected("Bearer " + token(signingSecret, "not json", payload));
+    }
+
+    @Test
+    void testTokenWithUndecodableSignatureIsRejected() throws Exception {
+        String valid = validToken();
+
+        assertRejected("Bearer " + valid.substring(0, valid.lastIndexOf('.') + 1) + "***");
+    }
+
+    @Test
+    void testTokenWithTamperedPayloadIsRejected() throws Exception {
+        String[] parts = validToken().split("\\.");
+        String forged = b64("{\"sub\":\"admin\",\"ver\":0,\"exp\":" + expiresIn(3600) + "}");
+
+        assertRejected("Bearer " + parts[0] + "." + forged + "." + parts[2]);
     }
 }

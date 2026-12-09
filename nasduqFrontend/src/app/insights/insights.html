@@ -6,6 +6,27 @@
       <p class="text-body-secondary mb-0">Order activity across every account.</p>
     </header>
 
+    <section class="insights-card" aria-labelledby="report-title">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 id="report-title" class="h5 mb-0">Generate report</h3>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <select class="form-select form-select-sm w-auto" aria-label="Report time range" (change)="reportDays = +$any($event.target).value">
+            @for (d of dayOptions; track d) {
+              <option [value]="d" [selected]="d === reportDays">Last {{ d }} days</option>
+            }
+          </select>
+          <app-stock-select label="Report stock" allLabel="All stocks" [options]="symbols" [value]="reportSymbol" (valueChange)="reportSymbol = $event"></app-stock-select>
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="reportBusy" (click)="generateReport()">
+            {{ reportBusy ? 'Generating…' : 'Generate report (PDF)' }}
+          </button>
+        </div>
+      </div>
+      <p class="text-body-secondary small mt-2 mb-0">
+        Includes daily order volume and new vs returning buyers for the selected stock and period, plus most active trading times across all markets.
+      </p>
+      @if (reportError) { <p class="text-danger small mt-2 mb-0" role="alert">Could not generate the report. Please try again.</p> }
+    </section>
+
     <section class="insights-card" aria-labelledby="volume-title">
       <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
         <h3 id="volume-title" class="h5 mb-0">Daily order volume</h3>
@@ -18,12 +39,7 @@
             }
           </div>
           @if (symbols.length) {
-            <select class="form-select form-select-sm w-auto" aria-label="Stock" (change)="setSymbol($any($event.target).value)">
-              <option value="" [selected]="!symbol">All stocks</option>
-              @for (s of symbols; track s) {
-                <option [value]="s" [selected]="s === symbol">{{ s }}</option>
-              }
-            </select>
+            <app-stock-select label="Stock" allLabel="All stocks" [options]="symbols" [value]="symbol" (valueChange)="setSymbol($event)"></app-stock-select>
           }
         </div>
       </div>
@@ -52,12 +68,7 @@
             }
           </div>
           @if (buyerSymbols.length) {
-            <select class="form-select form-select-sm w-auto" aria-label="Buyer stock" (change)="setBuyerSymbol($any($event.target).value)">
-              <option value="" [selected]="!buyerSymbol">All stocks</option>
-              @for (s of buyerSymbols; track s) {
-                <option [value]="s" [selected]="s === buyerSymbol">{{ s }}</option>
-              }
-            </select>
+            <app-stock-select label="Buyer stock" allLabel="All stocks" [options]="buyerSymbols" [value]="buyerSymbol" (valueChange)="setBuyerSymbol($event)"></app-stock-select>
           }
         </div>
       </div>

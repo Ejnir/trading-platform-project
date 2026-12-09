@@ -34,6 +34,8 @@ interface StoredSession {
   token: string;
   username: string;
   expiresAt: number;
+  // Last user activity; background refreshes keep it so polling can't extend the session.
+  activityAt?: number;
   selectedAccountId?: string;
 }
 
@@ -50,6 +52,7 @@ const sortByName = (accounts: UserAccount[]): UserAccount[] =>
 export class AuthService {
   private readonly http = inject(HttpClient);
   private refreshing: Observable<LoginResponse> | null = null;
+  private refreshingBackground = false;
   readonly currentUser = signal<string | null>(null);
   readonly sessionExpired = signal(false);
   readonly accounts = signal<UserAccount[]>([]);
@@ -83,9 +86,13 @@ export class AuthService {
     );
   }
 
-  // Rotates the short-lived token; concurrent callers share one request.
-  refreshToken(): Observable<LoginResponse> {
-    this.refreshing ??= this.http.post<LoginResponse>('/auth/refresh', {}).pipe(
+  // Rotates the short-lived token; concurrent callers share one request. A background refresh keeps the token alive without counting as activity.
+  refreshToken(background = false): Observable<LoginResponse> {
+    if (this.refreshing && (!background || !this.refreshingBackground)) {
+      return this.refreshing;
+    }
+    this.refreshingBackground = background;
+    const request = this.http.post<LoginResponse>('/auth/refresh', { background }).pipe(
       tap((res) => {
         const session = this.readSession();
         if (!session) {
@@ -95,13 +102,19 @@ export class AuthService {
           ...session,
           token: res.accessToken,
           expiresAt: Date.now() + res.expiresIn * 1000,
+          activityAt: background ? this.activityOf(session) : Date.now(),
         };
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
       }),
-      finalize(() => (this.refreshing = null)),
+      finalize(() => {
+        if (this.refreshing === request) {
+          this.refreshing = null;
+        }
+      }),
       shareReplay({ bufferSize: 1, refCount: false }),
     );
-    return this.refreshing;
+    this.refreshing = request;
+    return request;
   }
 
   landingPath(): string {
@@ -111,7 +124,7 @@ export class AuthService {
   // Milliseconds since the current token was issued, or null when logged out.
   idleMs(): number | null {
     const session = this.readSession();
-    return session ? Date.now() - (session.expiresAt - TOKEN_LIFETIME_MS) : null;
+    return session ? Date.now() - this.activityOf(session) : null;
   }
 
   needsRefresh(): boolean {
@@ -207,7 +220,7 @@ export class AuthService {
     );
   }
 
-  createAccount(accountName: string, role: 'INVESTOR' | 'ANALYST'): Observable<UserAccount> {
+  createAccount(accountName: string, role: 'INVESTOR' | 'ANALYST' | 'TRADING_HEAD'): Observable<UserAccount> {
     return this.http.post<UserAccount>('/auth/accounts', { accountName, role }).pipe(
       tap((account) => {
         this.accounts.update((list) => sortByName([...list, account]));
@@ -243,6 +256,10 @@ export class AuthService {
     return this.readSession() !== null;
   }
 
+  private activityOf(session: StoredSession): number {
+    return session.activityAt ?? session.expiresAt - TOKEN_LIFETIME_MS;
+  }
+
   private readSession(): StoredSession | null {
     const raw = sessionStorage.getItem(SESSION_KEY);
     if (!raw) {
@@ -252,7 +269,7 @@ export class AuthService {
       const session = JSON.parse(raw) as StoredSession;
       if (typeof session.token === 'string' && typeof session.username === 'string' &&
           typeof session.expiresAt === 'number' &&
-          session.expiresAt + (IDLE_TIMEOUT_MS - TOKEN_LIFETIME_MS) > Date.now()) {
+          this.activityOf(session) + IDLE_TIMEOUT_MS > Date.now()) {
         return session;
       }
     } catch {

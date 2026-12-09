@@ -1,17 +1,18 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.OrderCreateRequest;
-import com.neueda.leap.DTOs.OrderResponse;
+import com.neueda.leap.dtos.OrderCreateRequest;
+import com.neueda.leap.dtos.OrderResponse;
 import com.neueda.leap.entity.Investor;
+import com.neueda.leap.entity.Account;
 import com.neueda.leap.entity.Order;
 import com.neueda.leap.entity.OrderEvent;
+import com.neueda.leap.entity.TradingHead;
 import jakarta.validation.Valid;
-import com.neueda.leap.repo.OrderRepo;
 import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.OrderService;
 import com.neueda.leap.service.OrderStatusHistoryService;
-import com.neueda.leap.DTOs.StatusChange;
+import com.neueda.leap.dtos.StatusChange;
 import lombok.AllArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.transaction.annotation.Transactional;
@@ -35,8 +36,15 @@ public class OrderController {
 
     @GetMapping
     public List<OrderResponse> getOrdersByAccountId(@PathVariable("accountId") UUID accountId) {
-        accountService.getOwnedAccount(accountId, currentUserProvider.getCurrentUserId(), Investor.class);
-        List<Order> orders = orderService.findByAccountAccountId(accountId).toList();
+        Account account = accountService.getOwnedAccount(accountId, currentUserProvider.getCurrentUserId());
+        List<Order> orders;
+        if (account instanceof TradingHead) {
+            orders = orderService.findAllOrdersNewestFirst().toList();
+        } else if (account instanceof Investor) {
+            orders = orderService.findByAccountAccountId(accountId).toList();
+        } else {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "This account type cannot access orders.");
+        }
         Map<UUID, List<StatusChange>> history = historyService.historyByOrder(
                 orders.stream().map(Order::getOrderId).toList());
         return orders.stream()
@@ -60,6 +68,7 @@ public class OrderController {
         Order order = new Order();
         order.setSide(request.side());
         order.setQuantity(request.quantity());
+        order.setSettlementCurrency(request.settlementCurrency());
         order.setTradeDate(Instant.now());
         return OrderResponse.from(orderService.placeOrder(accountId, request.instrumentId(), order));
     }
@@ -72,7 +81,7 @@ public class OrderController {
     }
 
     private void requireOwnedAccount(UUID accountId) {
-        accountService.getOwnedAccount(accountId, currentUserProvider.getCurrentUserId());
+        accountService.getOwnedAccount(accountId, currentUserProvider.getCurrentUserId(), Investor.class);
     }
 
     private Order getOwnedOrder(UUID accountId, UUID orderId) {

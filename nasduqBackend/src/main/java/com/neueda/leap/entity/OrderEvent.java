@@ -4,6 +4,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.neueda.leap.enums.OrderStatus;
 import com.neueda.leap.enums.Side;
+import com.neueda.leap.enums.Currency;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -17,7 +18,7 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Transient;
-import com.neueda.leap.DTOs.StatusChange;
+import com.neueda.leap.dtos.StatusChange;
 import java.util.List;
 import lombok.Getter;
 import lombok.Setter;
@@ -104,6 +105,11 @@ public class OrderEvent {
         return instrument == null ? null : instrument.getSymbol();
     }
 
+    @JsonProperty("currency")
+    public Currency getCurrency() {
+        return instrument == null ? null : instrument.getCurrency();
+    }
+
     @JsonProperty("instrumentId")
     public UUID getInstrumentId() {
         return instrument == null ? null : instrument.getInstrumentId();
@@ -116,15 +122,15 @@ public class OrderEvent {
                 : instrument.getExchange().getMarket().getMarketId();
     }
 
-    public OrderEvent(Instant tradeDate, OrderStatus status, Side side, int quantity, Instrument instrument, Account account) {
+    public OrderEvent(Instant tradeDate, OrderStatus status, Side side, int quantity, BigDecimal amount,
+            Instrument instrument, Account account) {
         this.account = account;
         this.tradeDate = tradeDate;
         this.settlementDate = Instant.now();
         this.status = status;
-        // TODO: Get market price and calculate based on quantity
-        this.amount = new BigDecimal("67.67");
         this.side = side;
         this.quantity = quantity;
+        this.amount = amount;
         this.instrument = instrument;
     }
 }

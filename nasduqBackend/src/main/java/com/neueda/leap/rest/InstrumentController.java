@@ -1,6 +1,6 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.InstrumentResponse;
+import com.neueda.leap.dtos.InstrumentResponse;
 import com.neueda.leap.service.InstrumentService;
 import lombok.AllArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;

@@ -29,6 +29,7 @@ import {
 } from 'chart.js';
 import { catchError, forkJoin, map, of, timeout } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
+import { Breakdown } from '../breakdown/breakdown';
 import { Footer } from '../footer/footer';
 import { NewsArticle, NewsService } from '../news/news.service';
 
@@ -43,6 +44,7 @@ interface HoldingDto {
   exchangeName?: string | null;
   quantity: number;
   averageCost: number;
+  currency: string;
 }
 
 interface HoldingRow {
@@ -52,6 +54,7 @@ interface HoldingRow {
   exchangeName?: string | null;
   quantity: number;
   marketValue: number;
+  currency?: string;
 }
 
 interface OrderDto {
@@ -59,6 +62,7 @@ interface OrderDto {
   eventId?: string;
   instrumentId?: string;
   marketId?: string;
+  currency?: string;
   instrumentSymbol: string;
   side: string;
   quantity: number;
@@ -73,6 +77,7 @@ interface CashMovementDto {
   movementType: string;
   amount: number;
   occurredAt: string | null;
+  currency?: string;
   orderEventId: string | null;
 }
 
@@ -103,7 +108,7 @@ const DOWN = '#b5524a';
 const roundToCents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 @Component({
-  imports: [CurrencyPipe, DatePipe, DecimalPipe, NgClass, NgIcon, RouterLink, Footer],
+  imports: [Breakdown, CurrencyPipe, DatePipe, DecimalPipe, NgClass, NgIcon, RouterLink, Footer],
   standalone: true,
   selector: 'app-home',
   styleUrls: ['./home.css'],
@@ -149,6 +154,10 @@ export class Home implements OnDestroy {
   readonly market = signal<MarketQuote[]>([]);
   readonly news = this.newsService.articles;
   readonly cash = signal(0);
+  readonly balances = signal<Record<string, number>>({});
+  readonly defaultCurrency = signal('USD');
+  // Units of the default currency per unit of each currency
+  readonly rates = signal<Record<string, number> | null>(null);
   readonly selectedRange = signal<Range>('week');
   readonly chartLoading = signal(false);
   readonly chartHistoryLoading = signal(false);
@@ -158,7 +167,35 @@ export class Home implements OnDestroy {
 
   // The profile only stores a username, so that is the display name.
   readonly displayName = computed(() => this.auth.currentUser() ?? 'Investor');
-  readonly holdingsValue = computed(() => roundToCents(this.holdings().reduce((s, h) => s + h.marketValue, 0)));
+  private toDefault(amount: number, currency = this.defaultCurrency()): number {
+    const rate = currency === this.defaultCurrency() ? 1 : (this.rates()?.[currency] ?? 0);
+    return amount * rate;
+  }
+  readonly holdingsValue = computed(() => roundToCents(this.holdings().reduce(
+    (sum, holding) => sum + this.toDefault(holding.marketValue, holding.currency), 0,
+  )));
+  private readonly holdingsByCurrency = computed(() => {
+    const totals: Record<string, number> = {};
+    for (const holding of this.holdings()) {
+      const currency = holding.currency ?? this.defaultCurrency();
+      totals[currency] = (totals[currency] ?? 0) + holding.marketValue;
+    }
+    return totals;
+  });
+  readonly cashLines = computed(() => this.lines(this.balances()));
+  readonly holdingsLines = computed(() => this.lines(this.holdingsByCurrency()));
+  readonly totalLines = computed(() => {
+    const combined = { ...this.balances() };
+    for (const [currency, amount] of Object.entries(this.holdingsByCurrency())) {
+      combined[currency] = (combined[currency] ?? 0) + amount;
+    }
+    return this.lines(combined);
+  });
+  private lines(amounts: Record<string, number>): string[] {
+    return Object.entries(amounts)
+      .filter(([, amount]) => amount > 0)
+      .map(([currency, amount]) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount));
+  }
   readonly totalValue = computed(() => roundToCents(this.cash() + this.holdingsValue()));
 
   @ViewChild('chartCanvas')
@@ -175,6 +212,11 @@ export class Home implements OnDestroy {
   }
 
   constructor() {
+    this.auth.getSettings().subscribe({
+      next: (settings) => this.useDefaultCurrency(settings.defaultCurrency || 'USD'),
+      error: () => this.useDefaultCurrency('USD'),
+    });
+
     effect(() => {
       const accountId = this.auth.selectedAccountId();
       if (accountId) {
@@ -187,6 +229,7 @@ export class Home implements OnDestroy {
         this.cashMovements.set([]);
         this.cashHistoryIncomplete.set(false);
         this.cash.set(0);
+        this.balances.set({});
         this.holdings.set([]);
         this.orders.set([]);
       }
@@ -245,6 +288,21 @@ export class Home implements OnDestroy {
     }
     const hours = Math.round(minutes / 60);
     return hours < 24 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
+  }
+
+  private useDefaultCurrency(currency: string): void {
+    this.defaultCurrency.set(currency);
+    this.http
+      .get<Record<string, number>>('/fx/rates', { params: { to: currency } })
+      .pipe(catchError(() => of(null)))
+      .subscribe((rates) => {
+        this.rates.set(rates);
+        const balances = this.balances();
+        this.cash.set(roundToCents(Object.entries(balances).reduce(
+          (sum, [code, amount]) => sum + this.toDefault(Number(amount), code), 0,
+        )));
+        this.cdr.markForCheck();
+      });
   }
 
   private loadChartData() {
@@ -323,7 +381,7 @@ export class Home implements OnDestroy {
         movementsWithTrade.add(movement.orderEventId);
       }
       if (day) {
-        flows.push({ day, amount: Number(movement.amount) });
+        flows.push({ day, amount: this.toDefault(Number(movement.amount), movement.currency ?? this.defaultCurrency()) });
       } else {
         incompleteCashHistory = true;
       }
@@ -333,7 +391,10 @@ export class Home implements OnDestroy {
         continue;
       }
       const amount = Number(trade.amount ?? 0);
-      flows.push({ day: trade.day, amount: trade.side === 'BUY' ? -amount : amount });
+      flows.push({
+        day: trade.day,
+        amount: this.toDefault(trade.side === 'BUY' ? -amount : amount, trade.currency ?? this.defaultCurrency()),
+      });
     }
     this.cashHistoryIncomplete.set(incompleteCashHistory);
     const totalKnownFlows = flows.reduce((total, flow) => total + flow.amount, 0);
@@ -341,6 +402,7 @@ export class Home implements OnDestroy {
 
     const instruments = new Map<string, {
       quantity: number;
+      currency: string;
       prices: { day: string; value: number }[];
       priceIndex: number;
       lastPrice?: number;
@@ -352,7 +414,10 @@ export class Home implements OnDestroy {
           .map((point) => ({ day: this.chartDay(point.date), value: Number(point.adjclose) }))
           .filter((point): point is { day: string; value: number } => point.day !== null)
           .sort((a, b) => a.day.localeCompare(b.day));
-        instruments.set(trade.instrumentId, { quantity: 0, prices, priceIndex: 0 });
+        const currency = trade.currency
+          ?? this.holdings().find((holding) => holding.instrumentId === trade.instrumentId)?.currency
+          ?? this.defaultCurrency();
+        instruments.set(trade.instrumentId, { quantity: 0, currency, prices, priceIndex: 0 });
       }
     }
     let tradeIndex = 0;
@@ -389,7 +454,7 @@ export class Home implements OnDestroy {
           if (position.lastPrice == null) {
             missingPrice = true;
           } else {
-            total += position.quantity * position.lastPrice;
+            total += this.toDefault(position.quantity * position.lastPrice, position.currency);
           }
         }
       }
@@ -425,10 +490,10 @@ export class Home implements OnDestroy {
     const dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
     const text = dark ? '#adb5bd' : '#566259';
     const grid = dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(30, 55, 32, 0.07)';
-    const money = new Intl.NumberFormat(undefined, { style: 'currency', currency: 'USD' });
+    const money = new Intl.NumberFormat(undefined, { style: 'currency', currency: this.defaultCurrency() });
     const axisCurrency = new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD',
+      currency: this.defaultCurrency(),
       maximumFractionDigits: 0,
     });
     const values = populated.map((point) => point.value);
@@ -525,11 +590,15 @@ export class Home implements OnDestroy {
     this.chartLoading.set(true);
     this.firstPurchaseDay.set(null);
     this.http
-      .get<{ cashBalance: number | null }>(`/accounts/${accountId}`)
-      .pipe(catchError(() => of({ cashBalance: 0 })))
+      .get<{ balances: Record<string, number> | null }>(`/accounts/${accountId}`)
+      .pipe(catchError(() => of({ balances: {} as Record<string, number> })))
       .subscribe((a) => {
         if (this.auth.selectedAccountId() === accountId) {
-          this.cash.set(roundToCents(Number(a.cashBalance ?? 0)));
+          const balances = a.balances ?? {};
+          this.balances.set(balances);
+          this.cash.set(roundToCents(Object.entries(balances).reduce(
+            (sum, [currency, amount]) => sum + this.toDefault(Number(amount), currency), 0,
+          )));
           this.cdr.markForCheck();
         }
       });
@@ -608,6 +677,7 @@ export class Home implements OnDestroy {
                 symbol: h.instrumentSymbol,
                 exchangeName: h.exchangeName,
                 quantity: h.quantity,
+                currency: h.currency,
                 marketValue: roundToCents(prices[i] * h.quantity),
               })),
             );

@@ -41,11 +41,15 @@
 			<section class="summary-grid" aria-label="Account summary">
 				<div class="holdings-card summary-card">
 					<p class="summary-label mb-1">Available cash</p>
-					<p class="summary-value mb-0" id="available-cash">
+					<div class="summary-value" id="available-cash">
 						@if (cashLoading) { Loading… }
-						@else if (cashBalance !== null) { {{ cashBalance | number: '1.2-2' }} {{ defaultCurrency }} }
+						@else if (cashBalances !== null) {
+							@if (cashTotal !== null) {
+							<app-breakdown [lines]="cashBreakdown" heading="Cash by currency"><div>{{ cashTotal | currency: defaultCurrency }}</div></app-breakdown>
+							} @else { Unavailable }
+						}
 						@else { Unavailable }
-					</p>
+					</div>
 				</div>
 				<div class="holdings-card summary-card">
 					<p class="summary-label mb-1">Total holding value</p>
@@ -53,9 +57,9 @@
 						@if (!loaded) { — }
 						@else if (!totals.length) { {{ 0 | currency: defaultCurrency }} }
 						@else {
-							@for (total of totals; track total.currency) {
-								<div>{{ total.marketValue | currency: total.currency }}</div>
-							}
+							@if (holdingsTotal !== null) {
+							<app-breakdown [lines]="holdingsBreakdown" heading="Holdings by currency"><div>{{ holdingsTotal | currency: defaultCurrency }}</div></app-breakdown>
+							} @else { Unavailable }
 						}
 					</div>
 				</div>

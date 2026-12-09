@@ -59,4 +59,21 @@ describe('AuthService account preference', () => {
     expect(auth.selectedAccountId()).toBe(firstAccountId);
     expect(localStorage.getItem(preferenceKey)).toBe(firstAccountId);
   });
+
+  it('creates a Trading Head account with the requested role', () => {
+    const auth = TestBed.inject(AuthService);
+
+    auth.createAccount('Trading Desk', 'TRADING_HEAD').subscribe();
+    const request = httpTesting.expectOne('/auth/accounts');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({ accountName: 'Trading Desk', role: 'TRADING_HEAD' });
+    request.flush({ accountId: 'trading-head-id', accountName: 'Trading Desk', role: 'TRADING_HEAD', status: 'ACTIVE' });
+
+    expect(auth.accounts()).toContainEqual({
+      accountId: 'trading-head-id',
+      accountName: 'Trading Desk',
+      role: 'TRADING_HEAD',
+      status: 'ACTIVE',
+    });
+  });
 });

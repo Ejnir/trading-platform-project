@@ -30,10 +30,10 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @WebMvcTest(HoldingController.class)
 class HoldingControllerTest {
 
-    private final UUID USER = new UUID(6, 7);
-    private final UUID ACCOUNT = new UUID(7, 6);
-    private final UUID WRONG_ACCOUNT = new UUID(67, 7);
-    private final UUID INSTRUMENT = new UUID(6767, 6767);
+    private final UUID user = new UUID(6, 7);
+    private final UUID accountId = new UUID(7, 6);
+    private final UUID wrongAccountId = new UUID(67, 7);
+    private final UUID instrumentId = new UUID(6767, 6767);
 
     @Autowired
     private MockMvc mockMvc;
@@ -54,7 +54,7 @@ class HoldingControllerTest {
         exchange.setName("NASDAQ");
         exchange.setMarket(new Market());
         Instrument instrument = new Instrument();
-        instrument.setInstrumentId(INSTRUMENT);
+        instrument.setInstrumentId(instrumentId);
         instrument.setSymbol("AAPL");
         instrument.setExchange(exchange);
 
@@ -65,15 +65,15 @@ class HoldingControllerTest {
         holding.setQuantity(5);
         holding.setAverageCost(new BigDecimal("10"));
 
-        when(currentUserProvider.getCurrentUserId()).thenReturn(USER);
+        when(currentUserProvider.getCurrentUserId()).thenReturn(user);
     }
 
     @Test
     void testGetHoldingsByAccountId() throws Exception {
-        when(accountService.getOwnedAccount(ACCOUNT, USER)).thenReturn(new Investor());
-        when(holdingService.getHoldingsByAccountId(ACCOUNT)).thenReturn(Stream.of(holding));
+        when(accountService.getOwnedAccount(accountId, user)).thenReturn(new Investor());
+        when(holdingService.getHoldingsByAccountId(accountId)).thenReturn(Stream.of(holding));
 
-        mockMvc.perform(get("/accounts/" + ACCOUNT + "/holdings"))
+        mockMvc.perform(get("/accounts/" + accountId + "/holdings"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].instrumentSymbol").value("AAPL"))
                 .andExpect(jsonPath("$[0].exchangeName").value("NASDAQ"))
@@ -83,19 +83,19 @@ class HoldingControllerTest {
 
     @Test
     void testGetHoldingsForUnownedAccount() throws Exception {
-        when(accountService.getOwnedAccount(WRONG_ACCOUNT, USER, Investor.class))
+        when(accountService.getOwnedAccount(wrongAccountId, user, Investor.class))
                 .thenThrow(new ResponseStatusException(HttpStatus.NOT_FOUND));
 
-        mockMvc.perform(get("/accounts/" + WRONG_ACCOUNT + "/holdings"))
+        mockMvc.perform(get("/accounts/" + wrongAccountId + "/holdings"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void testGetHoldingsForNonInvestorAccount() throws Exception {
-        when(accountService.getOwnedAccount(ACCOUNT, USER, Investor.class))
+        when(accountService.getOwnedAccount(accountId, user, Investor.class))
                 .thenThrow(new ResponseStatusException(HttpStatus.FORBIDDEN));
 
-        mockMvc.perform(get("/accounts/" + ACCOUNT + "/holdings"))
+        mockMvc.perform(get("/accounts/" + accountId + "/holdings"))
                 .andExpect(status().isForbidden());
     }
 }

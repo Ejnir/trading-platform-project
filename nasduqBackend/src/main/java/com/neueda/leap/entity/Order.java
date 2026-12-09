@@ -1,7 +1,7 @@
 package com.neueda.leap.entity;
 
 import com.fasterxml.jackson.annotation.JsonIgnore;
-import com.fasterxml.jackson.annotation.JsonProperty;
+import com.neueda.leap.enums.Currency;
 import com.neueda.leap.enums.OrderStatus;
 import com.neueda.leap.enums.Side;
 import jakarta.persistence.*;
@@ -47,4 +47,9 @@ public class Order {
     @Setter
     @Column(nullable = false)
     private Instant tradeDate;
+
+    // BUY: currency a cash shortfall is converted from. SELL: currency the proceeds are converted into. Null: no conversion.
+    @Setter
+    @Enumerated(EnumType.STRING)
+    private Currency settlementCurrency;
 }

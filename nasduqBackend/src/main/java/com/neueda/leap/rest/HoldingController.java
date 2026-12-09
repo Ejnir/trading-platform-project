@@ -1,6 +1,6 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.HoldingResponse;
+import com.neueda.leap.dtos.HoldingResponse;
 import com.neueda.leap.entity.Investor;
 import com.neueda.leap.service.AccountService;
 import com.neueda.leap.service.CurrentUserProvider;

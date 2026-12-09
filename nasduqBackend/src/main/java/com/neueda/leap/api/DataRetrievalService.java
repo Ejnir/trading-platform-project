@@ -9,9 +9,6 @@ import org.springframework.web.client.RestClient;
 
 @Service
 public class DataRetrievalService {
-    private final String API_KEY;
-    private final String API_URL;
-
     private static final String BASE_STOCK_QUOTES_URI = "/v1/quotes";
     private static final String BASE_CANDLES_URI = "/v1/candles";
     private final RestClient restClient;
@@ -20,18 +17,16 @@ public class DataRetrievalService {
 
     public DataRetrievalService(
             RestClient.Builder builder,
-            @Value("${stock.api.key}") String API_KEY,
-            @Value("${stock.api.url}") String API_URL,
+            @Value("${stock.api.key}") String apiKey,
+            @Value("${stock.api.url}") String apiUrl,
             @Value("${yfinance.service.url}") String yfinanceUrl
     ) {
-        if (API_KEY == null || API_KEY.isBlank()) {
+        if (apiKey == null || apiKey.isBlank()) {
             throw new IllegalStateException("API_KEY must be set and non-blank");
         }
-        if (API_URL == null || API_URL.isBlank()) {
+        if (apiUrl == null || apiUrl.isBlank()) {
             throw new IllegalStateException("API_URL must be set and non-blank");
         }
-        this.API_KEY = API_KEY;
-        this.API_URL = API_URL;
         // Cloned before the API key header is added below so the key is not sent to the yfinance service.
         SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
         factory.setConnectTimeout(Duration.ofSeconds(3));
@@ -41,13 +36,13 @@ public class DataRetrievalService {
                 .requestFactory(factory)
                 .build();
         this.candleRestClient = builder.clone()
-                .baseUrl(API_URL)
-                .defaultHeader("X-Api-Key", API_KEY)
+                .baseUrl(apiUrl)
+                .defaultHeader("X-Api-Key", apiKey)
                 .requestFactory(factory)
                 .build();
         this.restClient = builder
-                .baseUrl(API_URL)
-                .defaultHeader("X-Api-Key", API_KEY)
+                .baseUrl(apiUrl)
+                .defaultHeader("X-Api-Key", apiKey)
                 .build();
     }
 

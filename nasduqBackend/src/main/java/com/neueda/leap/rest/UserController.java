@@ -1,6 +1,6 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.UserResponse;
+import com.neueda.leap.dtos.UserResponse;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.UserService;
 import lombok.AllArgsConstructor;

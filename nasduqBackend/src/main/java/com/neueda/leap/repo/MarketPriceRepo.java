@@ -22,6 +22,7 @@ public interface MarketPriceRepo extends JpaRepository<MarketPrice, MarketPriceI
 
     interface DailyHoldingsValue {
         String getDay();
+        String getCurrency();
         BigDecimal getHoldingsValue();
     }
 
@@ -44,11 +45,13 @@ public interface MarketPriceRepo extends JpaRepository<MarketPrice, MarketPriceI
 
     @Query(nativeQuery = true, value = """
             SELECT to_char(mp.price_date AT TIME ZONE 'UTC', 'YYYY-MM-DD') AS day,
+                   i.currency AS currency,
                    SUM(h.quantity * mp.close_price) AS "holdingsValue"
             FROM holdings h
             JOIN market_prices mp ON mp.instrument_id = h.instrument_id
+            JOIN instruments i ON i.instrument_id = h.instrument_id
             WHERE h.account_id = :accountId AND mp.price_date >= :since AND mp.close_price IS NOT NULL
-            GROUP BY day
+            GROUP BY day, i.currency
             ORDER BY day
             """)
     List<DailyHoldingsValue> findDailyHoldingsValue(@Param("accountId") UUID accountId,

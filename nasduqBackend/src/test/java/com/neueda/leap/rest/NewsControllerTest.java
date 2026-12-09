@@ -1,6 +1,6 @@
 package com.neueda.leap.rest;
 
-import com.neueda.leap.DTOs.NewsArticle;
+import com.neueda.leap.dtos.NewsArticle;
 import com.neueda.leap.service.CurrentUserProvider;
 import com.neueda.leap.service.NewsService;
 import org.junit.jupiter.api.BeforeEach;

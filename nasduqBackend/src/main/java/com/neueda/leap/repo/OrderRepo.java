@@ -11,6 +11,7 @@ import java.util.UUID;
 
 public interface OrderRepo extends JpaRepository<Order, UUID>{
     List<Order> findByAccountAccountId(UUID accountId);
+    List<Order> findAllByOrderByTradeDateDesc();
     List<Order> findByStatusAndTradeDateBefore(OrderStatus status, Instant cutoff);
     List<Order> findByAccountAccountIdAndSideAndStatusIn(UUID accountId, Side side, List<OrderStatus> statuses);
 }

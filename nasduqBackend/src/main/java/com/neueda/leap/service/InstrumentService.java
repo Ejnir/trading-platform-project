@@ -1,14 +1,14 @@
 package com.neueda.leap.service;
 
-import com.neueda.leap.DTOs.InstrumentResponse;
-import com.neueda.leap.DTOs.data.Quote;
-import org.slf4j.Logger;
-import org.slf4j.LoggerFactory;
+import com.neueda.leap.dtos.InstrumentResponse;
+import com.neueda.leap.dtos.data.Quote;
 import com.neueda.leap.entity.Instrument;
 import com.neueda.leap.entity.MarketPrice;
 import com.neueda.leap.repo.InstrumentRepo;
 import com.neueda.leap.repo.MarketRepo;
 import lombok.AllArgsConstructor;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
