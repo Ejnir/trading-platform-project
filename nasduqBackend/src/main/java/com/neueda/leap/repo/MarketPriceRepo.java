@@ -26,17 +26,19 @@ public interface MarketPriceRepo extends JpaRepository<MarketPrice, MarketPriceI
         BigDecimal getHoldingsValue();
     }
 
-    // Latest close and the close before it, per instrument that has at least two prices.
+    // Keep live quote requests bounded to the dashboard's featured US equities.
     @Query(nativeQuery = true, value = """
             SELECT i.symbol AS symbol, i.currency AS currency,
                    latest.close_price AS price, previous.close_price AS "previousClose"
             FROM instruments i
-            JOIN LATERAL (SELECT close_price FROM market_prices mp
+            LEFT JOIN LATERAL (SELECT close_price FROM market_prices mp
                           WHERE mp.instrument_id = i.instrument_id AND mp.close_price IS NOT NULL
                           ORDER BY mp.price_date DESC LIMIT 1) latest ON TRUE
-            JOIN LATERAL (SELECT close_price FROM market_prices mp
+            LEFT JOIN LATERAL (SELECT close_price FROM market_prices mp
                           WHERE mp.instrument_id = i.instrument_id AND mp.close_price IS NOT NULL
                           ORDER BY mp.price_date DESC OFFSET 1 LIMIT 1) previous ON TRUE
+            WHERE i.symbol IN ('AAPL', 'AMD', 'AMZN', 'AVGO', 'GOOGL', 'JPM', 'META', 'MSFT',
+                               'NFLX', 'NVDA', 'ORCL', 'TSLA', 'V', 'WMT', 'XOM')
             ORDER BY i.symbol
             """)
     List<PriceMove> findLatestMoves();

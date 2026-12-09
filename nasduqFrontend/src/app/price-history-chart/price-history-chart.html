@@ -1,0 +1,46 @@
+<section class="chart-card" [attr.aria-label]="title()">
+	<div class="chart-toolbar">
+		<div>
+			<h3 class="h5 mb-1">{{ title() }}</h3>
+			@if (hint() || hasTrades()) {
+				<p class="card-hint mb-0">{{ hint() }}@if (hasTrades()) { ◇ marks buys, △ marks sells.}</p>
+			}
+		</div>
+		<div class="btn-group range-group" role="group" aria-label="Chart mode">
+			<button type="button" class="btn btn-sm range-btn" [class.active]="effectiveMode() === 'value'" [attr.aria-pressed]="effectiveMode() === 'value'" [disabled]="mixedCurrencies()" (click)="mode.set('value')">Value</button>
+			<button type="button" class="btn btn-sm range-btn" [class.active]="effectiveMode() === 'percent'" [attr.aria-pressed]="effectiveMode() === 'percent'" (click)="mode.set('percent')">% change</button>
+		</div>
+		<div class="btn-group range-group" role="group" aria-label="Time range">
+			@for (r of ranges; track r) {
+				<button type="button" class="btn btn-sm range-btn" [class.active]="r === range()" [attr.aria-pressed]="r === range()" (click)="range.set(r)">{{ r }}</button>
+			}
+		</div>
+	</div>
+
+	<ng-content />
+
+	@if (mixedCurrencies()) {
+		<p class="card-hint mb-2">These instruments trade in different currencies, so the chart shows percent change since the start of the range.</p>
+	}
+	@if (failed() && !noData()) {
+		<p class="text-danger small mb-2">Price history could not be loaded for every selection.</p>
+	}
+
+	<div class="chart-wrap">
+		@if (series().length === 0) {
+			<p class="chart-message">{{ emptyMessage() }}</p>
+		} @else if (loading()) {
+			<p class="chart-message"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading price history…</p>
+		} @else if (noData()) {
+			<p class="chart-message" [class.text-danger]="failed()" role="status">
+				{{ failed() ? 'Could not load price history.' : 'No price history is available for this range.' }}
+			</p>
+		}
+		<canvas
+			#chartCanvas
+			role="img"
+			aria-label="Line chart of price history over time for the selected instruments"
+			[class.invisible]="series().length === 0 || loading() || noData()"
+		></canvas>
+	</div>
+</section>

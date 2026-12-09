@@ -1,6 +1,7 @@
 package com.neueda.leap.entity;
 
 import java.util.UUID;
+import java.time.Instant;
 
 import jakarta.persistence.Column;
 import com.neueda.leap.enums.Currency;
@@ -39,6 +40,10 @@ public class CashMovement {
     @Setter 
     @Column(nullable = false)
     private BigDecimal amount;
+
+    @Setter
+    @Column(name = "occurred_at")
+    private Instant occurredAt;
 
     @Setter
     @Column(nullable = false)

@@ -7,5 +7,8 @@ import com.neueda.leap.entity.CashMovement;
 
 public interface CashMovementRepo extends JpaRepository<CashMovement, UUID> {
     List<CashMovement> findByAccountAccountId(UUID accountId);
+    List<CashMovement> findByAccountAccountIdOrderByOccurredAtAsc(UUID accountId);
     List<CashMovement> findByOrderEventEventId(UUID orderId);
+
+    long countByAccountAccountIdAndOccurredAtIsNull(UUID accountId);
 }

@@ -130,7 +130,8 @@ CREATE TABLE cash_movements (
 	movement_id UUID PRIMARY KEY, 
 	account_id UUID REFERENCES accounts(account_id) NOT NULL,
 	movement_type VARCHAR NOT NULL, 
-    amount NUMERIC NOT NULL,
+	amount NUMERIC NOT NULL,
+	occurred_at TIMESTAMPTZ,
 	currency VARCHAR CHECK (currency IN ('USD', 'GBP', 'INR')) NOT NULL,
 	fx_rate NUMERIC,
 	order_event_id UUID REFERENCES order_events(event_id) UNIQUE

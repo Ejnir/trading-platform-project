@@ -1,4 +1,4 @@
-import { ChangeDetectorRef, Component, computed, effect, inject, signal } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, OnDestroy, ViewChild, computed, effect, inject, signal } from '@angular/core';
 import { CurrencyPipe, DatePipe, DecimalPipe, NgClass } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { RouterLink } from '@angular/router';
@@ -17,10 +17,23 @@ import {
   bootstrapPlusCircle,
   bootstrapWallet2,
 } from '@ng-icons/bootstrap-icons';
+import {
+  CategoryScale,
+  Chart,
+  Filler,
+  LineController,
+  LineElement,
+  LinearScale,
+  PointElement,
+  Tooltip,
+} from 'chart.js';
 import { catchError, forkJoin, map, of, timeout } from 'rxjs';
 import { AuthService } from '../auth/auth.service';
 import { Breakdown } from '../breakdown/breakdown';
 import { Footer } from '../footer/footer';
+import { NewsArticle, NewsService } from '../news/news.service';
+
+Chart.register(LineController, LineElement, PointElement, LinearScale, CategoryScale, Filler, Tooltip);
 
 type Range = 'week' | 'month' | 'year';
 
@@ -28,20 +41,48 @@ interface HoldingDto {
   instrumentId: string;
   marketId: string;
   instrumentSymbol: string;
+  exchangeName?: string | null;
   quantity: number;
   averageCost: number;
   currency: string;
 }
 
 interface HoldingRow {
+  instrumentId: string;
+  marketId: string;
   symbol: string;
+  exchangeName?: string | null;
   quantity: number;
   marketValue: number;
-  currency: string;
+  currency?: string;
 }
 
 interface OrderDto {
-  orderId: string;
+  orderId?: string;
+  eventId?: string;
+  instrumentId?: string;
+  marketId?: string;
+  currency?: string;
+  instrumentSymbol: string;
+  side: string;
+  quantity: number;
+  amount?: number;
+  status: string;
+  tradeDate: string;
+  settlementDate?: string | null;
+}
+
+interface CashMovementDto {
+  movementId: string;
+  movementType: string;
+  amount: number;
+  occurredAt: string | null;
+  currency?: string;
+  orderEventId: string | null;
+}
+
+interface RecentOrder {
+  id: string;
   instrumentSymbol: string;
   side: string;
   quantity: number;
@@ -56,29 +97,15 @@ interface MarketQuote {
   changePercent: number;
 }
 
-interface NewsItem {
-  newsId: string;
-  headline: string;
-  source: string;
-  publishedAt: string;
-}
-
-interface PerformancePoint {
+interface CandlePoint {
   date: string;
-  value: number;
+  adjclose: number;
 }
 
-interface Tick {
-  pos: number;
-  label: string;
-}
-
-const W = 600;
-const H = 210;
-const LEFT = 52;
-const RIGHT = 12;
-const TOP = 12;
-const BOTTOM = 26;
+const RANGE_DAYS: Record<Range, number> = { week: 7, month: 30, year: 366 };
+const UP = '#368727';
+const DOWN = '#b5524a';
+const roundToCents = (value: number) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 @Component({
   imports: [Breakdown, CurrencyPipe, DatePipe, DecimalPipe, NgClass, NgIcon, RouterLink, Footer],
@@ -103,16 +130,15 @@ const BOTTOM = 26;
     }),
   ],
 })
-export class Home {
+export class Home implements OnDestroy {
   private readonly http = inject(HttpClient);
   private readonly auth = inject(AuthService);
   private readonly cdr = inject(ChangeDetectorRef);
-
-  readonly chartW = W;
-  readonly chartH = H;
-  readonly plotLeft = LEFT;
-  readonly plotRight = W - RIGHT;
-  readonly plotBottom = H - BOTTOM;
+  private readonly newsService = inject(NewsService);
+  private readonly candleCache = new Map<string, CandlePoint[]>();
+  private chart: Chart | null = null;
+  private canvas?: ElementRef<HTMLCanvasElement>;
+  private chartSeq = 0;
 
   readonly ranges: { key: Range; label: string }[] = [
     { key: 'week', label: 'Week' },
@@ -121,125 +147,69 @@ export class Home {
   ];
 
   readonly holdings = signal<HoldingRow[]>([]);
-  readonly orders = signal<OrderDto[]>([]);
+  readonly orders = signal<RecentOrder[]>([]);
+  readonly tradeHistory = signal<OrderDto[]>([]);
+  readonly cashMovements = signal<CashMovementDto[]>([]);
+  readonly cashHistoryIncomplete = signal(false);
   readonly market = signal<MarketQuote[]>([]);
-  readonly news = signal<NewsItem[]>([]);
+  readonly news = this.newsService.articles;
+  readonly cash = signal(0);
   readonly balances = signal<Record<string, number>>({});
   readonly defaultCurrency = signal('USD');
-  readonly settingsLoaded = signal(false);
   // Units of the default currency per unit of each currency
   readonly rates = signal<Record<string, number> | null>(null);
-  readonly series = signal<PerformancePoint[]>([]);
   readonly selectedRange = signal<Range>('week');
+  readonly chartLoading = signal(false);
+  readonly chartHistoryLoading = signal(false);
+  readonly firstPurchaseDay = signal<string | null>(null);
+  readonly change = signal(0);
+  readonly hasSeries = signal(false);
 
-  // Converted into the default currency; the default currency itself needs no rate
-  private toDefault(amount: number, currency: string): number {
+  // The profile only stores a username, so that is the display name.
+  readonly displayName = computed(() => this.auth.currentUser() ?? 'Investor');
+  private toDefault(amount: number, currency = this.defaultCurrency()): number {
     const rate = currency === this.defaultCurrency() ? 1 : (this.rates()?.[currency] ?? 0);
     return amount * rate;
   }
-
-  readonly cash = computed(() =>
-    Object.entries(this.balances()).reduce((s, [currency, amount]) => s + this.toDefault(amount, currency), 0),
-  );
-  readonly holdingsValue = computed(() =>
-    this.holdings().reduce((s, h) => s + this.toDefault(h.marketValue, h.currency), 0),
-  );
+  readonly holdingsValue = computed(() => roundToCents(this.holdings().reduce(
+    (sum, holding) => sum + this.toDefault(holding.marketValue, holding.currency), 0,
+  )));
   private readonly holdingsByCurrency = computed(() => {
     const totals: Record<string, number> = {};
-    for (const h of this.holdings()) {
-      totals[h.currency] = (totals[h.currency] ?? 0) + h.marketValue;
+    for (const holding of this.holdings()) {
+      const currency = holding.currency ?? this.defaultCurrency();
+      totals[currency] = (totals[currency] ?? 0) + holding.marketValue;
     }
     return totals;
   });
-
-  // One line per non-zero amount, for the hover text on each total
   readonly cashLines = computed(() => this.lines(this.balances()));
   readonly holdingsLines = computed(() => this.lines(this.holdingsByCurrency()));
   readonly totalLines = computed(() => {
-    const combined: Record<string, number> = { ...this.balances() };
+    const combined = { ...this.balances() };
     for (const [currency, amount] of Object.entries(this.holdingsByCurrency())) {
       combined[currency] = (combined[currency] ?? 0) + amount;
     }
     return this.lines(combined);
   });
-
   private lines(amounts: Record<string, number>): string[] {
     return Object.entries(amounts)
       .filter(([, amount]) => amount > 0)
       .map(([currency, amount]) => new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(amount));
   }
+  readonly totalValue = computed(() => roundToCents(this.cash() + this.holdingsValue()));
 
-  readonly totalValue = computed(() => this.cash() + this.holdingsValue());
-
-  private readonly bounds = computed(() => {
-    const values = this.series().map((p) => p.value);
-    if (!values.length) {
-      return { min: 0, max: 1 };
+  @ViewChild('chartCanvas')
+  set chartCanvas(ref: ElementRef<HTMLCanvasElement> | undefined) {
+    if (ref === this.canvas) {
+      return;
     }
-    const min = Math.min(...values);
-    const max = Math.max(...values);
-    const pad = (max - min || max * 0.02 || 1) * 0.1;
-    return { min: min - pad, max: max + pad };
-  });
-
-  private readonly coords = computed(() => {
-    const p = this.series();
-    const { min, max } = this.bounds();
-    const innerW = W - LEFT - RIGHT;
-    const innerH = H - TOP - BOTTOM;
-    return p.map((pt, i) => ({
-      x: LEFT + (p.length > 1 ? i / (p.length - 1) : 0.5) * innerW,
-      y: TOP + (1 - (pt.value - min) / (max - min)) * innerH,
-    }));
-  });
-
-  readonly linePath = computed(() => this.coords().map((c, i) => `${i ? 'L' : 'M'}${c.x},${c.y}`).join(' '));
-  readonly areaPath = computed(() => {
-    const c = this.coords();
-    return c.length
-      ? `${this.linePath()} L${c[c.length - 1].x},${H - BOTTOM} L${c[0].x},${H - BOTTOM} Z`
-      : '';
-  });
-
-  readonly change = computed(() => {
-    const p = this.series();
-    return p.length > 1 && p[0].value ? ((p[p.length - 1].value - p[0].value) / p[0].value) * 100 : 0;
-  });
-
-  readonly yTicks = computed<Tick[]>(() => {
-    const { min, max } = this.bounds();
-    const steps = 4;
-    return Array.from({ length: steps + 1 }, (_, i) => {
-      const value = min + ((max - min) * i) / steps;
-      return { pos: TOP + (1 - i / steps) * (H - TOP - BOTTOM), label: this.compact(value) };
-    });
-  });
-
-  readonly xTicks = computed<Tick[]>(() => {
-    const p = this.series();
-    const c = this.coords();
-    if (!p.length) {
-      return [];
+    this.canvas = ref;
+    this.chart?.destroy();
+    this.chart = null;
+    if (ref) {
+      this.renderChart();
     }
-    const wanted = Math.min(this.selectedRange() === 'year' ? 12 : 6, p.length);
-    const indexes = new Set<number>();
-    const labels: Tick[] = [];
-    const seenMonths = new Set<string>();
-    for (let i = 0; i < wanted; i++) {
-      const idx = wanted === 1 ? 0 : Math.round((i * (p.length - 1)) / (wanted - 1));
-      if (indexes.has(idx)) {
-        continue;
-      }
-      indexes.add(idx);
-      const label = this.dateLabel(p[idx].date, this.selectedRange() === 'year');
-      if (this.selectedRange() === 'year' && seenMonths.has(label)) {
-        continue;
-      }
-      seenMonths.add(label);
-      labels.push({ pos: c[idx].x, label });
-    }
-    return labels;
-  });
+  }
 
   constructor() {
     this.auth.getSettings().subscribe({
@@ -249,37 +219,41 @@ export class Home {
 
     effect(() => {
       const accountId = this.auth.selectedAccountId();
-      const range = this.selectedRange();
-      if (!this.settingsLoaded()) {
-        return;
-      }
-      const currency = this.defaultCurrency();
-      if (accountId) {
-        this.loadPerformance(accountId, range, currency);
-      } else {
-        this.series.set([]);
-      }
-    });
-
-    effect(() => {
-      const accountId = this.auth.selectedAccountId();
       if (accountId) {
         this.loadAccountData(accountId);
       } else {
+        this.chartSeq++;
+        this.chartHistoryLoading.set(false);
+        this.firstPurchaseDay.set(null);
+        this.tradeHistory.set([]);
+        this.cashMovements.set([]);
+        this.cashHistoryIncomplete.set(false);
+        this.cash.set(0);
         this.balances.set({});
         this.holdings.set([]);
         this.orders.set([]);
       }
     });
 
+    // Redraw whenever live values or the range change.
+    effect(() => {
+      this.holdings();
+      this.cash();
+      this.selectedRange();
+      this.chartHistoryLoading();
+      this.firstPurchaseDay();
+      this.loadChartData();
+    });
+
+    this.newsService.load();
     this.http.get<MarketQuote[]>('/markets/snapshot').pipe(catchError(() => of([]))).subscribe((q) => {
       this.market.set(q);
       this.cdr.markForCheck();
     });
-    this.http.get<NewsItem[]>('/markets/headlines', { params: { limit: 5 } }).pipe(catchError(() => of([]))).subscribe((n) => {
-      this.news.set(n);
-      this.cdr.markForCheck();
-    });
+  }
+
+  ngOnDestroy(): void {
+    this.chart?.destroy();
   }
 
   selectRange(r: Range) {
@@ -304,11 +278,11 @@ export class Home {
   }
 
   statusLabel(status: string) {
-    return status.replace('_', ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
+    return status.replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
   }
 
-  timeAgo(iso: string): string {
-    const minutes = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  timeAgo(article: NewsArticle): string {
+    const minutes = Math.max(0, Math.round((Date.now() - article.publishedAt * 1000) / 60000));
     if (minutes < 60) {
       return `${minutes}m ago`;
     }
@@ -316,76 +290,365 @@ export class Home {
     return hours < 24 ? `${hours}h ago` : `${Math.round(hours / 24)}d ago`;
   }
 
-  private compact(value: number): string {
-    return new Intl.NumberFormat('en-US', {
-      style: 'currency',
-      currency: this.defaultCurrency(),
-      notation: 'compact',
-      maximumFractionDigits: 1,
-    }).format(value);
-  }
-
-  private dateLabel(date: string, monthOnly: boolean): string {
-    return new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', {
-      month: 'short',
-      ...(monthOnly ? {} : { day: 'numeric' }),
-      timeZone: 'UTC',
-    });
-  }
-
-  private useDefaultCurrency(currency: string) {
+  private useDefaultCurrency(currency: string): void {
     this.defaultCurrency.set(currency);
-    this.settingsLoaded.set(true);
     this.http
       .get<Record<string, number>>('/fx/rates', { params: { to: currency } })
       .pipe(catchError(() => of(null)))
       .subscribe((rates) => {
         this.rates.set(rates);
+        const balances = this.balances();
+        this.cash.set(roundToCents(Object.entries(balances).reduce(
+          (sum, [code, amount]) => sum + this.toDefault(Number(amount), code), 0,
+        )));
         this.cdr.markForCheck();
       });
   }
 
-  private loadPerformance(accountId: string, range: Range, currency: string) {
-    this.http
-      .get<PerformancePoint[]>(`/accounts/${accountId}/performance`, { params: { range, currency } })
-      .pipe(catchError(() => of([] as PerformancePoint[])))
-      .subscribe((points) => {
-        if (this.auth.selectedAccountId() === accountId && this.selectedRange() === range) {
-          this.series.set(points.map((p) => ({ date: p.date, value: Number(p.value) })));
-          this.cdr.markForCheck();
+  private loadChartData() {
+    if (this.chartHistoryLoading()) {
+      this.chartSeq++;
+      this.chartLoading.set(true);
+      return;
+    }
+    const holdings = this.holdings();
+    const instruments = new Map<string, { instrumentId: string; marketId: string }>();
+    holdings.forEach((holding) => instruments.set(holding.instrumentId, holding));
+    this.tradeHistory().forEach((trade) => {
+      if (trade.instrumentId && trade.marketId && trade.status === 'FILLED') {
+        instruments.set(trade.instrumentId, { instrumentId: trade.instrumentId, marketId: trade.marketId });
+      }
+    });
+    const seq = ++this.chartSeq;
+    const missing = [...instruments.values()].filter((h) => !this.candleCache.has(h.instrumentId));
+    if (!missing.length) {
+      this.chartLoading.set(false);
+      this.renderChart();
+      return;
+    }
+    this.chartLoading.set(true);
+    forkJoin(
+      missing.map((h) =>
+        this.http
+          .get<CandlePoint[]>(
+            `/markets/${encodeURIComponent(h.marketId)}/instruments/${encodeURIComponent(h.instrumentId)}/candles`,
+          )
+          .pipe(
+            timeout({ first: 15000 }),
+            catchError(() => of([] as CandlePoint[])),
+          ),
+      ),
+    ).subscribe((results) => {
+      results.forEach((candles, i) => this.candleCache.set(missing[i].instrumentId, candles));
+      if (seq !== this.chartSeq) {
+        return;
+      }
+      this.chartLoading.set(false);
+      this.renderChart();
+      this.cdr.markForCheck();
+    });
+  }
+
+  // Replay filled trades and dated cash flows against each day's latest available close.
+  private buildSeries(): { day: string; value: number | null }[] {
+    const todayDate = new Date();
+    const today = todayDate.toISOString().slice(0, 10);
+    const startDate = new Date(todayDate);
+    startDate.setUTCDate(startDate.getUTCDate() - RANGE_DAYS[this.selectedRange()]);
+    const startDay = startDate.toISOString().slice(0, 10);
+    const trades = this.tradeHistory()
+      .flatMap((trade) => {
+        if (trade.status !== 'FILLED' || !trade.instrumentId || (trade.side !== 'BUY' && trade.side !== 'SELL')) {
+          return [];
         }
+        const day = this.chartDay(trade.settlementDate ?? trade.tradeDate);
+        return day ? [{ ...trade, day, instrumentId: trade.instrumentId }] : [];
+      })
+      .sort((a, b) => a.day.localeCompare(b.day) || (a.settlementDate ?? a.tradeDate).localeCompare(b.settlementDate ?? b.tradeDate));
+    const firstPurchaseDay = trades.find((trade) => trade.side === 'BUY')?.day ?? null;
+    this.firstPurchaseDay.set(firstPurchaseDay);
+
+    const tradeById = new Map(trades.map((trade) => [trade.eventId, trade]));
+    const flows: { day: string; amount: number }[] = [];
+    const movementsWithTrade = new Set<string>();
+    let incompleteCashHistory = false;
+    for (const movement of this.cashMovements()) {
+      const relatedTrade = movement.orderEventId ? tradeById.get(movement.orderEventId) : undefined;
+      const day = movement.occurredAt
+        ? this.chartDay(movement.occurredAt)
+        : relatedTrade?.day ?? null;
+      if (movement.orderEventId && relatedTrade) {
+        movementsWithTrade.add(movement.orderEventId);
+      }
+      if (day) {
+        flows.push({ day, amount: this.toDefault(Number(movement.amount), movement.currency ?? this.defaultCurrency()) });
+      } else {
+        incompleteCashHistory = true;
+      }
+    }
+    for (const trade of trades) {
+      if (trade.eventId && movementsWithTrade.has(trade.eventId)) {
+        continue;
+      }
+      const amount = Number(trade.amount ?? 0);
+      flows.push({
+        day: trade.day,
+        amount: this.toDefault(trade.side === 'BUY' ? -amount : amount, trade.currency ?? this.defaultCurrency()),
       });
+    }
+    this.cashHistoryIncomplete.set(incompleteCashHistory);
+    const totalKnownFlows = flows.reduce((total, flow) => total + flow.amount, 0);
+    const openingCash = this.cash() - totalKnownFlows;
+
+    const instruments = new Map<string, {
+      quantity: number;
+      currency: string;
+      prices: { day: string; value: number }[];
+      priceIndex: number;
+      lastPrice?: number;
+    }>();
+    for (const trade of trades) {
+      if (!instruments.has(trade.instrumentId)) {
+        const prices = (this.candleCache.get(trade.instrumentId) ?? [])
+          .filter((point) => point.adjclose != null)
+          .map((point) => ({ day: this.chartDay(point.date), value: Number(point.adjclose) }))
+          .filter((point): point is { day: string; value: number } => point.day !== null)
+          .sort((a, b) => a.day.localeCompare(b.day));
+        const currency = trade.currency
+          ?? this.holdings().find((holding) => holding.instrumentId === trade.instrumentId)?.currency
+          ?? this.defaultCurrency();
+        instruments.set(trade.instrumentId, { quantity: 0, currency, prices, priceIndex: 0 });
+      }
+    }
+    let tradeIndex = 0;
+    let flowIndex = 0;
+    let cash = openingCash;
+    flows.sort((a, b) => a.day.localeCompare(b.day));
+    const days: string[] = [];
+    const cursor = new Date(`${startDay}T00:00:00Z`);
+    const end = new Date(`${today}T00:00:00Z`);
+    while (cursor <= end) {
+      days.push(cursor.toISOString().slice(0, 10));
+      cursor.setUTCDate(cursor.getUTCDate() + 1);
+    }
+    return days.map((day) => {
+      if (firstPurchaseDay === null || day < firstPurchaseDay) {
+        return { day, value: null };
+      }
+      while (tradeIndex < trades.length && trades[tradeIndex].day <= day) {
+        const trade = trades[tradeIndex++];
+        const position = instruments.get(trade.instrumentId)!;
+        position.quantity += trade.side === 'BUY' ? trade.quantity : -trade.quantity;
+      }
+      while (flowIndex < flows.length && flows[flowIndex].day <= day) {
+        cash += flows[flowIndex++].amount;
+      }
+
+      let total = cash;
+      let missingPrice = false;
+      for (const position of instruments.values()) {
+        while (position.priceIndex < position.prices.length && position.prices[position.priceIndex].day <= day) {
+          position.lastPrice = position.prices[position.priceIndex++].value;
+        }
+        if (position.quantity > 0) {
+          if (position.lastPrice == null) {
+            missingPrice = true;
+          } else {
+            total += this.toDefault(position.quantity * position.lastPrice, position.currency);
+          }
+        }
+      }
+      if (missingPrice) {
+        return { day, value: null };
+      }
+      return { day, value: total };
+    });
+  }
+
+  private chartDay(value: string | null | undefined): string | null {
+    if (!value) {
+      return null;
+    }
+    const timestamp = Date.parse(value);
+    return Number.isNaN(timestamp) ? null : new Date(timestamp).toISOString().slice(0, 10);
+  }
+
+  private renderChart() {
+    const canvas = this.canvas?.nativeElement;
+    const series = this.buildSeries();
+    const populated = series.filter((point): point is { day: string; value: number } => point.value !== null);
+    this.hasSeries.set(populated.length > 0);
+    const first = populated[0]?.value;
+    const lastValue = populated[populated.length - 1]?.value;
+    const change = populated.length > 1 && first ? ((lastValue - first) / first) * 100 : 0;
+    this.change.set(change);
+    if (!canvas) {
+      return;
+    }
+
+    const color = change >= 0 ? UP : DOWN;
+    const dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+    const text = dark ? '#adb5bd' : '#566259';
+    const grid = dark ? 'rgba(255, 255, 255, 0.07)' : 'rgba(30, 55, 32, 0.07)';
+    const money = new Intl.NumberFormat(undefined, { style: 'currency', currency: this.defaultCurrency() });
+    const axisCurrency = new Intl.NumberFormat('en-US', {
+      style: 'currency',
+      currency: this.defaultCurrency(),
+      maximumFractionDigits: 0,
+    });
+    const values = populated.map((point) => point.value);
+    const dataMin = values.length ? Math.min(...values) : 0;
+    const dataMax = values.length ? Math.max(...values) : 0;
+    const padding = Math.max((dataMax - dataMin) * 0.15, Math.abs(dataMax) * 0.001, 1);
+    const yMin = Math.max(0, dataMin - padding);
+    const yMax = dataMax + padding;
+    const data = {
+      labels: series.map((p) => this.formatChartDate(p.day)),
+      datasets: [
+        {
+          label: 'Account value',
+          data: series.map((p) => p.value),
+          borderColor: color,
+          backgroundColor: (ctx: { chart: Chart }) => {
+            const { ctx: c, chartArea } = ctx.chart;
+            if (!chartArea) {
+              return 'transparent';
+            }
+            const gradient = c.createLinearGradient(0, chartArea.top, 0, chartArea.bottom);
+            gradient.addColorStop(0, `${color}33`);
+            gradient.addColorStop(1, `${color}00`);
+            return gradient;
+          },
+          borderWidth: 2.5,
+          fill: true,
+          tension: 0.3,
+          pointRadius: populated.length === 1 ? 3 : 0,
+          pointHoverRadius: 6,
+          pointHoverBackgroundColor: color,
+        },
+      ],
+    };
+    const options = {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { mode: 'index' as const, intersect: false },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          padding: 12,
+          cornerRadius: 10,
+          backgroundColor: 'rgba(23, 36, 26, 0.94)',
+          titleColor: '#d4f1cd',
+          bodyColor: '#fff',
+          callbacks: {
+            label: (item: { parsed: { y: number | null } }) => ` Account value: ${money.format(item.parsed.y ?? 0)}`,
+          },
+        },
+      },
+      scales: {
+        x: {
+          grid: { display: false },
+          border: { display: false },
+          ticks: { color: text, maxTicksLimit: 8, maxRotation: 0, autoSkip: true },
+        },
+        y: {
+          min: yMin,
+          max: yMax,
+          grid: { color: grid },
+          border: { display: false },
+          ticks: {
+            color: text,
+            maxTicksLimit: 5,
+            precision: 0,
+            callback: (v: string | number) => axisCurrency.format(Number(v)),
+          },
+        },
+      },
+    };
+
+    if (!this.chart) {
+      this.chart = new Chart(canvas, { type: 'line', data, options });
+      return;
+    }
+    this.chart.data = data;
+    this.chart.options = options;
+    this.chart.update();
+  }
+
+  private formatChartDate(day: string): string {
+    const [year, month, date] = day.split('-').map(Number);
+    const monthName = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' })
+      .format(new Date(Date.UTC(year, month - 1, date)))
+      .replace(/\.$/, '');
+    const includeYear = year !== new Date().getFullYear();
+    return `${monthName}. ${date}${includeYear ? `, ${year}` : ''}`;
   }
 
   private loadAccountData(accountId: string) {
+    this.chartSeq++;
+    this.chartHistoryLoading.set(true);
+    this.chartLoading.set(true);
+    this.firstPurchaseDay.set(null);
     this.http
       .get<{ balances: Record<string, number> | null }>(`/accounts/${accountId}`)
       .pipe(catchError(() => of({ balances: {} as Record<string, number> })))
       .subscribe((a) => {
         if (this.auth.selectedAccountId() === accountId) {
-          this.balances.set(a.balances ?? {});
+          const balances = a.balances ?? {};
+          this.balances.set(balances);
+          this.cash.set(roundToCents(Object.entries(balances).reduce(
+            (sum, [currency, amount]) => sum + this.toDefault(Number(amount), currency), 0,
+          )));
           this.cdr.markForCheck();
         }
       });
 
-    this.http
-      .get<OrderDto[]>(`/accounts/${accountId}/orders`)
-      .pipe(catchError(() => of([] as OrderDto[])))
-      .subscribe((orders) => {
-        if (this.auth.selectedAccountId() === accountId) {
-          this.orders.set(
-            [...orders].sort((a, b) => Date.parse(b.tradeDate) - Date.parse(a.tradeDate)).slice(0, 5),
-          );
-          this.cdr.markForCheck();
+    // Open orders and settled order events live in separate endpoints, so both feed the list.
+    forkJoin({
+      open: this.http.get<OrderDto[]>(`/accounts/${accountId}/orders`).pipe(catchError(() => of([] as OrderDto[]))),
+      events: this.http
+        .get<OrderDto[]>('/order-events', { params: { accountId } })
+        .pipe(catchError(() => of([] as OrderDto[]))),
+      cashMovements: this.http
+        .get<CashMovementDto[]>(`/accounts/${accountId}/cash-movements`)
+        .pipe(catchError(() => of([] as CashMovementDto[]))),
+    }).subscribe(({ open, events, cashMovements }) => {
+      if (this.auth.selectedAccountId() !== accountId) {
+        return;
+      }
+      this.tradeHistory.set(events);
+      this.cashMovements.set(cashMovements);
+      const firstPurchase = events
+        .filter((event) => event.status === 'FILLED' && event.side === 'BUY')
+        .map((event) => event.settlementDate ?? event.tradeDate)
+        .filter((date) => Boolean(date))
+        .sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+      this.firstPurchaseDay.set(firstPurchase ? firstPurchase.slice(0, 10) : null);
+      this.chartHistoryLoading.set(false);
+      const seen = new Set<string>();
+      const merged: RecentOrder[] = [];
+      for (const o of [...open, ...events]) {
+        const key = `${o.instrumentSymbol}|${o.side}|${o.quantity}|${o.tradeDate}`;
+        if (seen.has(key)) {
+          continue;
         }
-      });
+        seen.add(key);
+        merged.push({
+          id: o.orderId ?? o.eventId ?? key,
+          instrumentSymbol: o.instrumentSymbol,
+          side: o.side,
+          quantity: o.quantity,
+          status: o.status,
+          tradeDate: o.tradeDate,
+        });
+      }
+      this.orders.set(merged.sort((a, b) => Date.parse(b.tradeDate) - Date.parse(a.tradeDate)).slice(0, 5));
+      this.cdr.markForCheck();
+    });
 
     this.http
       .get<HoldingDto[]>(`/accounts/${accountId}/holdings`)
-      .pipe(
-        map((holdings) => holdings),
-        catchError(() => of([] as HoldingDto[])),
-      )
+      .pipe(catchError(() => of([] as HoldingDto[])))
       .subscribe((holdings) => {
         if (!holdings.length) {
           this.holdings.set([]);
@@ -409,10 +672,13 @@ export class Home {
           if (this.auth.selectedAccountId() === accountId) {
             this.holdings.set(
               holdings.map((h, i) => ({
+                instrumentId: h.instrumentId,
+                marketId: h.marketId,
                 symbol: h.instrumentSymbol,
+                exchangeName: h.exchangeName,
                 quantity: h.quantity,
-                marketValue: prices[i] * h.quantity,
                 currency: h.currency,
+                marketValue: roundToCents(prices[i] * h.quantity),
               })),
             );
             this.cdr.markForCheck();
