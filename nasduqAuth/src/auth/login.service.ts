@@ -3,6 +3,7 @@ import {
   ConflictException,
   ForbiddenException,
   HttpException,
+  NotFoundException,
   Inject,
   Injectable,
   Logger,
@@ -202,6 +203,93 @@ export class LoginService {
           cashBalance: '0',
         });
       }
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  private async assertAdmin(username: string): Promise<{ userId: string }> {
+    const [user] = await this.db
+      .select({ userId: users.userId, role: users.role })
+      .from(users)
+      .where(eq(users.username, username));
+    if (!user) {
+      throw new UnauthorizedException('Invalid or expired access token.');
+    }
+    if (user.role !== 'ADMIN') {
+      throw new ForbiddenException('Admin access is required.');
+    }
+    return user;
+  }
+
+  async listUsers(adminUsername: string) {
+    try {
+      await this.assertAdmin(adminUsername);
+      const rows = await this.db
+        .select({
+          userId: users.userId,
+          username: users.username,
+          email: users.email,
+          role: users.role,
+          accountRole: accounts.role,
+          accountStatus: accounts.status,
+        })
+        .from(users)
+        .leftJoin(accounts, eq(accounts.userId, users.userId))
+        .orderBy(users.username);
+      const byUser = new Map<string, {
+        userId: string; username: string; email: string; role: string;
+        accountCount: number; accountTypes: string[]; hasActiveAccount: boolean;
+      }>();
+      for (const row of rows) {
+        const entry = byUser.get(row.userId) ?? {
+          userId: row.userId, username: row.username, email: row.email, role: row.role,
+          accountCount: 0, accountTypes: [], hasActiveAccount: false,
+        };
+        if (row.accountRole) {
+          entry.accountCount += 1;
+          if (!entry.accountTypes.includes(row.accountRole)) {
+            entry.accountTypes.push(row.accountRole);
+          }
+          entry.hasActiveAccount ||= row.accountStatus === 'ACTIVE';
+        }
+        byUser.set(row.userId, entry);
+      }
+      return [...byUser.values()];
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  // Removes the user and everything hanging off their accounts; admins can't be deleted, including by themselves.
+  async deleteUser(adminUsername: string, userId: string): Promise<void> {
+    try {
+      await this.assertAdmin(adminUsername);
+      const [target] = await this.db
+        .select({ userId: users.userId, role: users.role })
+        .from(users)
+        .where(eq(users.userId, userId));
+      if (!target) {
+        throw new NotFoundException('User not found.');
+      }
+      if (target.role === 'ADMIN') {
+        throw new ForbiddenException('Admin users cannot be deleted.');
+      }
+      await this.db.transaction(async (tx) => {
+        const owned = sql`(SELECT account_id FROM accounts WHERE user_id = ${userId})`;
+        await tx.execute(sql`DELETE FROM order_status_history WHERE order_id IN
+          (SELECT order_id FROM orders WHERE account_id IN ${owned}
+           UNION SELECT order_id FROM order_events WHERE account_id IN ${owned} AND order_id IS NOT NULL)`);
+        await tx.execute(sql`DELETE FROM cash_movements WHERE account_id IN ${owned}`);
+        await tx.execute(sql`DELETE FROM orders WHERE account_id IN ${owned}`);
+        await tx.execute(sql`DELETE FROM order_events WHERE account_id IN ${owned}`);
+        await tx.execute(sql`DELETE FROM holdings WHERE account_id IN ${owned}`);
+        await tx.execute(sql`DELETE FROM account_balances WHERE account_id IN ${owned}`);
+        await tx.execute(sql`DELETE FROM accounts WHERE user_id = ${userId}`);
+        await tx.execute(sql`DELETE FROM user_settings WHERE user_id = ${userId}`);
+        await tx.execute(sql`DELETE FROM users WHERE user_id = ${userId}`);
+      });
+      this.logger.log(`User deleted by admin ${this.safe(adminUsername)} userId=${this.safe(userId)}`);
     } catch (err) {
       throw this.translateError(err);
     }
