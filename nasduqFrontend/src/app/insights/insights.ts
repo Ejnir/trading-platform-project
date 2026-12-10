@@ -19,6 +19,8 @@ interface BuyerTypes {
   newCustomers: number[];
   returningCustomers: number[];
   symbols: string[];
+  buyers: number;
+  newBuyers: number;
 }
 
 interface TradingHours {
@@ -46,6 +48,52 @@ const REPORT_CHART_WIDTH = 760;
 const REPORT_CHART_HEIGHT = 320;
 
 export const BUCKET_COUNT = 10;
+
+// Index of the highest value (earliest on a tie) and how many other entries share it; null when nothing is above 0.
+function peak(counts: number[]): { index: number; ties: number } | null {
+  const max = Math.max(0, ...counts);
+  if (max === 0) {
+    return null;
+  }
+  return { index: counts.indexOf(max), ties: counts.filter((c) => c === max).length - 1 };
+}
+
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const tieNote = (ties: number, unit: string) => (ties ? ` (tied with ${plural(ties, `other ${unit}`)})` : '');
+
+const ALL_STOCKS = 'All stocks';
+const stockName = (stock: string) => (stock === ALL_STOCKS ? 'all stocks' : stock);
+
+export function busiestDayCaption(labels: string[], counts: number[], stock: string, days: number): string {
+  const top = peak(counts);
+  return top
+    ? `Most active order day for ${stockName(stock)} in the last ${days} days: ${labels[top.index]}, with ${plural(counts[top.index], 'order')}${tieNote(top.ties, 'day')}.`
+    : `No orders for ${stockName(stock)} in the last ${days} days.`;
+}
+
+export function newCustomerCaption(newBuyers: number, buyers: number, stock: string, days: number): string {
+  if (!buyers) {
+    return `No buy orders for ${stockName(stock)} in the last ${days} days.`;
+  }
+  const percent = Math.round((newBuyers / buyers) * 1000) / 10;
+  const allStocks = stock === ALL_STOCKS;
+  const detail =
+    allStocks
+      ? `${newBuyers} of ${buyers} buyer and stock pairs were a first-ever purchase of that stock`
+      : `${newBuyers} of ${plural(buyers, 'buyer')} made their first-ever purchase of ${stock} in this period`;
+  const who = allStocks ? 'buyers' : `customers who bought ${stock}`;
+  return `${percent}% of ${who} in the last ${days} days were new (${detail}).`;
+}
+
+export function busiestHourCaption(labels: string[], counts: number[], days: number): string {
+  const top = peak(counts);
+  if (!top) {
+    return `No orders in the last ${days} days.`;
+  }
+  const start = labels[top.index];
+  const end = `${String((top.index + 1) % 24).padStart(2, '0')}:00`;
+  return `Most active trading time across all markets in the last ${days} days: ${start}–${end} UTC, with ${plural(counts[top.index], 'order')}${tieNote(top.ties, 'hour')}.`;
+}
 
 export interface BucketedSeries {
   labels: string[];
@@ -252,20 +300,43 @@ export class Insights implements OnInit {
       pdf.text(`Generated ${new Date().toLocaleString()}`, margin, 68);
       pdf.text(`Period: last ${this.reportDays} days  |  Stock: ${stock}`, margin, 82);
 
-      const section = (title: string, y: number, image: string | null, empty: string) => {
+      // Draws a heading, the chart (or an empty message) and a one-line description below it; returns the next y.
+      const section = (title: string, y: number, image: string | null, empty: string, caption: string) => {
         pdf.setFontSize(13);
         pdf.text(title, margin, y);
-        if (image) {
-          pdf.addImage(image, 'PNG', margin, y + 10, chartWidth, chartHeight);
-        } else {
+        if (!image) {
           pdf.setFontSize(10);
           pdf.text(empty, margin, y + 24);
+          return y + 24 + 30;
         }
+        pdf.addImage(image, 'PNG', margin, y + 10, chartWidth, chartHeight);
+        pdf.setFontSize(10);
+        const lines = pdf.splitTextToSize(caption, chartWidth) as string[];
+        pdf.text(lines, margin, y + 10 + chartHeight + 16);
+        return y + 10 + chartHeight + 16 + lines.length * 12 + 24;
       };
-      section(`Daily order volume (${stock})`, 115, volume.labels.length ? volumeImage : null, 'No orders in this period.');
-      section(`New vs returning buyers (${stock})`, 125 + chartHeight + 40, buyers.labels.length ? buyersImage : null, 'No buy orders in this period.');
+      const buyersY = section(
+        `Daily order volume (${stock})`,
+        115,
+        volume.labels.length ? volumeImage : null,
+        'No orders in this period.',
+        busiestDayCaption(volume.labels, volume.orderCount, stock, this.reportDays),
+      );
+      section(
+        `New vs returning buyers (${stock})`,
+        buyersY,
+        buyers.labels.length ? buyersImage : null,
+        'No buy orders in this period.',
+        newCustomerCaption(buyers.newBuyers, buyers.buyers, stock, this.reportDays),
+      );
       pdf.addPage();
-      section('Most active trading times (all markets)', 50, hours.labels.length ? hoursImage : null, 'No orders in this period.');
+      section(
+        'Most active trading times (all markets)',
+        50,
+        hours.labels.length ? hoursImage : null,
+        'No orders in this period.',
+        busiestHourCaption(hours.labels, hours.orderCount, this.reportDays),
+      );
 
       pdf.save(`insights-report-${stock.replace(/\s+/g, '-').toLowerCase()}-${this.reportDays}d.pdf`);
     } catch {

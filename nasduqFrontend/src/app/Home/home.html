@@ -4,72 +4,110 @@
       <h1 class="h4 mb-0">Welcome back, {{ displayName() }}</h1>
       <p class="text-body-secondary small mb-0">Here is an overview of your investments.</p>
     </div>
-    <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" routerLink="/orders/new">
-      <ng-icon name="bootstrapPlusCircle" size="1.1em" color="currentColor"></ng-icon> Place Order
-    </a>
-  </div>
-
-  <div class="row g-2 mb-3">
-    <div class="col-12 col-md-4">
-      <div class="card stat"><div class="card-body d-flex align-items-center gap-3">
-        <span class="stat-icon bg-primary-subtle text-primary"><ng-icon name="bootstrapBank" size="1.2em" color="currentColor"></ng-icon></span>
-        <div><div class="text-body-secondary small">Total Account Value</div>
-          <app-breakdown [lines]="totalLines()" heading="Account value by currency"><div class="fs-5 fw-semibold">{{ totalValue() | currency: defaultCurrency() }}</div></app-breakdown></div>
-      </div></div>
-    </div>
-    <div class="col-12 col-md-4">
-      <div class="card stat"><div class="card-body d-flex align-items-center gap-3">
-        <span class="stat-icon bg-success-subtle text-success"><ng-icon name="bootstrapCashStack" size="1.2em" color="currentColor"></ng-icon></span>
-        <div><div class="text-body-secondary small">Available Cash</div>
-          <app-breakdown [lines]="cashLines()" heading="Cash by currency"><div class="fs-5 fw-semibold">{{ cash() | currency: defaultCurrency() }}</div></app-breakdown></div>
-      </div></div>
-    </div>
-    <div class="col-12 col-md-4">
-      <div class="card stat"><div class="card-body d-flex align-items-center gap-3">
-        <span class="stat-icon bg-warning-subtle text-warning"><ng-icon name="bootstrapPieChart" size="1.2em" color="currentColor"></ng-icon></span>
-        <div><div class="text-body-secondary small">Holdings Value</div>
-          <app-breakdown [lines]="holdingsLines()" heading="Holdings by currency"><div class="fs-5 fw-semibold">{{ holdingsValue() | currency: defaultCurrency() }}</div></app-breakdown></div>
-      </div></div>
-    </div>
-  </div>
-
-  <div class="card mb-3">
-    <div class="card-body py-2">
-      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <h2 class="h6 mb-0 d-flex align-items-center gap-2">
-          <ng-icon name="bootstrapGraphUp" size="1.1em" color="currentColor"></ng-icon> Portfolio Performance
-          <small [class]="change() >= 0 ? 'text-success' : 'text-danger'" [style.color]="change() < 0 ? '#b5524a' : null">
-            {{ change() >= 0 ? '▲' : '▼' }} {{ (change() < 0 ? -change() : change()) | number: '1.2-2' }}%
-          </small>
-        </h2>
-        <div class="btn-group btn-group-sm" role="group" aria-label="Chart range">
-          @for (r of ranges; track r.key) {
-            <button type="button" class="btn"
-              [class.btn-primary]="selectedRange() === r.key"
-              [class.btn-outline-primary]="selectedRange() !== r.key"
-              (click)="selectRange(r.key)">{{ r.label }}</button>
+    <div class="d-flex align-items-center gap-2">
+      @if (rearrangeMode()) {
+        <div #presetPicker class="preset-picker position-relative">
+          <button type="button" class="btn btn-outline-secondary btn-sm" [attr.aria-expanded]="presetMenuOpen()"
+            aria-haspopup="true" (click)="togglePresetMenu()">Presets</button>
+          @if (presetMenuOpen()) {
+            <div class="dropdown-menu show preset-menu">
+              <button type="button" class="dropdown-item" (click)="applyPreset('default')">Default layout</button>
+              <button type="button" class="dropdown-item" (click)="applyPreset('performanceFirst')">Performance first</button>
+              <button type="button" class="dropdown-item" (click)="applyPreset('marketAndOrdersFirst')">Market and orders first</button>
+              <div class="dropdown-divider"></div>
+              <button type="button" class="dropdown-item" [disabled]="!hasCustomPreset()"
+                (click)="applyPreset('custom')">Load custom layout</button>
+              <button type="button" class="dropdown-item" [disabled]="!hasSelectedAccount()"
+                (click)="saveCustomPreset()">Save current as custom</button>
+            </div>
           }
         </div>
-      </div>
-
-      <div class="chart-total fw-semibold small">Total: {{ totalValue() | currency: defaultCurrency() }}</div>
-      @if (cashHistoryIncomplete()) {
-        <p class="small text-warning-emphasis mb-1">Some older cash movements have no date, so historical cash values may be incomplete.</p>
       }
-      <div class="chart-wrap">
-        @if (chartLoading()) {
-          <p class="chart-message">Loading price history…</p>
-        } @else if (!hasSeries()) {
-          <p class="chart-message">No performance history available yet.</p>
-        }
-        <canvas #chartCanvas role="img" aria-label="Portfolio performance chart"
-          [class.invisible]="chartLoading() || !hasSeries()"></canvas>
-      </div>
+      <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
+        [class.active]="rearrangeMode()" [attr.aria-pressed]="rearrangeMode()"
+        (click)="toggleRearrangeMode()">
+        <ng-icon name="bootstrapListUl" size="1.1em" color="currentColor"></ng-icon>
+        {{ rearrangeMode() ? 'Done arranging' : 'Arrange widgets' }}
+      </button>
+      <a class="btn btn-primary btn-sm d-inline-flex align-items-center gap-1" routerLink="/orders/new">
+        <ng-icon name="bootstrapPlusCircle" size="1.1em" color="currentColor"></ng-icon> Place Order
+      </a>
     </div>
   </div>
 
-  <div class="row g-2">
-    <div class="col-12 col-lg-6">
+  @if (rearrangeMode()) {
+    <p class="small text-body-secondary mb-2" role="status">Drag any widget to move it. Select “Done arranging” when finished.</p>
+  }
+  <div class="row g-2 dashboard-widgets mb-3" cdkDropList [cdkDropListData]="widgetOrder()"
+    [cdkDropListDisabled]="!rearrangeMode()" cdkDropListOrientation="mixed" (cdkDropListDropped)="dropWidget($event)">
+    @for (widget of widgetOrder(); track widget) {
+      <div class="col-12 dashboard-widget" [class.col-lg-6]="widget !== 'performance'"
+        [class.widget-alone]="isWidgetAlone($index)"
+        cdkDrag [cdkDragDisabled]="!rearrangeMode()"
+        [class.widget-draggable]="rearrangeMode()" [class.widget-editing]="rearrangeMode()"
+        [attr.aria-label]="widget + ' dashboard widget'">
+        @switch (widget) {
+          @case ('accountSummary') {
+            <div class="card h-100"><div class="card-body py-2">
+              <div class="row g-2 align-items-center h-100">
+                <div class="col-12 text-center">
+                  <div class="d-flex justify-content-center align-items-center gap-2">
+                    <span class="stat-icon bg-primary-subtle text-primary"><ng-icon name="bootstrapBank" size="1.2em" color="currentColor"></ng-icon></span>
+                    <div class="text-body-secondary small">Total Account Value</div>
+                  </div>
+                  <app-breakdown [lines]="totalLines()" heading="Account value by currency"><div class="fs-5 fw-semibold">{{ totalValue() | currency: defaultCurrency() }}</div></app-breakdown>
+                </div>
+                <div class="col-6 border-top pt-2 text-center">
+                  <div class="d-flex justify-content-center align-items-center gap-2">
+                    <span class="stat-icon bg-success-subtle text-success"><ng-icon name="bootstrapCashStack" size="1.2em" color="currentColor"></ng-icon></span>
+                    <div class="text-body-secondary small">Available Cash</div>
+                  </div>
+                  <app-breakdown [lines]="cashLines()" heading="Cash by currency"><div class="fs-6 fw-semibold">{{ cash() | currency: defaultCurrency() }}</div></app-breakdown>
+                </div>
+                <div class="col-6 border-top pt-2 text-center">
+                  <div class="d-flex justify-content-center align-items-center gap-2">
+                    <span class="stat-icon bg-warning-subtle text-warning"><ng-icon name="bootstrapPieChart" size="1.2em" color="currentColor"></ng-icon></span>
+                    <div class="text-body-secondary small">Holdings Value</div>
+                  </div>
+                  <app-breakdown [lines]="holdingsLines()" heading="Holdings by currency"><div class="fs-6 fw-semibold">{{ holdingsValue() | currency: defaultCurrency() }}</div></app-breakdown>
+                </div>
+              </div>
+            </div></div>
+          }
+
+          @case ('performance') {
+            <div class="card h-100"><div class="card-body py-2">
+              <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+                <h2 class="h6 mb-0 d-flex align-items-center gap-2">
+                  <ng-icon name="bootstrapGraphUp" size="1.1em" color="currentColor"></ng-icon> Portfolio Performance
+                  <small [class]="change() >= 0 ? 'text-success' : 'text-danger'" [style.color]="change() < 0 ? '#b5524a' : null">
+                    {{ change() >= 0 ? '▲' : '▼' }} {{ (change() < 0 ? -change() : change()) | number: '1.2-2' }}%
+                  </small>
+                </h2>
+                <div class="btn-group btn-group-sm" role="group" aria-label="Chart range">
+                  @for (r of ranges; track r.key) {
+                    <button type="button" class="btn" [class.btn-primary]="selectedRange() === r.key"
+                      [class.btn-outline-primary]="selectedRange() !== r.key" (click)="selectRange(r.key)">{{ r.label }}</button>
+                  }
+                </div>
+              </div>
+              <div class="chart-total fw-semibold small">Total: {{ totalValue() | currency: defaultCurrency() }}</div>
+              @if (cashHistoryIncomplete()) {
+                <p class="small text-warning-emphasis mb-1">Some older cash movements have no date, so historical cash values may be incomplete.</p>
+              }
+              <div class="chart-wrap">
+                @if (chartLoading()) {
+                  <p class="chart-message">Loading price history…</p>
+                } @else if (!hasSeries()) {
+                  <p class="chart-message">No performance history available yet.</p>
+                }
+                <canvas #chartCanvas role="img" aria-label="Portfolio performance chart"
+                  [class.invisible]="chartLoading() || !hasSeries()"></canvas>
+              </div>
+            </div></div>
+          }
+
+          @case ('holdings') {
       <div class="card h-100"><div class="card-body py-2">
         <div class="panel-head">
           <h2 class="h6 mb-0"><ng-icon name="bootstrapWallet2" size="1.1em" color="currentColor"></ng-icon> Holdings Summary</h2>
@@ -87,9 +125,9 @@
           </tbody>
         </table>
       </div></div>
-    </div>
+          }
 
-    <div class="col-12 col-lg-6">
+          @case ('orders') {
       <div class="card h-100"><div class="card-body py-2">
         <div class="panel-head">
           <h2 class="h6 mb-0"><ng-icon name="bootstrapClockHistory" size="1.1em" color="currentColor"></ng-icon> Recent Orders</h2>
@@ -108,9 +146,9 @@
           </tbody>
         </table>
       </div></div>
-    </div>
+          }
 
-    <div class="col-12 col-lg-6">
+          @case ('market') {
       <div class="card h-100"><div class="card-body py-2 d-flex flex-column">
         <div class="panel-head">
           <h2 class="h6 mb-0"><ng-icon name="bootstrapGraphUp" size="1.1em" color="currentColor"></ng-icon> Market Snapshot</h2>
@@ -133,9 +171,9 @@
         </ul>
         </div>
       </div></div>
-    </div>
+          }
 
-    <div class="col-12 col-lg-6">
+          @case ('news') {
       <div class="card h-100"><div class="card-body py-2">
         <div class="panel-head">
           <h2 class="h6 mb-0"><ng-icon name="bootstrapNewspaper" size="1.1em" color="currentColor"></ng-icon> Market News</h2>
@@ -152,7 +190,13 @@
           }
         </ul>
       </div></div>
-    </div>
+          }
+        }
+        @if (rearrangeMode()) {
+          <div class="widget-drag-hint" aria-hidden="true"><ng-icon name="bootstrapListUl" size="1em" color="currentColor"></ng-icon> Drag anywhere</div>
+        }
+      </div>
+    }
   </div>
 </div>
 

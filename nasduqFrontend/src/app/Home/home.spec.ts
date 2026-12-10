@@ -2,6 +2,8 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
+import { AuthService } from '../auth/auth.service';
+import { DashboardLayoutService } from '../dashboard-layout.service';
 import { Home } from './home';
 
 describe('Home', () => {
@@ -21,6 +23,91 @@ describe('Home', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('toggles widget arrange mode and reorders dashboard panels', () => {
+    expect(component.rearrangeMode()).toBe(false);
+    expect(component.isWidgetAlone(0)).toBe(true);
+    component.toggleRearrangeMode();
+    expect(component.rearrangeMode()).toBe(true);
+
+    component.dropWidget({ previousIndex: 0, currentIndex: 2 } as Parameters<Home['dropWidget']>[0]);
+
+    expect(component.widgetOrder()).toEqual([
+      'performance', 'holdings', 'accountSummary', 'orders', 'market', 'news',
+    ]);
+    expect(component.isWidgetAlone(2)).toBe(false);
+    expect(component.isWidgetAlone(5)).toBe(true);
+    component.toggleRearrangeMode();
+    expect(component.rearrangeMode()).toBe(false);
+  });
+
+  it('applies built-in presets and saves and loads a custom layout per account', () => {
+    const accountId = 'dashboard-preset-test';
+    const auth = TestBed.inject(AuthService);
+    const layoutKey = `nasduq.dashboard.layout.${accountId}`;
+    const customKey = `nasduq.dashboard.custom.${accountId}`;
+    const customOrder: Parameters<typeof component.widgetOrder.set>[0] = [
+      'market', 'orders', 'accountSummary', 'performance', 'holdings', 'news',
+    ];
+    auth.selectedAccountId.set(accountId);
+
+    component.applyPreset('performanceFirst');
+    expect(component.widgetOrder()[0]).toBe('performance');
+    component.applyPreset('marketAndOrdersFirst');
+    expect(component.widgetOrder().slice(0, 2)).toEqual(['market', 'orders']);
+
+    component.widgetOrder.set(customOrder);
+    component.saveCustomPreset();
+    component.applyPreset('default');
+    expect(component.widgetOrder()[0]).toBe('accountSummary');
+    component.applyPreset('custom');
+    expect(component.widgetOrder()).toEqual(customOrder);
+
+    component.toggleRearrangeMode();
+    component.toggleRearrangeMode();
+    expect(JSON.parse(localStorage.getItem(layoutKey) ?? 'null')).toEqual(customOrder);
+
+    const otherAccountId = 'dashboard-preset-other-account';
+    const otherLayoutKey = `nasduq.dashboard.layout.${otherAccountId}`;
+    const otherOrder: Parameters<typeof component.widgetOrder.set>[0] = [
+      'performance', 'accountSummary', 'orders', 'holdings', 'news', 'market',
+    ];
+    localStorage.setItem(otherLayoutKey, JSON.stringify(otherOrder));
+    const home = component as unknown as { syncDashboardLayout: (id: string | null) => void };
+    home.syncDashboardLayout(otherAccountId);
+    expect(component.widgetOrder()).toEqual(otherOrder);
+    home.syncDashboardLayout(accountId);
+    expect(component.widgetOrder()).toEqual(customOrder);
+
+    auth.selectedAccountId.set(null);
+    localStorage.removeItem(layoutKey);
+    localStorage.removeItem(customKey);
+    localStorage.removeItem(otherLayoutKey);
+  });
+
+  it('closes the presets menu after an outside click', () => {
+    component.presetMenuOpen.set(true);
+    fixture.detectChanges();
+
+    document.body.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+    expect(component.presetMenuOpen()).toBe(false);
+  });
+
+  it('finishes and saves arrangement when the header requests a menu', () => {
+    const accountId = 'dashboard-header-menu-account';
+    const layoutKey = `nasduq.dashboard.layout.${accountId}`;
+    TestBed.inject(AuthService).selectedAccountId.set(accountId);
+    component.widgetOrder.set(['performance', 'accountSummary', 'orders', 'holdings', 'news', 'market']);
+    component.toggleRearrangeMode();
+
+    TestBed.inject(DashboardLayoutService).finishEditing();
+
+    expect(component.rearrangeMode()).toBe(false);
+    expect(JSON.parse(localStorage.getItem(layoutKey) ?? 'null')).toEqual(component.widgetOrder());
+    localStorage.removeItem(layoutKey);
+    TestBed.inject(AuthService).selectedAccountId.set(null);
   });
 
   it('keeps the selected date range and leaves values blank before the first filled purchase', () => {
