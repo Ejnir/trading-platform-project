@@ -72,6 +72,10 @@ describe('PriceHistoryChart', () => {
 
     expect(text()).not.toContain('No price history');
     expect(text()).toContain('◇ marks buys, △ marks sells.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('.card-hint [aria-hidden="true"]')?.textContent).toContain('marks buys, △ marks sells.');
+    expect((fixture.nativeElement as HTMLElement).querySelector('canvas')?.getAttribute('aria-describedby')).toBe('price-history-chart-description');
+    expect((fixture.nativeElement as HTMLElement).querySelector('details table')?.textContent).toContain('Sold 1 @ $12.00');
+    expect((fixture.nativeElement as HTMLElement).querySelector('details table')?.textContent).toContain(today);
   });
 
   it('shows a message when there are no candles', async () => {

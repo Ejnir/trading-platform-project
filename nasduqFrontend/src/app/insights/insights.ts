@@ -156,6 +156,7 @@ export class Insights implements OnInit {
   state: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
 
   chartData: ChartConfiguration<'line'>['data'] = { labels: [], datasets: [] };
+  volumeRows: { dateRange: string; totalAmount: number; orders: number }[] = [];
   private readonly colors = themeColors();
 
   private volumeRanges: string[] = [];
@@ -188,6 +189,7 @@ export class Insights implements OnInit {
   buyerState: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
 
   buyerChartData: ChartConfiguration<'bar'>['data'] = { labels: [], datasets: [] };
+  buyerRows: { dateRange: string; newCustomers: number; returningCustomers: number }[] = [];
   readonly buyerChartOptions: ChartConfiguration<'bar'>['options'] = {
     responsive: true,
     maintainAspectRatio: false,
@@ -208,6 +210,7 @@ export class Insights implements OnInit {
   hoursState: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
 
   hoursChartData: ChartConfiguration<'bar'>['data'] = { labels: [], datasets: [] };
+  hoursRows: { hour: string; orders: number }[] = [];
   readonly hoursChartOptions: ChartConfiguration<'bar'>['options'] = {
     responsive: true,
     maintainAspectRatio: false,
@@ -394,6 +397,7 @@ export class Insights implements OnInit {
       next: (data) => {
         this.hoursMarkets = data.markets ?? [];
         this.hoursChartData = { labels: data.labels, datasets: [{ label: 'Orders', data: data.orderCount, backgroundColor: GREEN }] };
+        this.hoursRows = data.labels.map((hour, i) => ({ hour, orders: data.orderCount[i] ?? 0 }));
         this.hoursState = data.labels.length ? 'ready' : 'empty';
         this.cdr.markForCheck();
       },
@@ -425,6 +429,11 @@ export class Insights implements OnInit {
         this.buyerSymbols = data.symbols ?? [];
         const buckets = bucketSeries(data.labels, [data.newCustomers, data.returningCustomers], this.buyerDays);
         this.buyerRanges = buckets.ranges;
+        this.buyerRows = buckets.ranges.map((dateRange, i) => ({
+          dateRange,
+          newCustomers: buckets.series[0][i] ?? 0,
+          returningCustomers: buckets.series[1][i] ?? 0,
+        }));
         this.buyerChartData = {
           labels: buckets.labels,
           datasets: [
@@ -463,6 +472,11 @@ export class Insights implements OnInit {
         this.symbols = data.symbols ?? [];
         const buckets = bucketSeries(data.labels, [data.totalAmount, data.orderCount], this.days);
         this.volumeRanges = buckets.ranges;
+        this.volumeRows = buckets.ranges.map((dateRange, i) => ({
+          dateRange,
+          totalAmount: buckets.series[0][i] ?? 0,
+          orders: buckets.series[1][i] ?? 0,
+        }));
         this.chartData = {
           labels: buckets.labels,
           datasets: [

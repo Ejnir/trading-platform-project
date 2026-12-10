@@ -74,6 +74,12 @@ export class PriceHistoryChart {
   readonly mixedCurrencies = computed(() => new Set(this.series().map((s) => s.currency)).size > 1);
   readonly effectiveMode = computed<ChartMode>(() => (this.mixedCurrencies() ? 'percent' : this.mode()));
   readonly hasTrades = computed(() => this.series().some((s) => (s.trades?.length ?? 0) > 0));
+  readonly chartDescription = computed(() => {
+    const plot = this.plot();
+    const names = plot.items.map(({ s }) => s.label).join(', ') || 'selected instruments';
+    const measure = plot.percent ? 'percent change' : this.valueTitle();
+    return `${names}: ${measure} over ${this.range()}. Open the chart data table for plotted values and any buy or sell details.`;
+  });
 
   readonly plot = computed(() => {
     this.candleVersion();
@@ -98,6 +104,27 @@ export class PriceHistoryChart {
   readonly noData = computed(
     () => this.series().length > 0 && !this.loading() && this.plot().labels.length === 0,
   );
+
+  readonly accessibleRows = computed(() => {
+    const { items, values, labels, notes } = this.plot();
+    return items.flatMap(({ s }, seriesIndex) => labels.flatMap((date, pointIndex) => {
+      const value = values[seriesIndex].get(date);
+      const trades = notes[seriesIndex].get(pointIndex)?.map(({ note }) => note) ?? [];
+      return value === undefined && trades.length === 0
+        ? []
+        : [{ date, instrument: s.label, value: value ?? null, currency: s.currency, trades }];
+    }));
+  });
+
+  formatAccessibleValue(value: number | null, currency: string): string {
+    if (value === null) {
+      return 'No plotted value';
+    }
+    if (this.effectiveMode() === 'percent') {
+      return `${value >= 0 ? '+' : ''}${value.toFixed(2)}%`;
+    }
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(value);
+  }
 
   constructor() {
     effect(() => {

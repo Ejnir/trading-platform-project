@@ -103,8 +103,28 @@
                   <p class="chart-message">No performance history available yet.</p>
                 }
                 <canvas #chartCanvas role="img" aria-label="Portfolio performance chart"
+                  aria-describedby="portfolio-chart-description"
                   [class.invisible]="chartLoading() || !hasSeries()"></canvas>
               </div>
+              @if (hasSeries()) {
+                <p id="portfolio-chart-description" class="small text-body-secondary mb-2">
+                  Daily account value in {{ defaultCurrency() }} from {{ chartPoints()[0].day }} through {{ chartPoints()[chartPoints().length - 1].day }}. Open the chart data table for every plotted value.
+                </p>
+                <details class="small">
+                  <summary>View chart data</summary>
+                  <div class="table-responsive chart-data-scroll mt-2" role="region" aria-label="Scrollable portfolio chart data" tabindex="0">
+                    <table class="table table-sm align-middle mb-0">
+                      <caption class="visually-hidden">Daily portfolio account values</caption>
+                      <thead><tr><th scope="col">Date</th><th scope="col">Account value ({{ defaultCurrency() }})</th></tr></thead>
+                      <tbody>
+                        @for (point of chartPoints(); track point.day) {
+                          <tr><td>{{ point.day }}</td><td>{{ point.value | currency: defaultCurrency() }}</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              }
             </div></div>
           }
 
