@@ -44,6 +44,7 @@ public class OrderService {
     private final OrderStatusHistoryService historyService;
     private final FxService fxService;
     private final CashLedger cashLedger;
+    private final OrderSubmittedPublisher submittedPublisher;
 
     public Stream<Order> findByAccountAccountId(UUID accountId) {
         verifyInvestorAccount(accountId);
@@ -75,10 +76,11 @@ public class OrderService {
         order.setStatus(OrderStatus.SUBMITTED);
         orderRepo.save(order);
         historyService.recordOrderStatus(order.getOrderId(), OrderStatus.SUBMITTED);
-        return order;
-    }
+                submittedPublisher.publish(order.getOrderId());
+                return order;
+            }
 
-    // Validates and fills a submitted order; called by the scheduler once the validation delay has elapsed.
+            // Validates and fills a submitted order; called by the Kafka consumer once the validation delay has elapsed.
     @Transactional
     public void processOrder(UUID orderId) {
         Order loaded = orderRepo.findById(orderId).orElse(null);

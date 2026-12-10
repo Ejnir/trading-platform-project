@@ -79,6 +79,8 @@ class OrderServiceTest {
     private OrderStatusHistoryService historyService;
     @Mock
     private FxService fxService;
+    @Mock
+    private OrderSubmittedPublisher submittedPublisher;
 
     private Investor account;
     private Instrument instrument;
@@ -110,7 +112,7 @@ class OrderServiceTest {
 
         orderService = new OrderService(orderRepo, instrumentRepo, accountRepo, orderEventRepo, cashMovementRepo,
             holdingService, priceService, rejectionRecorder, historyService, fxService,
-            new CashLedger(cashMovementRepo));
+            new CashLedger(cashMovementRepo), submittedPublisher);
     }
 
     @Test
