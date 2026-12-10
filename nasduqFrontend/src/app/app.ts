@@ -8,7 +8,7 @@ import { VolumePreferenceService } from './volume-preference.service';
 
 const WARN_AFTER_MS = 3 * 60 * 1000;
 const LOGOUT_AFTER_MS = 5 * 60 * 1000;
-const CLICK_REFRESH_AFTER_MS = 5 * 1000;
+const ACTIVITY_REFRESH_AFTER_MS = 5 * 1000;
 
 @Component({
   selector: 'app-root',
@@ -17,8 +17,9 @@ const CLICK_REFRESH_AFTER_MS = 5 * 1000;
   template: `
   <app-header></app-header>
   @if (secondsLeft() !== null) {
-    <button type="button" class="idle-warning" (click)="stayLoggedIn()">
-      Are you still there? You will be logged out in {{ secondsLeft() }}s for being idle. Click here to stay logged in.
+    <span class="visually-hidden" role="status">Your session is about to expire due to inactivity. Interact with the page to stay logged in.</span>
+    <button type="button" class="idle-warning">
+      Are you still there? You will be logged out in {{ secondsLeft() }}s for being idle. Interact with the page to stay logged in.
     </button>
   }
   @if (orderNotices.pollError()) {
@@ -50,6 +51,7 @@ export class App implements OnDestroy {
   protected readonly jumpscare = inject(JumpscareService);
   private readonly volume = inject(VolumePreferenceService);
   protected readonly orderNotices = inject(OrderNotificationService);
+  private lastActivityRefreshAt = 0;
 
   constructor(private readonly auth: AuthService, router: Router) {
     effect(() => {
@@ -66,8 +68,22 @@ export class App implements OnDestroy {
 
   @HostListener('document:click')
   protected onClick(): void {
-    // Throttled so rapid clicking doesn't send a request each time.
-    if ((this.auth.idleMs() ?? 0) > CLICK_REFRESH_AFTER_MS) {
+    this.refreshAfterActivity();
+  }
+
+  @HostListener('document:focusin')
+  protected onFocusIn(): void {
+    this.refreshAfterActivity();
+  }
+
+  private refreshAfterActivity(): void {
+    // Throttle combined click/focus events so one interaction starts at most one refresh.
+    const now = Date.now();
+    if (
+      (this.auth.idleMs() ?? 0) > ACTIVITY_REFRESH_AFTER_MS &&
+      now - this.lastActivityRefreshAt > ACTIVITY_REFRESH_AFTER_MS
+    ) {
+      this.lastActivityRefreshAt = now;
       this.stayLoggedIn();
     }
   }
