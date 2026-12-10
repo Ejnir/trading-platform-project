@@ -70,7 +70,11 @@
 						@else {
 							@for (total of totals; track total.currency) {
 								<div [class.text-success]="total.gainLoss > 0" [class.text-danger]="total.gainLoss < 0">
-									{{ total.gainLoss > 0 ? '+' : '' }}{{ total.gainLoss | currency: total.currency }}
+									@if (total.gainLoss < 0) {
+										<span aria-hidden="true">{{ total.gainLoss | currency: total.currency }}</span><span class="visually-hidden">minus {{ -total.gainLoss | currency: total.currency }}</span>
+									} @else {
+										{{ total.gainLoss > 0 ? '+' : '' }}{{ total.gainLoss | currency: total.currency }}
+									}
 								</div>
 							}
 						}
@@ -129,7 +133,11 @@
 											<td class="text-end">{{ row.price | currency: row.currency }}</td>
 											<td class="text-end">{{ row.marketValue | currency: row.currency }}</td>
 											<td class="text-end gain-loss" [class.text-success]="row.gainLoss > 0" [class.text-danger]="row.gainLoss < 0">
-												{{ row.gainLoss > 0 ? '+' : '' }}{{ row.gainLoss | currency: row.currency }}
+																	@if (row.gainLoss < 0) {
+																		<span aria-hidden="true">{{ row.gainLoss | currency: row.currency }}</span><span class="visually-hidden">minus {{ -row.gainLoss | currency: row.currency }}</span>
+																	} @else {
+																		{{ row.gainLoss > 0 ? '+' : '' }}{{ row.gainLoss | currency: row.currency }}
+																	}
 												@if (row.gainLossPercent !== null) {
 													<small class="d-block">({{ row.gainLossPercent > 0 ? '+' : '' }}{{ row.gainLossPercent | number: '1.2-2' }}%)</small>
 												}
