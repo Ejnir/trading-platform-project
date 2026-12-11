@@ -1,5 +1,5 @@
 import { CurrencyPipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, effect, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router } from '@angular/router';
@@ -41,6 +41,7 @@ export class Instruments implements OnInit {
   private fills: OrderEventRow[] = [];
   private fillsRequestSeq = 0;
   private instrumentsRequestSeq = 0;
+  private pricesRequestSeq = 0;
   private defaultMarketId = '';
 
   readonly maxCharted = MAX_CHARTED;
@@ -52,11 +53,18 @@ export class Instruments implements OnInit {
   instruments: TradableInstrument[] = [];
   instrumentsLoading = false;
   instrumentsUnavailable = false;
+  livePricesLoading = false;
+  currentPage = 0;
+  readonly pageSize = 25;
   searchTerm = '';
   selectedInstrument: TradableInstrument | null = null;
   charted: ChartedInstrument[] = [];
   chartSeries: ChartSeries[] = [];
   orderTargetId = '';
+
+  get selectableMarkets(): MarketOption[] {
+    return this.markets.filter((market) => market.marketSymbol.toUpperCase() !== 'FX');
+  }
 
   constructor() {
     effect(() => {
@@ -90,6 +98,19 @@ export class Instruments implements OnInit {
     return this.instruments.filter((i) =>
       `${i.symbol} ${i.companyName ?? ''} ${i.exchangeName} ${i.assetClass}`.toLocaleLowerCase().includes(query),
     );
+  }
+
+  get displayedInstruments(): TradableInstrument[] {
+    const start = this.currentPage * this.pageSize;
+    return this.filteredInstruments.slice(start, start + this.pageSize);
+  }
+
+  get pageCount(): number {
+    return Math.max(1, Math.ceil(this.filteredInstruments.length / this.pageSize));
+  }
+
+  displaySymbol(symbol: string): string {
+    return symbol.replace(/\.NS$/i, ' (NSE)').replace(/\.BO$/i, ' (BSE)');
   }
 
   // Charted instruments first, then the highlighted row if it isn't already charted.
@@ -136,6 +157,9 @@ export class Instruments implements OnInit {
     this.searchTerm = '';
     this.selectedInstrument = null;
     this.instruments = [];
+    this.currentPage = 0;
+    this.pricesRequestSeq++;
+    this.livePricesLoading = false;
     this.instrumentsUnavailable = false;
     this.instrumentsLoading = false;
     if (!marketId) {
@@ -152,6 +176,7 @@ export class Instruments implements OnInit {
           }
           this.instruments = instruments;
           this.instrumentsLoading = false;
+          this.loadVisiblePrices();
           this.cdr.markForCheck();
         },
         error: () => {
@@ -160,6 +185,54 @@ export class Instruments implements OnInit {
           }
           this.instrumentsLoading = false;
           this.instrumentsUnavailable = true;
+          this.cdr.markForCheck();
+        },
+      });
+  }
+
+  searchChanged(): void {
+    this.currentPage = 0;
+    this.loadVisiblePrices();
+  }
+
+  changePage(page: number): void {
+    this.currentPage = Math.max(0, Math.min(page, this.pageCount - 1));
+    this.loadVisiblePrices();
+  }
+
+  private loadVisiblePrices(): void {
+    const marketId = this.selectedMarketId;
+    const instruments = this.displayedInstruments;
+    const seq = ++this.pricesRequestSeq;
+    if (!marketId || instruments.length === 0) {
+      this.livePricesLoading = false;
+      return;
+    }
+    let params = new HttpParams();
+    for (const instrument of instruments) {
+      params = params.append('instrumentIds', instrument.instrumentId);
+    }
+    this.livePricesLoading = true;
+    this.http
+      .get<Record<string, number>>(`/markets/${encodeURIComponent(marketId)}/instruments/prices`, { params })
+      .pipe(timeout({ first: 30000 }))
+      .subscribe({
+        next: (prices) => {
+          if (seq !== this.pricesRequestSeq || marketId !== this.selectedMarketId) {
+            return;
+          }
+          this.instruments = this.instruments.map((instrument) => ({
+            ...instrument,
+            latestPrice: prices[instrument.instrumentId] ?? instrument.latestPrice,
+          }));
+          this.livePricesLoading = false;
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          if (seq !== this.pricesRequestSeq) {
+            return;
+          }
+          this.livePricesLoading = false;
           this.cdr.markForCheck();
         },
       });

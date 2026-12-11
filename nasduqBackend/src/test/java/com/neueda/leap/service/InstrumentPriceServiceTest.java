@@ -3,6 +3,10 @@ package com.neueda.leap.service;
 import com.neueda.leap.dtos.InstrumentPriceResponse;
 import com.neueda.leap.dtos.data.Quote;
 import com.neueda.leap.entity.Instrument;
+import com.neueda.leap.entity.StockExchange;
+import com.neueda.leap.enums.AssetClass;
+import com.neueda.leap.enums.Currency;
+import com.neueda.leap.enums.Region;
 import com.neueda.leap.repo.InstrumentRepo;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -15,11 +19,18 @@ import org.springframework.web.server.ResponseStatusException;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.times;
+import static org.mockito.Mockito.verify;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyMap;
+import static org.mockito.ArgumentMatchers.eq;
 
 @ExtendWith(MockitoExtension.class)
 class InstrumentPriceServiceTest {
@@ -107,6 +118,64 @@ class InstrumentPriceServiceTest {
             org.mockito.ArgumentMatchers.anyCollection())).thenThrow(new IllegalStateException("valkey down"));
 
         assertEquals(HttpStatus.SERVICE_UNAVAILABLE, statusOf(instrumentId));
+    }
+
+        @Test
+        void testGetPricesForInstrumentPage() {
+        StockExchange exchange = new StockExchange();
+        exchange.setName("NYSEArca");
+        exchange.setRegion(Region.US);
+        instrument.setSymbol("AAA");
+        instrument.setAssetClass(AssetClass.ETF);
+        instrument.setCurrency(Currency.USD);
+        instrument.setExchange(exchange);
+        Quote quote = quoteAt("101.25");
+        when(instrumentRepo.findByInstrumentIdInAndExchange_Market_MarketId(List.of(instrumentId), marketId))
+            .thenReturn(List.of(instrument));
+        when(priceService.getStockInfo(any(String[].class), eq(Region.US), eq(AssetClass.ETF), eq(Currency.USD)))
+            .thenReturn(Map.of("AAA", quote));
+        when(priceService.pickQuote(eq(instrument), anyMap())).thenReturn(quote);
+
+        assertEquals(Map.of(instrumentId, new BigDecimal("101.25")),
+            instrumentPriceService.getPrices(marketId, List.of(instrumentId)));
+        }
+
+    @Test
+    void testIndianEquityPageSplitsBeforeNseAndBseSymbolExpansion() {
+        StockExchange exchange = new StockExchange();
+        exchange.setName("NSE");
+        exchange.setRegion(Region.IN);
+        List<Instrument> indianInstruments = java.util.stream.IntStream.range(0, 13).mapToObj(index -> {
+            Instrument item = new Instrument();
+            item.setInstrumentId(UUID.randomUUID());
+            item.setSymbol("IND" + index);
+            item.setAssetClass(AssetClass.EQUITY);
+            item.setCurrency(Currency.INR);
+            item.setExchange(exchange);
+            return item;
+        }).toList();
+        when(instrumentRepo.findByInstrumentIdInAndExchange_Market_MarketId(
+                indianInstruments.stream().map(Instrument::getInstrumentId).toList(), marketId))
+                .thenReturn(indianInstruments);
+        when(priceService.getStockInfo(any(String[].class), eq(Region.IN), eq(AssetClass.EQUITY), eq(Currency.INR)))
+                .thenAnswer(invocation -> {
+                    String[] symbols = invocation.getArgument(0);
+                    Map<String, Quote> quotes = new java.util.HashMap<>();
+                    for (String symbol : symbols) {
+                        quotes.put(symbol + ".NS", quoteAt("100"));
+                        quotes.put(symbol + ".BO", quoteAt("100"));
+                    }
+                    return quotes;
+                });
+        when(priceService.pickQuote(any(Instrument.class), anyMap()))
+                .thenReturn(quoteAt("100"));
+
+        Map<UUID, BigDecimal> prices = instrumentPriceService.getPrices(
+                marketId, indianInstruments.stream().map(Instrument::getInstrumentId).toList());
+
+        assertEquals(13, prices.size());
+        verify(priceService, times(2)).getStockInfo(
+                any(String[].class), eq(Region.IN), eq(AssetClass.EQUITY), eq(Currency.INR));
     }
 
     private Quote quoteAt(String price) {

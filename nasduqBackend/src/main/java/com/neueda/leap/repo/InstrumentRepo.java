@@ -18,4 +18,7 @@ public interface InstrumentRepo extends JpaRepository<Instrument, UUID> {
 
     @EntityGraph(attributePaths = {"exchange", "company", "marketPrices"})
     List<Instrument> findByTradableTrueAndExchange_Market_MarketIdOrderBySymbolAsc(UUID marketId);
+
+    @EntityGraph(attributePaths = {"exchange"})
+    List<Instrument> findByInstrumentIdInAndExchange_Market_MarketId(Collection<UUID> instrumentIds, UUID marketId);
 }

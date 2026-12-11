@@ -1,10 +1,10 @@
 import { CurrencyPipe } from '@angular/common';
-import { HttpClient } from '@angular/common/http';
+import { HttpClient, HttpParams } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject, input, output } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { bootstrapSearch } from '@ng-icons/bootstrap-icons';
 import { NgIcon, provideIcons } from '@ng-icons/core';
-import { timeout } from 'rxjs';
+import { Subscription, switchMap, timeout, timer } from 'rxjs';
 
 export interface TradableInstrument {
   instrumentId: string;
@@ -41,6 +41,9 @@ export class InstrumentPicker implements OnInit {
   readonly defaultMarketId = input('');
   readonly initialInstrumentId = input('');
   private pendingInstrumentId = '';
+  private priceRequestId = 0;
+  private pricesSubscription?: Subscription;
+  private readonly maxVisibleResults = 25;
   markets: MarketOption[] = [];
   instruments: TradableInstrument[] = [];
   selectedInstrument: TradableInstrument | null = null;
@@ -53,6 +56,10 @@ export class InstrumentPicker implements OnInit {
   instrumentsUnavailable = false;
   private instrumentRequestId = 0;
 
+  get selectableMarkets(): MarketOption[] {
+    return this.markets.filter((market) => market.marketSymbol.toUpperCase() !== 'FX');
+  }
+
   get filteredInstruments(): TradableInstrument[] {
     const query = this.searchTerm.trim().toLocaleLowerCase();
     if (!query) {
@@ -64,6 +71,29 @@ export class InstrumentPicker implements OnInit {
         .toLocaleLowerCase()
         .includes(query),
     );
+  }
+
+  get visibleInstruments(): TradableInstrument[] {
+    return this.filteredInstruments.slice(0, this.maxVisibleResults);
+  }
+
+  get hasMoreResults(): boolean {
+    return this.filteredInstruments.length > this.maxVisibleResults;
+  }
+
+  displaySymbol(symbol: string): string {
+    return symbol.replace(/\.NS$/i, ' (NSE)').replace(/\.BO$/i, ' (BSE)');
+  }
+
+  openResults(): void {
+    this.resultsOpen = true;
+    this.loadVisiblePrices(false);
+  }
+
+  searchChanged(): void {
+    if (this.resultsOpen) {
+      this.loadVisiblePrices(true);
+    }
   }
 
   ngOnInit(): void {
@@ -95,6 +125,7 @@ export class InstrumentPicker implements OnInit {
     this.instrumentSelected.emit(null);
     this.resultsOpen = false;
     this.instruments = [];
+    this.priceRequestId++;
     this.instrumentsUnavailable = false;
     this.instrumentsLoading = false;
 
@@ -114,6 +145,9 @@ export class InstrumentPicker implements OnInit {
           }
           this.instruments = instruments;
           this.instrumentsLoading = false;
+          if (this.resultsOpen) {
+            this.loadVisiblePrices();
+          }
           const pending = instruments.find((i) => i.instrumentId === pendingInstrumentId);
           if (pending) {
             this.selectInstrument(pending);
@@ -128,6 +162,42 @@ export class InstrumentPicker implements OnInit {
           this.instrumentsUnavailable = true;
           this.cdr.markForCheck();
         },
+      });
+  }
+
+  private loadVisiblePrices(debounce = false): void {
+    const instruments = this.visibleInstruments;
+    const marketId = this.selectedMarketId;
+    const requestId = ++this.priceRequestId;
+    this.pricesSubscription?.unsubscribe();
+    if (!marketId || instruments.length === 0) {
+      return;
+    }
+    let params = new HttpParams();
+    for (const instrument of instruments) {
+      params = params.append('instrumentIds', instrument.instrumentId);
+    }
+    const request = this.http
+      .get<Record<string, number>>(`/markets/${encodeURIComponent(marketId)}/instruments/prices`, { params })
+      .pipe(timeout({ first: 30000 }));
+    this.pricesSubscription = (debounce ? timer(250).pipe(switchMap(() => request)) : request)
+      .subscribe({
+        next: (prices) => {
+          if (requestId !== this.priceRequestId || marketId !== this.selectedMarketId) {
+            return;
+          }
+          this.instruments = this.instruments.map((instrument) => ({
+            ...instrument,
+            latestPrice: prices[instrument.instrumentId] ?? instrument.latestPrice,
+          }));
+          if (this.selectedInstrument) {
+            this.selectedInstrument = this.instruments.find(
+              (instrument) => instrument.instrumentId === this.selectedInstrument?.instrumentId,
+            ) ?? this.selectedInstrument;
+          }
+          this.cdr.markForCheck();
+        },
+        error: () => undefined,
       });
   }
 

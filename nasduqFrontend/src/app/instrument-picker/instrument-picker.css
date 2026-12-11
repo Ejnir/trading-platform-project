@@ -100,15 +100,19 @@
 .instrument-result {
   display: grid;
   width: 100%;
-  grid-template-columns: minmax(3.5rem, 0.6fr) minmax(5rem, 1.3fr) minmax(5rem, 1.2fr) auto minmax(4.5rem, 0.8fr);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-template-rows: auto auto auto;
   align-items: center;
-  gap: 0.7rem;
+  column-gap: 0.75rem;
+  row-gap: 0.35rem;
   padding: 0.9rem 1rem;
   text-align: left;
   color: var(--ip-text);
   background: var(--ip-panel);
   border: 0;
   border-bottom: 1px solid var(--ip-row);
+  box-sizing: border-box;
 }
 
 .instrument-result:last-child {
@@ -127,24 +131,39 @@
 }
 
 .result-symbol {
-  color: var(--ip-text);
-  font-size: 0.9rem;
-  font-weight: 750;
-}
-
-.result-company {
+  display: block;
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
   overflow: hidden;
   color: var(--ip-text);
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 1rem;
+  font-weight: 750;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.result-company {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ip-text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
 .result-exchange {
+  grid-column: 1;
+  grid-row: 3;
+  min-width: 0;
   overflow: hidden;
   color: var(--ip-muted);
-  font-size: 0.8rem;
+  font-size: 0.86rem;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -153,19 +172,28 @@
   display: inline-flex;
   width: fit-content;
   align-items: center;
-  padding: 0.28rem 0.5rem;
+  padding: 0.3rem 0.55rem;
   color: var(--ip-badge-c);
   background: var(--ip-badge-bg);
   border-radius: 999px;
-  font-size: 0.67rem;
+  font-size: 0.72rem;
   font-weight: 700;
   letter-spacing: 0.025em;
   white-space: nowrap;
 }
 
+.instrument-result > .asset-badge {
+  grid-column: 2;
+  grid-row: 3;
+  justify-self: end;
+}
+
 .result-price {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
   color: var(--ip-text);
-  font-size: 0.82rem;
+  font-size: 0.88rem;
   font-variant-numeric: tabular-nums;
   font-weight: 650;
   text-align: right;
@@ -208,9 +236,15 @@
 
 .selected-heading {
   display: flex;
+  flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
   gap: 0.75rem;
+}
+
+.selected-heading > div:first-child {
+  min-width: 0;
+  flex: 1 1 12rem;
 }
 
 .instrument-title {
@@ -227,12 +261,14 @@
 }
 
 .instrument-company {
+  overflow-wrap: anywhere;
   color: var(--ip-text);
   font-size: 0.88rem;
   font-weight: 600;
 }
 
 .instrument-exchange {
+  overflow-wrap: anywhere;
   color: var(--ip-muted);
   font-size: 0.82rem;
 }
@@ -274,31 +310,12 @@
   font-size: 0.86rem;
 }
 
-@media (max-width: 575.98px) {
+@media (max-width: 767.98px) {
   .instrument-result {
-    grid-template-columns: minmax(3.5rem, 0.65fr) minmax(4.5rem, 1.2fr) auto;
-    gap: 0.45rem;
     padding: 0.8rem 0.7rem;
   }
 
   .result-price {
-    grid-column: 3;
-    grid-row: 1;
     font-size: 0.75rem;
-  }
-
-  .result-company {
-    grid-column: 1 / 3;
-    grid-row: 2;
-  }
-
-  .result-exchange {
-    grid-column: 1 / 3;
-    grid-row: 3;
-  }
-
-  .asset-badge {
-    grid-column: 3;
-    grid-row: 2;
   }
 }

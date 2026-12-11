@@ -8,6 +8,8 @@ nasduqBackend/target/
 !**/src/main/**/target/
 !**/src/test/**/target/
 node_modules/*
+__pycache__/
+*.py[cod]
 .vscode/*
 
 ### STS ###

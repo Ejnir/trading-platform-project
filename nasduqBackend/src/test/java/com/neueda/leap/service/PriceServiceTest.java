@@ -67,21 +67,37 @@ class PriceServiceTest {
     }
 
     @Test
+    void testReformatSymbolsUsEtf() {
+        assertEquals(List.of("AAA", "AGG"),
+                priceService.reformatSymbols(List.of("AAA", "AGG"), Region.US, AssetClass.ETF, Currency.USD));
+    }
+
+    @Test
     void testReformatSymbolsIndianEquity() {
         assertEquals(List.of("INFY.NS", "INFY.BO"),
                 priceService.reformatSymbols(List.of("INFY"), Region.IN, AssetClass.EQUITY, Currency.INR));
+        assertEquals(List.of("INFY.NS"),
+            priceService.reformatSymbols(List.of("INFY.NS"), Region.IN, AssetClass.EQUITY, Currency.INR));
+        assertEquals(List.of("INFY.BO"),
+            priceService.reformatSymbols(List.of("INFY.BO"), Region.IN, AssetClass.EQUITY, Currency.INR));
     }
 
     @Test
     void testReformatSymbolsCrypto() {
         assertEquals(List.of("X:BTC-USD"),
                 priceService.reformatSymbols(List.of("BTC"), Region.US, AssetClass.CRYPTO, Currency.USD));
+        assertEquals(List.of("X:ADA-USD"),
+            priceService.reformatSymbols(List.of("ADA-USD"), Region.US, AssetClass.CRYPTO, Currency.USD));
+        assertEquals(List.of("X:ADA-USD"),
+            priceService.reformatSymbols(List.of("X:ADA-USD"), Region.US, AssetClass.CRYPTO, Currency.USD));
     }
 
     @Test
     void testReformatSymbolsFx() {
         assertEquals(List.of("FX:EURUSD"),
                 priceService.reformatSymbols(List.of("EURUSD"), Region.US, AssetClass.FX, Currency.USD));
+        assertEquals(List.of("FX:AUDUSD"),
+            priceService.reformatSymbols(List.of("FX:AUDUSD"), Region.FX, AssetClass.FX, Currency.USD));
     }
 
     @Test
@@ -358,6 +374,17 @@ class PriceServiceTest {
     @Test
     void testGetInstrumentQuoteIndianPrefersNse() throws Exception {
         assertIndianQuoteSymbol("nse", "INFY.NS");
+    }
+
+    @Test
+    void testGetInstrumentQuoteIndianSuffixedSymbolDoesNotGetSuffixAppendedAgain() throws Exception {
+        mockMget(objectMapper.writeValueAsString(quote("INFY.NS", Instant.now())));
+        Instrument instrument = instrument("INFY.NS", Region.IN, "NSE");
+
+        Quote result = priceService.getInstrumentQuote(instrument);
+
+        assertEquals("INFY.NS", result.getSymbol());
+        verify(dataRetrievalService, never()).getItems(any());
     }
 
     @Test

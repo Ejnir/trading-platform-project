@@ -54,7 +54,7 @@ CREATE TABLE stock_exchanges(
 	exchange_id UUID PRIMARY KEY, 
 	name VARCHAR NOT NULL, 
 	market_id UUID REFERENCES markets(market_id) NOT NULL,
-	region VARCHAR CHECK (region IN ('US', 'UK', 'IN')) NOT NULL,
+	region VARCHAR CHECK (region IN ('US', 'UK', 'IN', 'FX', 'CRYPTO')) NOT NULL,
 	currency VARCHAR CHECK (currency IN ('USD', 'GBP','INR')) NOT NULL
 );
 
@@ -62,8 +62,8 @@ CREATE TABLE instruments (
 	instrument_id UUID PRIMARY KEY,
 	exchange_id UUID REFERENCES stock_exchanges(exchange_id) NOT NULL,
 	symbol VARCHAR NOT NULL,
-	asset_class VARCHAR CHECK (asset_class IN ('EQUITY', 'ETF', 'BOND', 'CRYPTO')), 
-	currency VARCHAR NOT NULL CHECK (currency IN ('USD', 'GBP', 'INR')), 
+	asset_class VARCHAR CHECK (asset_class IN ('EQUITY', 'ETF', 'BOND', 'CRYPTO', 'FX')),
+	currency VARCHAR NOT NULL CHECK (currency IN ('USD', 'GBP', 'INR')),
 	company_id UUID REFERENCES companies(company_id),
 	tradable BOOLEAN NOT NULL
 );

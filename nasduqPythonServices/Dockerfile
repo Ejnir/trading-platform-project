@@ -5,6 +5,7 @@ COPY requirements.txt .
 RUN pip install --no-cache-dir -r requirements.txt
 
 COPY uk_data_retrieval.py .
+COPY sync_us_catalog.py .
 
 RUN useradd --system --create-home app
 USER app

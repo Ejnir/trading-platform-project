@@ -28,9 +28,11 @@ describe('Instruments', () => {
   let httpTesting: HttpTestingController;
   const marketId = 'a0a80123-4567-489a-8abc-1234567890ab';
   const otherMarketId = 'b0a80123-4567-489a-8abc-1234567890ab';
+  const fxMarketId = 'f0a80123-4567-489a-8abc-1234567890ab';
   const markets = [
     { marketId: otherMarketId, marketSymbol: 'UK' },
     { marketId, marketSymbol: 'US' },
+    { marketId: fxMarketId, marketSymbol: 'FX' },
   ];
   const instruments = [
     { instrumentId: 'i1', symbol: 'AAA', exchangeName: 'NasDuq', companyName: 'Alpha', assetClass: 'EQUITY', currency: 'USD', latestPrice: 10 },
@@ -48,6 +50,9 @@ describe('Instruments', () => {
     await fixture.whenStable();
     httpTesting.expectOne('/markets').flush(markets);
     httpTesting.expectOne(`/markets/${marketId}/instruments`).flush(instruments);
+    const priceRequest = httpTesting.expectOne((request) => request.url.endsWith('/instruments/prices'));
+    expect(priceRequest.request.params.getAll('instrumentIds')).toEqual(['i1', 'i2']);
+    priceRequest.flush({ i1: 11, i2: 21 });
     await fixture.whenStable();
     fixture.detectChanges();
   }
@@ -86,6 +91,18 @@ describe('Instruments', () => {
     httpTesting.expectNone(`/markets/${otherMarketId}/instruments`);
   });
 
+  it('hides FX from the market dropdown but retains the full markets response', async () => {
+    httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: null });
+    await fixture.whenStable();
+    httpTesting.expectOne('/markets').flush(markets);
+    fixture.detectChanges();
+    const options = Array.from(el().querySelectorAll('#market-select option')) as HTMLOptionElement[];
+
+    expect(fixture.componentInstance.markets.some((market) => market.marketSymbol === 'FX')).toBe(true);
+    expect(fixture.componentInstance.selectableMarkets.map((market) => market.marketSymbol)).toEqual(['UK', 'US']);
+    expect(options.map((option) => option.textContent?.trim())).toEqual(['Choose a market', 'UK', 'US']);
+  });
+
   it('still shows the page when settings fail to load', () => {
     httpTesting.expectOne('/auth/settings').flush('error', { status: 500, statusText: 'Server Error' });
     fixture.detectChanges();
@@ -98,12 +115,57 @@ describe('Instruments', () => {
     await openDefaultMarket();
 
     expect(rows()).toHaveLength(2);
+    expect(rows()[0].querySelector('.result-price')?.textContent).toContain('11.00');
     click(rows()[1].querySelector('.row-main'));
 
     expect(rows()).toHaveLength(2);
     expect(rows()[1].classList).toContain('selected');
     expect(rows()[0].classList).not.toContain('selected');
     expect(el().querySelector('.selected-bar')?.textContent).toContain('BBB');
+  });
+
+  it('displays Indian exchange suffixes as labels while retaining the original ticker', async () => {
+    httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: marketId });
+    await fixture.whenStable();
+    httpTesting.expectOne('/markets').flush(markets);
+    const indianInstruments = [
+      { ...instruments[0], symbol: 'RELIANCE.NS' },
+      { ...instruments[1], symbol: 'TCS.BO' },
+    ];
+    httpTesting.expectOne(`/markets/${marketId}/instruments`).flush(indianInstruments);
+    const priceRequest = httpTesting.expectOne((request) => request.url.endsWith('/instruments/prices'));
+    priceRequest.flush({ i1: 11, i2: 21 });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(rows()[0].querySelector('.result-symbol')?.textContent?.trim()).toBe('RELIANCE (NSE)');
+    expect(rows()[1].querySelector('.result-symbol')?.textContent?.trim()).toBe('TCS (BSE)');
+    expect(fixture.componentInstance.instruments[0].symbol).toBe('RELIANCE.NS');
+    expect(fixture.componentInstance.displaySymbol('TCS.BO')).toBe('TCS (BSE)');
+  });
+
+  it('loads live prices one page at a time', async () => {
+    httpTesting.expectOne('/auth/settings').flush({ defaultCurrency: 'USD', defaultMarketId: marketId });
+    await fixture.whenStable();
+    httpTesting.expectOne('/markets').flush(markets);
+    const manyInstruments = Array.from({ length: 30 }, (_, index) => ({
+      ...instruments[0],
+      instrumentId: `instrument-${index}`,
+      symbol: `SYM${index}`,
+    }));
+    httpTesting.expectOne(`/markets/${marketId}/instruments`).flush(manyInstruments);
+    const firstPagePrices = httpTesting.expectOne((request) => request.url.endsWith('/instruments/prices'));
+    expect(firstPagePrices.request.params.getAll('instrumentIds')).toHaveLength(25);
+    firstPagePrices.flush({});
+    fixture.detectChanges();
+
+    expect(rows()).toHaveLength(25);
+    click(el().querySelector('[aria-label="Instrument pages"] button:last-child'));
+    const secondPagePrices = httpTesting.expectOne((request) => request.url.endsWith('/instruments/prices'));
+    expect(secondPagePrices.request.params.getAll('instrumentIds')).toHaveLength(5);
+    secondPagePrices.flush({});
+    fixture.detectChanges();
+    expect(rows()).toHaveLength(5);
   });
 
   it('creates an order for the first charted instrument by default, or the chosen one', async () => {
