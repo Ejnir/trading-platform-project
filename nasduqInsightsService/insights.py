@@ -28,7 +28,7 @@ def parse_account_ids(raw: str) -> list[str]:
 def load_order_events(days: int, account_ids: list[str]) -> pd.DataFrame:
     query = text(
         """
-        SELECT oe.trade_date, oe.status, oe.side, oe.quantity, oe.amount, i.symbol
+        SELECT oe.trade_date, oe.status, oe.side, oe.quantity, oe.amount, i.symbol, i.currency
         FROM order_events oe
         JOIN instruments i ON i.instrument_id = oe.instrument_id
         WHERE oe.trade_date >= now() - make_interval(days => :days)
@@ -81,25 +81,29 @@ def health():
 
 @app.get("/insights/daily-volume")
 def daily_volume(days: int = Query(30, ge=1, le=365), accountIds: str = Query(""), symbol: str = Query("")):
-    """Chart-ready series: number of order events and total amount per day for the given accounts.
+    """Chart-ready order counts and per-currency order amounts for the given accounts.
 
     `symbols` lists every symbol traded in the period; `symbol` optionally restricts the series to one of them.
     """
     df = load_order_events(days, parse_account_ids(accountIds))
     if df.empty:
-        return {"labels": [], "orderCount": [], "totalAmount": [], "symbols": []}
+        return {"labels": [], "orderCount": [], "amountsByCurrency": {}, "symbols": []}
     symbols = sorted(df["symbol"].unique().tolist())
     if symbol:
         df = df[df["symbol"] == symbol]
     df["day"] = pd.to_datetime(df["trade_date"], utc=True).dt.tz_localize(None).dt.normalize()
-    grouped = df.groupby("day").agg(orderCount=("amount", "size"), totalAmount=("amount", "sum"))
     # One entry per calendar day so the chart's x-axis has evenly spaced daily units.
     today = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
-    grouped = grouped.reindex(pd.date_range(today - pd.Timedelta(days=days), today), fill_value=0)
+    labels = pd.date_range(today - pd.Timedelta(days=days), today)
+    order_counts = df.groupby("day").size().reindex(labels, fill_value=0)
+    amounts_by_currency = {}
+    for currency, currency_df in df.groupby("currency"):
+        amounts = currency_df.groupby("day")["amount"].sum().reindex(labels, fill_value=0)
+        amounts_by_currency[currency] = amounts.round(2).tolist()
     return {
-        "labels": [d.date().isoformat() for d in grouped.index],
-        "orderCount": grouped["orderCount"].astype(int).tolist(),
-        "totalAmount": grouped["totalAmount"].round(2).tolist(),
+        "labels": [d.date().isoformat() for d in labels],
+        "orderCount": order_counts.astype(int).tolist(),
+        "amountsByCurrency": amounts_by_currency,
         "symbols": symbols,
     }
 
@@ -175,8 +179,12 @@ def daily_volume_png(days: int = Query(30, ge=1, le=365), accountIds: str = Quer
     """Same data rendered with matplotlib, for when a static image is preferred."""
     data = daily_volume(days, accountIds, "")
     fig, ax = plt.subplots(figsize=(8, 4))
-    ax.bar(data["labels"], data["totalAmount"])
-    ax.set_title(f"Daily order amount (last {days} days)")
+    for currency, amounts in sorted(data["amountsByCurrency"].items()):
+        ax.plot(data["labels"], amounts, label=currency)
+    ax.set_title(f"Daily order amount by currency (last {days} days)")
+    ax.set_ylabel("Amount in listed currency")
+    if data["amountsByCurrency"]:
+        ax.legend(title="Currency")
     ax.tick_params(axis="x", rotation=45)
     fig.tight_layout()
     buf = io.BytesIO()

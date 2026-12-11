@@ -10,7 +10,7 @@ import { StockSelect } from './stock-select';
 interface DailyVolume {
   labels: string[];
   orderCount: number[];
-  totalAmount: number[];
+  amountsByCurrency: Record<string, number[]>;
   symbols: string[];
 }
 
@@ -33,6 +33,7 @@ interface TradingHours {
 const GREEN = '#198754';
 const GREEN_FILL = 'rgba(25,135,84,.15)';
 const GOLD = '#dbca72';
+const CURRENCY_COLORS = [GREEN, '#0d6efd', '#6f42c1', '#dc3545', '#20c997', '#fd7e14'];
 
 // Rendering the canvas at least 2x keeps the small axis text sharp on standard-density screens and when scaled.
 const SHARP_PIXEL_RATIO = Math.max(2, window.devicePixelRatio || 1);
@@ -156,7 +157,8 @@ export class Insights implements OnInit {
   state: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
 
   chartData: ChartConfiguration<'line'>['data'] = { labels: [], datasets: [] };
-  volumeRows: { dateRange: string; totalAmount: number; orders: number }[] = [];
+  volumeCurrencies: string[] = [];
+  volumeRows: { dateRange: string; amountsByCurrency: Record<string, number>; orders: number }[] = [];
   private readonly colors = themeColors();
 
   private volumeRanges: string[] = [];
@@ -172,7 +174,7 @@ export class Insights implements OnInit {
     },
     scales: {
       x: { type: 'category', ...axis('Date', this.colors), ticks: { color: this.colors.text, font: { size: 10 }, autoSkip: false, minRotation: 0, maxRotation: 45 } },
-      amount: { type: 'linear', position: 'left', ...axis('Total amount', this.colors) },
+      amount: { type: 'linear', position: 'left', ...axis('Order amount (by currency)', this.colors) },
       count: {
         type: 'linear',
         position: 'right',
@@ -242,7 +244,10 @@ export class Insights implements OnInit {
         firstValueFrom(this.http.get<TradingHours>('/insights/trading-hours', { params: base })),
       ]);
 
-      const volumeBuckets = bucketSeries(volume.labels, [volume.totalAmount, volume.orderCount], this.reportDays);
+      const volumeCurrencies = Object.keys(volume.amountsByCurrency ?? {}).sort();
+      const volumeSeries = volumeCurrencies.map((currency) => volume.amountsByCurrency[currency]);
+      const volumeBuckets = bucketSeries(volume.labels, [...volumeSeries, volume.orderCount], this.reportDays);
+      const orderSeriesIndex = volumeCurrencies.length;
       const buyerBuckets = bucketSeries(buyers.labels, [buyers.newCustomers, buyers.returningCustomers], this.reportDays);
       const text = '#333333';
       const grid = '#dee2e6';
@@ -259,15 +264,23 @@ export class Insights implements OnInit {
         data: {
           labels: volumeBuckets.labels,
           datasets: [
-            { label: 'Total amount', data: volumeBuckets.series[0], yAxisID: 'amount', borderColor: GREEN, backgroundColor: GREEN_FILL, fill: true, borderWidth: 2, pointRadius: 0 },
-            { label: 'Orders', data: volumeBuckets.series[1], yAxisID: 'count', borderColor: GOLD, backgroundColor: GOLD, borderWidth: 2, pointRadius: 0 },
+            ...volumeCurrencies.map((currency, index) => ({
+              label: `Amount (${currency})`,
+              data: volumeBuckets.series[index],
+              yAxisID: 'amount' as const,
+              borderColor: CURRENCY_COLORS[index % CURRENCY_COLORS.length],
+              backgroundColor: CURRENCY_COLORS[index % CURRENCY_COLORS.length],
+              borderWidth: 2,
+              pointRadius: 0,
+            })),
+            { label: 'Orders', data: volumeBuckets.series[orderSeriesIndex], yAxisID: 'count', borderColor: GOLD, backgroundColor: GOLD, borderWidth: 2, pointRadius: 0 },
           ],
         },
         options: {
           ...common,
           scales: {
             x: scale('Date', { type: 'category' }),
-            amount: scale('Total amount', { type: 'linear', position: 'left' }),
+            amount: scale('Order amount (by currency)', { type: 'linear', position: 'left' }),
             count: scale('Orders', { type: 'linear', position: 'right', grid: { drawOnChartArea: false } }),
           },
         },
@@ -470,30 +483,33 @@ export class Insights implements OnInit {
     this.http.get<DailyVolume>('/insights/daily-volume', { params }).subscribe({
       next: (data) => {
         this.symbols = data.symbols ?? [];
-        const buckets = bucketSeries(data.labels, [data.totalAmount, data.orderCount], this.days);
+        this.volumeCurrencies = Object.keys(data.amountsByCurrency ?? {}).sort();
+        const amountSeries = this.volumeCurrencies.map((currency) => data.amountsByCurrency[currency] ?? []);
+        const buckets = bucketSeries(data.labels, [...amountSeries, data.orderCount], this.days);
         this.volumeRanges = buckets.ranges;
         this.volumeRows = buckets.ranges.map((dateRange, i) => ({
           dateRange,
-          totalAmount: buckets.series[0][i] ?? 0,
-          orders: buckets.series[1][i] ?? 0,
+          amountsByCurrency: Object.fromEntries(
+            this.volumeCurrencies.map((currency, index) => [currency, buckets.series[index][i] ?? 0]),
+          ),
+          orders: buckets.series[this.volumeCurrencies.length]?.[i] ?? 0,
         }));
         this.chartData = {
           labels: buckets.labels,
           datasets: [
-            {
-              label: 'Total amount',
-              data: buckets.series[0],
-              yAxisID: 'amount',
-              borderColor: GREEN,
-              backgroundColor: GREEN_FILL,
-              fill: true,
+            ...this.volumeCurrencies.map((currency, index) => ({
+              label: `Amount (${currency})`,
+              data: buckets.series[index],
+              yAxisID: 'amount' as const,
+              borderColor: CURRENCY_COLORS[index % CURRENCY_COLORS.length],
+              backgroundColor: CURRENCY_COLORS[index % CURRENCY_COLORS.length],
               borderWidth: 2,
               pointRadius: 0,
               pointHitRadius: 8,
-            },
+            })),
             {
               label: 'Orders',
-              data: buckets.series[1],
+              data: buckets.series[this.volumeCurrencies.length],
               yAxisID: 'count',
               borderColor: GOLD,
               backgroundColor: GOLD,
