@@ -99,6 +99,26 @@ services:
       timeout: 3s
       retries: 3
     restart: unless-stopped
+  catalog-sync:
+    profiles: ["catalog-sync"]
+    build:
+      context: ./nasduqPythonServices
+    environment:
+      API_URL: ${API_URL:?API_URL must be set in .env}
+      API_KEY: ${API_KEY:?API_KEY must be set in .env}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-nasduqdb}
+      DB_USER: ${APP_DB_USER:-nasduq_app}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+    entrypoint: ["python", "sync_us_catalog.py"]
+    networks:
+      - rmrf-net
+    depends_on:
+      db:
+        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
   rmrf-insights:
     build:
       context: ./nasduqInsightsService

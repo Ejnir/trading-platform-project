@@ -17,7 +17,7 @@
           [disabled]="marketsLoading || marketsUnavailable || markets.length === 0"
         >
           <option value="">Choose a market</option>
-          @for (market of markets; track market.marketId) {
+          @for (market of selectableMarkets; track market.marketId) {
             <option [value]="market.marketId">{{ market.marketSymbol }}</option>
           }
         </select>
@@ -41,6 +41,7 @@
             type="search"
             name="instrumentSearch"
             [(ngModel)]="searchTerm"
+            (ngModelChange)="searchChanged()"
             [ngModelOptions]="{ standalone: true }"
             placeholder="Search symbol, company, exchange, or asset class"
             autocomplete="off"
@@ -52,6 +53,7 @@
               Instruments for this market are unavailable. Try selecting the market again.
             } @else {
               {{ filteredInstruments.length }} of {{ instruments.length }} instruments.
+              @if (livePricesLoading) { Updating prices… }
               @if (chartFull) { The chart is full ({{ maxCharted }} instruments); remove one to add another. }
             }
           </div>
@@ -71,14 +73,22 @@
                 <option value="">Select or add an instrument to the chart to buy or sell</option>
               }
               @for (c of orderCandidates; track c.instrument.instrumentId) {
-                <option [value]="c.instrument.instrumentId">{{ c.instrument.symbol }}@if (c.instrument.companyName) { — {{ c.instrument.companyName }} }</option>
+                <option [value]="c.instrument.instrumentId">{{ displaySymbol(c.instrument.symbol) }}@if (c.instrument.companyName) { — {{ c.instrument.companyName }} }</option>
               }
             </select>
             <button type="button" class="btn btn-primary btn-sm" [disabled]="!orderTarget" (click)="createOrder()">Create Order</button>
           </div>
 
+          @if (filteredInstruments.length > pageSize) {
+            <nav class="d-flex align-items-center justify-content-between my-3" aria-label="Instrument pages">
+              <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="currentPage === 0" (click)="changePage(currentPage - 1)">Previous</button>
+              <span class="small" aria-live="polite">Page {{ currentPage + 1 }} of {{ pageCount }} · Live prices update for this page</span>
+              <button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="currentPage + 1 >= pageCount" (click)="changePage(currentPage + 1)">Next</button>
+            </nav>
+          }
+
           <div class="instrument-list" role="list" aria-label="Instruments">
-            @for (instrument of filteredInstruments; track instrument.instrumentId) {
+            @for (instrument of displayedInstruments; track instrument.instrumentId) {
               <div class="instrument-row" role="listitem" [class.selected]="instrument.instrumentId === selectedInstrument?.instrumentId">
                 <button
                   type="button"
@@ -86,7 +96,7 @@
                   [attr.aria-pressed]="instrument.instrumentId === selectedInstrument?.instrumentId"
                   (click)="select(instrument)"
                 >
-                  <span class="result-symbol">{{ instrument.symbol }}</span>
+                  <span class="result-symbol">{{ displaySymbol(instrument.symbol) }}</span>
                   <span class="result-company">{{ instrument.companyName ?? '' }}</span>
                   <span class="result-exchange">{{ instrument.exchangeName }}</span>
                   <span class="asset-badge">{{ instrument.assetClass }}</span>
@@ -133,7 +143,7 @@
         <div class="chip-row" role="group" aria-label="Instruments on the chart">
           @for (item of charted; track item.instrument.instrumentId; let i = $index) {
             <span class="stock-chip">
-              <span class="chip-dot" [style.background]="colorAt(i)"></span>{{ item.instrument.symbol }}
+              <span class="chip-dot" [style.background]="colorAt(i)"></span>{{ displaySymbol(item.instrument.symbol) }}
               <button type="button" class="chip-remove" [attr.aria-label]="'Remove ' + item.instrument.symbol + ' from chart'" (click)="removeFromChart(item.instrument.instrumentId)">×</button>
             </span>
           }

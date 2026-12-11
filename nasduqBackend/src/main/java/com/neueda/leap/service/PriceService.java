@@ -57,16 +57,24 @@ public class PriceService {
     }
 
     public List<String> reformatSymbols(List<String> symbols, Region region, AssetClass assetClass, Currency currency) {
-        if (assetClass == AssetClass.EQUITY) {
+        if (assetClass == AssetClass.EQUITY || assetClass == AssetClass.ETF) {
             return reformatEquitySymbols(symbols, region);
         }
         if (assetClass == AssetClass.CRYPTO) {
-            return mapSymbols(symbols, s -> List.of(String.format("X:%s-%s", s, currency)));
+            return mapSymbols(symbols, s -> List.of(formatCryptoSymbol(s, currency)));
         }
         if (assetClass == AssetClass.FX) {
-            return mapSymbols(symbols, s -> List.of("FX:" + s));
+            return mapSymbols(symbols, s -> List.of(s.startsWith("FX:") ? s : "FX:" + s));
         }
         throw new IllegalArgumentException("Invalid AssetClass for requested data. Must be 'EQUITY', 'CRYPTO', or 'FX'");
+    }
+
+    private String formatCryptoSymbol(String symbol, Currency currency) {
+        if (symbol.startsWith("X:")) {
+            return symbol;
+        }
+        String pair = symbol.contains("-") ? symbol : symbol + "-" + currency;
+        return "X:" + pair;
     }
 
     private List<String> reformatEquitySymbols(List<String> symbols, Region region) {
@@ -74,7 +82,13 @@ public class PriceService {
             return new ArrayList<>(symbols);
         }
         if (region == Region.IN) {
-            return mapSymbols(symbols, s -> List.of(s + ".NS", s + ".BO"));
+            return mapSymbols(symbols, s -> {
+                String normalized = s.toUpperCase(Locale.ROOT);
+                if (normalized.endsWith(".NS") || normalized.endsWith(".BO")) {
+                    return List.of(normalized);
+                }
+                return List.of(normalized + ".NS", normalized + ".BO");
+            });
         }
         if (region == Region.UK) {
             return mapSymbols(symbols, s -> List.of(s + ".L"));
@@ -167,7 +181,14 @@ public class PriceService {
                 throw new IllegalStateException("Quote API returned an incomplete response");
             }
 
-            cacheFetchedQuotes(response.getData().getQuotes(), fetchList, new HashSet<>(uncachedApiSymbols), quotes);
+            List<QuoteResult> results = response.getData().getQuotes();
+            if (region == Region.IN && assetClass == AssetClass.EQUITY
+                    && results.stream().noneMatch(result -> result != null && result.getQuote() != null
+                    && result.getQuote().getPrice() != null)) {
+                log.warn("Indian quote provider returned no priced results: requested={}, results={}",
+                        fetchList, results.stream().map(PriceService::quoteResultSummary).toList());
+            }
+            cacheFetchedQuotes(results, fetchList, new HashSet<>(uncachedApiSymbols), quotes);
             staleQuotes.forEach(quotes::putIfAbsent);
 
         } catch (ExecutionException e) {
@@ -179,6 +200,15 @@ public class PriceService {
             throw new RuntimeException("Symbol does not exist in Valkey cache: ", e);
         }
         return quotes;
+    }
+
+    private static String quoteResultSummary(QuoteResult result) {
+        if (result == null) {
+            return "null";
+        }
+        String quoteSymbol = result.getQuote() == null ? null : result.getQuote().getSymbol();
+        String errorCode = result.getError() == null ? null : result.getError().getCode();
+        return "symbol=" + result.getSymbol() + ", quoteSymbol=" + quoteSymbol + ", error=" + errorCode;
     }
 
     private void classifyCached(
@@ -302,6 +332,10 @@ public class PriceService {
         List<String> apiSymbols = reformatSymbols(
                 List.of(instrument.getSymbol()), region, instrument.getAssetClass(), instrument.getCurrency());
         if (region == Region.IN && instrument.getAssetClass() == AssetClass.EQUITY) {
+            String symbol = instrument.getSymbol().toUpperCase(Locale.ROOT);
+            if (symbol.endsWith(".NS") || symbol.endsWith(".BO")) {
+                return apiSymbols.stream().map(quotes::get).filter(Objects::nonNull).findFirst().orElse(null);
+            }
             String exchangeName = instrument.getExchange().getName().toUpperCase(Locale.ROOT);
             String preferredSuffix = indianExchangeSuffix(exchangeName);
             if (preferredSuffix != null) {

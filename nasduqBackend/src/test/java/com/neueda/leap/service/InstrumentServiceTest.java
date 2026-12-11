@@ -41,9 +41,6 @@ class InstrumentServiceTest {
     private InstrumentRepo instrumentRepo;
     @Mock
     private MarketRepo marketRepo;
-    @Mock
-    private PriceService priceService;
-
     private Market market;
     private Instrument instrument;
     private InstrumentService instrumentService;
@@ -70,7 +67,7 @@ class InstrumentServiceTest {
                 price(Instant.parse("2026-01-03T00:00:00Z"), "120"),
                 price(Instant.parse("2026-01-02T00:00:00Z"), "110")));
 
-        instrumentService = new InstrumentService(instrumentRepo, marketRepo, priceService);
+        instrumentService = new InstrumentService(instrumentRepo, marketRepo);
     }
 
     private MarketPrice price(Instant date, String close) {

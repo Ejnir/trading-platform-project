@@ -12,7 +12,7 @@
       aria-describedby="market-help"
     >
       <option value="">Choose a market</option>
-      @for (market of markets; track market.marketId) {
+      @for (market of selectableMarkets; track market.marketId) {
         <option [value]="market.marketId">{{ market.marketSymbol }}</option>
       }
     </select>
@@ -36,7 +36,7 @@
         <div class="selected-heading">
           <div>
             <div class="instrument-title">
-              <h4 class="instrument-symbol mb-0">{{ instrument.symbol }}</h4>
+              <h4 class="instrument-symbol mb-0">{{ displaySymbol(instrument.symbol) }}</h4>
               <span class="asset-badge">{{ instrument.assetClass }}</span>
             </div>
             @if (instrument.companyName) {
@@ -58,7 +58,7 @@
     <div
       #searchControl
       class="search-control"
-      (focusin)="resultsOpen = true"
+      (focusin)="openResults()"
       (focusout)="onResultsFocusOut($event, searchControl)"
     >
       <!-- <span class="search-icon" aria-hidden="true">⌕</span> -->
@@ -69,6 +69,7 @@
         type="search"
         name="instrumentSearch"
         [(ngModel)]="searchTerm"
+        (ngModelChange)="searchChanged()"
         [ngModelOptions]="{ standalone: true }"
         placeholder="Search symbol, company, exchange, or asset class"
         autocomplete="off"
@@ -78,15 +79,15 @@
       >
       @if (resultsOpen) {
         <div id="instrument-results" class="instrument-results" role="listbox" aria-label="Available instruments">
-          @for (instrument of filteredInstruments; track instrument.instrumentId) {
+          @for (instrument of visibleInstruments; track instrument.instrumentId) {
             <button
               type="button"
               class="instrument-result"
               role="option"
-              [attr.aria-label]="instrument.symbol + ', ' + (instrument.companyName ? instrument.companyName + ', ' : '') + instrument.exchangeName + ', ' + instrument.assetClass"
+              [attr.aria-label]="displaySymbol(instrument.symbol) + ', ' + (instrument.companyName ? instrument.companyName + ', ' : '') + instrument.exchangeName + ', ' + instrument.assetClass"
               (click)="selectInstrument(instrument)"
             >
-              <span class="result-symbol">{{ instrument.symbol }}</span>
+              <span class="result-symbol">{{ displaySymbol(instrument.symbol) }}</span>
               <span class="result-company">{{ instrument.companyName ?? '' }}</span>
               <span class="result-exchange">{{ instrument.exchangeName }}</span>
               <span class="asset-badge">{{ instrument.assetClass }}</span>
@@ -110,6 +111,9 @@
                 No instruments are available in this market.
               }
             </p>
+          }
+          @if (hasMoreResults) {
+            <p class="empty-results mb-0" role="status">Showing the first {{ visibleInstruments.length }} matches. Refine your search to see other instruments.</p>
           }
         </div>
       }
