@@ -36,6 +36,7 @@ describe('Insights', () => {
     const body = { labels: ['2026-01-01'], orderCount: [1], totalAmount: [5], symbols: ['AAPL', 'MSFT'] };
     http.expectOne((r) => r.url === '/insights/daily-volume').flush(body);
     expect(component.symbols).toEqual(['AAPL', 'MSFT']);
+    expect(component.volumeRows).toEqual([{ dateRange: '2026-01-01', totalAmount: 5, orders: 1 }]);
 
     component.setSymbol('AAPL');
     http.expectOne((r) => r.url === '/insights/daily-volume' && r.params.get('symbol') === 'AAPL').flush(body);
@@ -52,6 +53,7 @@ describe('Insights', () => {
       .flush({ labels: ['2026-01-01'], newCustomers: [1], returningCustomers: [2], symbols: ['AAPL'] });
     expect(component.buyerState).toBe('ready');
     expect(component.buyerSymbols).toEqual(['AAPL']);
+    expect(component.buyerRows).toEqual([{ dateRange: '2026-01-01', newCustomers: 1, returningCustomers: 2 }]);
 
     component.setBuyerSymbol('AAPL');
     http.expectOne((r) => r.url === '/insights/buyer-types' && r.params.get('symbol') === 'AAPL').flush({
@@ -70,6 +72,7 @@ describe('Insights', () => {
     http.expectOne((r) => r.url === '/insights/trading-hours' && !r.params.has('market')).flush(body);
     expect(component.hoursState).toBe('ready');
     expect(component.hoursMarkets).toEqual(['US', 'UK']);
+    expect(component.hoursRows).toEqual([{ hour: '09:00', orders: 3 }]);
 
     component.setHoursMarket('UK');
     http.expectOne((r) => r.url === '/insights/trading-hours' && r.params.get('market') === 'UK').flush(body);

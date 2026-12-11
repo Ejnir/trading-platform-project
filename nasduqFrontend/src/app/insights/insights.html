@@ -50,8 +50,26 @@
         @case ('empty') { <p class="text-body-secondary mb-0">No orders in this period.</p> }
         @case ('ready') {
           <div class="chart-wrapper">
-            <canvas baseChart type="line" [data]="chartData" [options]="chartOptions"></canvas>
+            <canvas baseChart type="line" role="img" aria-label="Daily order volume chart"
+              aria-describedby="volume-chart-description" [data]="chartData" [options]="chartOptions"></canvas>
           </div>
+          <p id="volume-chart-description" class="small text-body-secondary mb-2">
+            Daily total amount and order count for {{ symbol || 'all stocks' }} over the last {{ days }} days. Open the chart data table for each date bucket.
+          </p>
+          <details class="small">
+            <summary>View chart data</summary>
+            <div class="table-responsive chart-data-scroll mt-2" role="region" aria-label="Scrollable daily order volume data" tabindex="0">
+              <table class="table table-sm align-middle mb-0">
+                <caption class="visually-hidden">Daily order volume data by date range</caption>
+                <thead><tr><th scope="col">Date range</th><th scope="col">Total amount</th><th scope="col">Orders</th></tr></thead>
+                <tbody>
+                  @for (row of volumeRows; track row.dateRange) {
+                    <tr><td>{{ row.dateRange }}</td><td>{{ row.totalAmount }}</td><td>{{ row.orders }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
         }
       }
     </section>
@@ -79,8 +97,26 @@
         @case ('empty') { <p class="text-body-secondary mb-0">No buy orders in this period.</p> }
         @case ('ready') {
           <div class="chart-wrapper">
-            <canvas baseChart type="bar" [data]="buyerChartData" [options]="buyerChartOptions"></canvas>
+            <canvas baseChart type="bar" role="img" aria-label="New and returning buyers chart"
+              aria-describedby="buyers-chart-description" [data]="buyerChartData" [options]="buyerChartOptions"></canvas>
           </div>
+          <p id="buyers-chart-description" class="small text-body-secondary mb-2">
+            New and returning customer counts for {{ buyerSymbol || 'all stocks' }} over the last {{ buyerDays }} days. Open the chart data table for each date bucket.
+          </p>
+          <details class="small">
+            <summary>View chart data</summary>
+            <div class="table-responsive chart-data-scroll mt-2" role="region" aria-label="Scrollable new and returning buyers data" tabindex="0">
+              <table class="table table-sm align-middle mb-0">
+                <caption class="visually-hidden">New and returning buyers by date range</caption>
+                <thead><tr><th scope="col">Date range</th><th scope="col">New customers</th><th scope="col">Returning customers</th></tr></thead>
+                <tbody>
+                  @for (row of buyerRows; track row.dateRange) {
+                    <tr><td>{{ row.dateRange }}</td><td>{{ row.newCustomers }}</td><td>{{ row.returningCustomers }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
         }
       }
     </section>
@@ -113,8 +149,26 @@
         @case ('empty') { <p class="text-body-secondary mb-0">No orders in this period.</p> }
         @case ('ready') {
           <div class="chart-wrapper">
-            <canvas baseChart type="bar" [data]="hoursChartData" [options]="hoursChartOptions"></canvas>
+            <canvas baseChart type="bar" role="img" aria-label="Orders by trading hour chart"
+              aria-describedby="hours-chart-description" [data]="hoursChartData" [options]="hoursChartOptions"></canvas>
           </div>
+          <p id="hours-chart-description" class="small text-body-secondary mb-2">
+            Order counts by hour in UTC over the last {{ hoursDays }} days for {{ hoursMarket || 'all markets' }}. Open the chart data table for every hour.
+          </p>
+          <details class="small">
+            <summary>View chart data</summary>
+            <div class="table-responsive chart-data-scroll mt-2" role="region" aria-label="Scrollable trading hours data" tabindex="0">
+              <table class="table table-sm align-middle mb-0">
+                <caption class="visually-hidden">Order counts by hour in UTC</caption>
+                <thead><tr><th scope="col">Hour (UTC)</th><th scope="col">Orders</th></tr></thead>
+                <tbody>
+                  @for (row of hoursRows; track row.hour) {
+                    <tr><td>{{ row.hour }}</td><td>{{ row.orders }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
         }
       }
     </section>

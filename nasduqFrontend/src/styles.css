@@ -100,3 +100,8 @@
 .text-bg-secondary {
   color: #000 !important;
 }
+
+.chart-data-scroll {
+  max-height: 12rem;
+  overflow-y: auto;
+}

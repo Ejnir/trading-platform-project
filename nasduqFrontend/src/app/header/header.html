@@ -16,6 +16,9 @@
                                     <button ngbDropdownItem type="button" [class.active]="account.accountId === auth.selectedAccountId()" (click)="switchAccount(account.accountId)">
                                         <span class="d-block fw-semibold">{{ account.accountName }}</span>
                                         <small class="d-block">{{ account.role }} &middot; {{ account.status }}</small>
+                                        @if (account.accountId === auth.selectedAccountId()) {
+                                            <span class="visually-hidden">Selected</span>
+                                        }
                                     </button>
                                 }
                                 <div class="dropdown-divider"></div>
@@ -28,9 +31,9 @@
         </div>
         <div class="flex-fill mx-1 mx-md-3 justify-content-center align-items-center">
             <div class="d-flex justify-content-center align-items-center">
-                <a routerLink="/" class="d-flex align-items-center text-reset text-decoration-none">
-                    <img src="rmrf_digiduq_logo.png" class="col-md-1 col-xs-1 img-fluid object-fit-contain" style="width: 50px; height:50px;" alt="NasDuq home">
-                    <h1 class="mb-0 align-text-center align-self-center d-none d-md-block">NasDuq</h1>
+                <a routerLink="/" class="d-flex align-items-center text-reset text-decoration-none" aria-label="Nazzduck home">
+                    <img src="rmrf_digiduq_logo.png" class="col-md-1 col-xs-1 img-fluid object-fit-contain" style="width: 50px; height:50px;" alt="">
+                    <h1 class="mb-0 align-text-center align-self-center d-none d-md-block" aria-hidden="true">NasDuq</h1>
                 </a>
             </div>
         </div>

@@ -1,4 +1,4 @@
-<main class="accounts-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+<div class="accounts-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
 	<div class="accounts-shell mx-auto">
 		<header class="page-heading mb-4 mb-lg-5">
 			<p class="eyebrow mb-2">ACCOUNTS</p>
@@ -7,7 +7,7 @@
 		</header>
 
 		@if (loading) {
-			<div class="text-center py-4"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…</div>
+			<div class="text-center py-4" role="status" aria-live="polite"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…</div>
 		} @else if (loadError) {
 			<div class="alert alert-danger" role="alert">Could not load your accounts. Please try again later.</div>
 		} @else {
@@ -60,7 +60,7 @@
 							@if (account.accountId === auth.selectedAccountId()) {
 								<span class="active-badge">Selected</span>
 							} @else {
-								<button type="button" class="btn btn-outline-secondary btn-sm" (click)="select(account)">Select</button>
+								<button type="button" class="btn btn-outline-secondary btn-sm" [attr.aria-label]="'Select ' + account.accountName + ' account'" (click)="select(account)">Select</button>
 							}
 						</div>
 					</li>
@@ -71,4 +71,4 @@
 			<a routerLink="/create-account" class="btn btn-primary mt-4">+ Create account</a>
 		}
 	</div>
-</main>
+</div>
