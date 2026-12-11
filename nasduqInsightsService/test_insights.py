@@ -30,7 +30,7 @@ def buys(*rows) -> pd.DataFrame:
 
 
 def orders(*rows) -> pd.DataFrame:
-    return pd.DataFrame(rows, columns=["trade_date", "status", "side", "quantity", "amount", "symbol"])
+    return pd.DataFrame(rows, columns=["trade_date", "status", "side", "quantity", "amount", "symbol", "currency"])
 
 
 def trades(*rows) -> pd.DataFrame:
@@ -141,39 +141,48 @@ class TestBuyerTypes:
 class TestDailyVolume:
     def test_counts_and_sums_per_day_with_zero_filled_gaps(self, monkeypatch):
         df = orders(
-            (days_ago(2, 9), "FILLED", "BUY", 1, 100.0, "AAPL"),
-            (days_ago(2, 15), "FILLED", "SELL", 1, 50.5, "HSBA"),
+            (days_ago(2, 9), "FILLED", "BUY", 1, 100.0, "AAPL", "USD"),
+            (days_ago(2, 15), "FILLED", "SELL", 1, 50.5, "HSBA", "GBP"),
         )
         monkeypatch.setattr(insights, "load_order_events", lambda days, ids: df)
         body = client.get("/insights/daily-volume", params={"days": 5}).json()
         assert len(body["labels"]) == 6
         assert series_by_label(body, "orderCount")[label(2)] == 2
-        assert series_by_label(body, "totalAmount")[label(2)] == 150.5
+        assert dict(zip(body["labels"], body["amountsByCurrency"]["USD"]))[label(2)] == 100.0
+        assert dict(zip(body["labels"], body["amountsByCurrency"]["GBP"]))[label(2)] == 50.5
+        assert body["amountsByCurrency"]["INR"] == [0.0] * len(body["labels"])
         assert series_by_label(body, "orderCount")[label(1)] == 0
         assert body["symbols"] == ["AAPL", "HSBA"]
 
     def test_symbol_filter(self, monkeypatch):
         df = orders(
-            (days_ago(1), "FILLED", "BUY", 1, 100.0, "AAPL"),
-            (days_ago(1), "FILLED", "BUY", 1, 7.0, "HSBA"),
+            (days_ago(1), "FILLED", "BUY", 1, 100.0, "AAPL", "USD"),
+            (days_ago(1), "FILLED", "BUY", 1, 7.0, "HSBA", "GBP"),
         )
         monkeypatch.setattr(insights, "load_order_events", lambda days, ids: df)
         body = client.get("/insights/daily-volume", params={"days": 5, "symbol": "HSBA"}).json()
         assert sum(body["orderCount"]) == 1
-        assert sum(body["totalAmount"]) == 7.0
+        assert sum(body["amountsByCurrency"]["GBP"]) == 7.0
+        assert sum(body["amountsByCurrency"]["USD"]) == 0
+        assert sum(body["amountsByCurrency"]["INR"]) == 0
         assert body["symbols"] == ["AAPL", "HSBA"]
 
     def test_empty(self, monkeypatch):
         monkeypatch.setattr(insights, "load_order_events", lambda days, ids: orders())
         body = client.get("/insights/daily-volume").json()
-        assert body == {"labels": [], "orderCount": [], "totalAmount": [], "symbols": []}
+        assert body == {
+            "labels": [],
+            "orderCount": [],
+            "amountsByCurrency": {"USD": [], "GBP": [], "INR": []},
+            "symbols": [],
+        }
 
     @pytest.mark.parametrize("days", [0, 366])
     def test_days_out_of_range_is_rejected(self, days):
         assert client.get("/insights/daily-volume", params={"days": days}).status_code == 422
 
     def test_png_endpoint_returns_an_image(self, monkeypatch):
-        df = orders((days_ago(1), "FILLED", "BUY", 1, 100.0, "AAPL"))
+        df = orders((days_ago(1), "FILLED", "BUY", 1, 100.0, "AAPL", "USD"))
         monkeypatch.setattr(insights, "load_order_events", lambda days, ids: df)
         response = client.get("/insights/daily-volume.png", params={"days": 3})
         assert response.status_code == 200

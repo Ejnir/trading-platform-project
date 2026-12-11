@@ -22,7 +22,7 @@
         </div>
       </div>
       <p class="text-body-secondary small mt-2 mb-0">
-        Includes daily order volume and new vs returning buyers for the selected stock and period, plus most active trading times across all markets.
+        Includes daily order amounts separated by currency, order volume, and new vs returning buyers for the selected stock and period, plus most active trading times across all markets.
       </p>
       @if (reportError) { <p class="text-danger small mt-2 mb-0" role="alert">Could not generate the report. Please try again.</p> }
     </section>
@@ -38,6 +38,16 @@
               </button>
             }
           </div>
+          <fieldset class="d-flex flex-wrap align-items-center gap-2 border-0 p-0 m-0" aria-label="Show order amounts by currency">
+            @for (currency of volumeCurrencies; track currency) {
+              <div class="form-check form-check-inline m-0">
+                <input class="form-check-input" type="checkbox" [id]="'show-currency-' + currency"
+                  [checked]="shownCurrencies.includes(currency)"
+                  (change)="setCurrencyVisible(currency, $any($event.target).checked)">
+                <label class="form-check-label small" [for]="'show-currency-' + currency">{{ currency }}</label>
+              </div>
+            }
+          </fieldset>
           @if (symbols.length) {
             <app-stock-select label="Stock" allLabel="All stocks" [options]="symbols" [value]="symbol" (valueChange)="setSymbol($event)"></app-stock-select>
           }
@@ -54,17 +64,19 @@
               aria-describedby="volume-chart-description" [data]="chartData" [options]="chartOptions"></canvas>
           </div>
           <p id="volume-chart-description" class="small text-body-secondary mb-2">
-            Daily total amount and order count for {{ symbol || 'all stocks' }} over the last {{ days }} days. Open the chart data table for each date bucket.
+            Daily order amounts are shown separately in each instrument currency, alongside order count for {{ symbol || 'all stocks' }} over the last {{ days }} days. Open the chart data table for each date bucket.
           </p>
           <details class="small">
             <summary>View chart data</summary>
             <div class="table-responsive chart-data-scroll mt-2" role="region" aria-label="Scrollable daily order volume data" tabindex="0">
               <table class="table table-sm align-middle mb-0">
-                <caption class="visually-hidden">Daily order volume data by date range</caption>
-                <thead><tr><th scope="col">Date range</th><th scope="col">Total amount</th><th scope="col">Orders</th></tr></thead>
+                <caption class="visually-hidden">Daily order volume and selected currency amounts by date range</caption>
+                <thead>
+                  <tr><th scope="col">Date range</th>@for (currency of visibleVolumeCurrencies; track currency) { <th scope="col">Amount ({{ currency }})</th> }<th scope="col">Orders</th></tr>
+                </thead>
                 <tbody>
                   @for (row of volumeRows; track row.dateRange) {
-                    <tr><td>{{ row.dateRange }}</td><td>{{ row.totalAmount }}</td><td>{{ row.orders }}</td></tr>
+                    <tr><td>{{ row.dateRange }}</td>@for (currency of visibleVolumeCurrencies; track currency) { <td>{{ row.amountsByCurrency[currency] }}</td> }<td>{{ row.orders }}</td></tr>
                   }
                 </tbody>
               </table>

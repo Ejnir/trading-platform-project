@@ -27,16 +27,31 @@ describe('Insights', () => {
 
   it('shows the empty state when no data is returned', () => {
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne((r) => r.url === '/insights/daily-volume').flush({ labels: [], orderCount: [], totalAmount: [] });
+    http.expectOne((r) => r.url === '/insights/daily-volume').flush({ labels: [], orderCount: [], amountsByCurrency: {} });
     expect(component.state).toBe('empty');
   });
 
   it('requests a single stock when one is selected and all stocks otherwise', () => {
     const http = TestBed.inject(HttpTestingController);
-    const body = { labels: ['2026-01-01'], orderCount: [1], totalAmount: [5], symbols: ['AAPL', 'MSFT'] };
+    const body = {
+      labels: ['2026-01-01'],
+      orderCount: [2],
+      amountsByCurrency: { GBP: [7], USD: [5] },
+      symbols: ['AAPL', 'MSFT'],
+    };
     http.expectOne((r) => r.url === '/insights/daily-volume').flush(body);
     expect(component.symbols).toEqual(['AAPL', 'MSFT']);
-    expect(component.volumeRows).toEqual([{ dateRange: '2026-01-01', totalAmount: 5, orders: 1 }]);
+    expect(component.volumeCurrencies).toEqual(['USD', 'GBP', 'INR']);
+    expect(component.shownCurrencies).toEqual(['USD', 'GBP', 'INR']);
+    expect(component.volumeRows).toEqual([
+      { dateRange: '2026-01-01', amountsByCurrency: { USD: 5, GBP: 7, INR: 0 }, orders: 2 },
+    ]);
+    expect(component.chartData.datasets.map((dataset) => dataset.label)).toEqual(['Amount (USD)', 'Amount (GBP)', 'Amount (INR)', 'Orders']);
+    expect(component.visibleVolumeCurrencies).toEqual(['USD', 'GBP', 'INR']);
+
+    component.setCurrencyVisible('INR', false);
+    expect(component.visibleVolumeCurrencies).toEqual(['USD', 'GBP']);
+    expect(component.chartData.datasets[2].hidden).toBe(true);
 
     component.setSymbol('AAPL');
     http.expectOne((r) => r.url === '/insights/daily-volume' && r.params.get('symbol') === 'AAPL').flush(body);
@@ -47,7 +62,7 @@ describe('Insights', () => {
 
   it('loads buyer types for the selected stock independently of the volume chart', () => {
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne((r) => r.url === '/insights/daily-volume').flush({ labels: [], orderCount: [], totalAmount: [], symbols: [] });
+    http.expectOne((r) => r.url === '/insights/daily-volume').flush({ labels: [], orderCount: [], amountsByCurrency: {}, symbols: [] });
     http
       .expectOne((r) => r.url === '/insights/buyer-types')
       .flush({ labels: ['2026-01-01'], newCustomers: [1], returningCustomers: [2], symbols: ['AAPL'] });
@@ -84,7 +99,7 @@ describe('Insights', () => {
       http.expectOne((r) => r.url === `/insights/${path}` && r.params.get('accountId') === 'analyst-1').flush({
         labels: [],
         orderCount: [],
-        totalAmount: [],
+        amountsByCurrency: {},
         newCustomers: [],
         returningCustomers: [],
         symbols: [],
@@ -136,10 +151,10 @@ describe('bucketSeries', () => {
     fixture.detectChanges();
     const component = fixture.componentInstance;
     const labels = dates(31);
-    const body = { labels, orderCount: labels.map(() => 1), totalAmount: labels.map(() => 10), symbols: [] };
+    const body = { labels, orderCount: labels.map(() => 1), amountsByCurrency: { USD: labels.map(() => 10) }, symbols: [] };
     http.expectOne((r) => r.url === '/insights/daily-volume').flush(body);
     expect(component.chartData.labels?.length).toBe(10);
-    expect(component.chartData.datasets[1].data).toEqual(Array(10).fill(3));
+    expect(component.chartData.datasets[3].data).toEqual(Array(10).fill(3));
     http.match(() => true);
   });
 });
