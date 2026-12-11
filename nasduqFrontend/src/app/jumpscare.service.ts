@@ -5,7 +5,7 @@ import { VolumePreferenceService } from './volume-preference.service';
 const MIN_DELAY_MS = 3 * 60 * 1000;
 const MAX_DELAY_MS = 10 * 60 * 1000;
 const SHOW_FOR_MS = 1000;
-const CRY_VOLUME_MULT = 0.75;
+const CRY_VOLUME_MULT = 0.5;
 
 @Injectable({ providedIn: 'root' })
 export class JumpscareService {
