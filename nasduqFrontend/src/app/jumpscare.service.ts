@@ -5,6 +5,7 @@ import { VolumePreferenceService } from './volume-preference.service';
 const MIN_DELAY_MS = 3 * 60 * 1000;
 const MAX_DELAY_MS = 10 * 60 * 1000;
 const SHOW_FOR_MS = 1000;
+const CRY_VOLUME_MULT = 0.75;
 
 @Injectable({ providedIn: 'root' })
 export class JumpscareService {
@@ -55,7 +56,7 @@ export class JumpscareService {
 
   private playCry(): void {
     const audio = new Audio('/cry_porygon2.mp3');
-    audio.volume = this.volumePreference.effectiveVolume() / 100;
+    audio.volume = this.volumePreference.effectiveVolume() * CRY_VOLUME_MULT / 100;
     void audio.play().catch(() => undefined);
   }
 
