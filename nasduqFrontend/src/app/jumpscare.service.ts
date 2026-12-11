@@ -1,8 +1,8 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
 import { AuthService } from './auth/auth.service';
 
-const MIN_DELAY_MS = 10 * 60 * 1000;
-const MAX_DELAY_MS = 45 * 60 * 1000;
+const MIN_DELAY_MS = 1 * 10 * 1000;
+const MAX_DELAY_MS = 1 * 60 * 1000;
 const SHOW_FOR_MS = 1000;
 
 @Injectable({ providedIn: 'root' })
@@ -43,11 +43,17 @@ export class JumpscareService {
     const delay = MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS);
     this.timer = setTimeout(() => {
       this.visible.set(true);
+      this.playCry();
       this.timer = setTimeout(() => {
         this.visible.set(false);
         this.schedule();
       }, SHOW_FOR_MS);
     }, delay);
+  }
+
+  private playCry(): void {
+    const audio = new Audio('/cry_porygon2.mp3');
+    void audio.play().catch(() => undefined);
   }
 
   private cancel(): void {
