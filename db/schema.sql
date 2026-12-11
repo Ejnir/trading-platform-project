@@ -4,7 +4,8 @@ CREATE TABLE users (
 	username VARCHAR NOT NULL UNIQUE,
 	email VARCHAR NOT NULL UNIQUE,
 	hashed_password VARCHAR NOT NULL,
-	session_version INTEGER NOT NULL DEFAULT 0
+	session_version INTEGER NOT NULL DEFAULT 0,
+	role VARCHAR NOT NULL DEFAULT 'USER' CONSTRAINT users_role_check CHECK (role IN ('USER', 'ADMIN'))
 );
 CREATE TABLE user_settings (
 	user_id UUID PRIMARY KEY REFERENCES users(user_id),

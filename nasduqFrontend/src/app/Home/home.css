@@ -158,3 +158,16 @@
   justify-content: flex-end;
   font-variant-numeric: tabular-nums;
 }
+
+/* Matches the cancelled badge on the orders page. */
+.badge-cancelled {
+  color: #212529;
+  background: #ced4da;
+  border: 1px solid #9aa3ab;
+}
+
+:host-context([data-bs-theme="dark"]) .badge-cancelled {
+  color: #f1f3f5;
+  background: #495057;
+  border-color: #adb5bd;
+}

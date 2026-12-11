@@ -2,7 +2,7 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
-import { authGuard, roleGuard } from './auth.guard';
+import { adminRestrictGuard, authGuard, nonAdminGuard, roleGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
 describe('authGuard', () => {
@@ -76,7 +76,7 @@ describe('roleGuard', () => {
     ['INVESTOR', '/dashboard'],
     ['ANALYST', '/insights'],
     ['TRADING_HEAD', '/orders'],
-    ['ADMIN', '/accounts'],
+    ['ADMIN', '/users'],
   ])('sends a blocked %s account to %s', (role, landing) => {
     selectRole(role);
     const blockedFor = role === 'INVESTOR' ? ['ANALYST'] : ['INVESTOR'];
@@ -92,5 +92,55 @@ describe('roleGuard', () => {
     const result = run(['INVESTOR']) as UrlTree;
 
     expect(TestBed.inject(Router).serializeUrl(result)).toBe('/accounts');
+  });
+});
+
+describe('admin restrictions', () => {
+  const account = (role: string) => ({ accountId: 'a1', accountName: 'Acct', role, status: 'ACTIVE' });
+
+  const asRole = (role: string) => {
+    const auth = TestBed.inject(AuthService);
+    auth.accounts.set([account(role)]);
+    auth.selectedAccountId.set('a1');
+  };
+
+  const restrict = (url: string) =>
+    TestBed.runInInjectionContext(() =>
+      adminRestrictGuard({} as ActivatedRouteSnapshot, { url } as RouterStateSnapshot),
+    ) as UrlTree | boolean;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+  });
+
+  afterEach(() => sessionStorage.clear());
+
+  it.each(['/users', '/settings'])('lets an admin open %s', (url) => {
+    asRole('ADMIN');
+
+    expect(restrict(url)).toBe(true);
+  });
+
+  it.each(['/accounts', '/profile', '/dashboard', '/markets'])('sends an admin from %s to /users', (url) => {
+    asRole('ADMIN');
+
+    expect(TestBed.inject(Router).serializeUrl(restrict(url) as UrlTree)).toBe('/users');
+  });
+
+  it('does not restrict other roles', () => {
+    asRole('INVESTOR');
+
+    expect(restrict('/accounts')).toBe(true);
+  });
+
+  it('keeps admins off the create-account page but not new users without an account', () => {
+    const run = () =>
+      TestBed.runInInjectionContext(() => nonAdminGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot));
+    expect(run()).toBe(true);
+    asRole('ADMIN');
+    expect(TestBed.inject(Router).serializeUrl(run() as UrlTree)).toBe('/users');
   });
 });

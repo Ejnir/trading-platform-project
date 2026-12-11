@@ -124,7 +124,7 @@ export class OrderNotificationService implements OnDestroy {
       {
         id,
         kind: kind === 'filled' ? 'success' : kind === 'rejected' ? 'danger' : 'warning',
-        message: `Order ${statusLabel(event.status).toLowerCase()}: ${action}`,
+        message: `Order ${statusLabel(event.status).replace(/^User /, '').toLowerCase()}: ${action}`,
       },
     ]);
     setTimeout(() => this.dismiss(id), NOTIFICATION_LIFETIME_MS);

@@ -42,3 +42,4 @@ build/
 nasduqFrontend/test-results/
 nasduqInsightsService/test-results/
 nasduqInsightsService/.venv/
+__pycache__/

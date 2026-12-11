@@ -55,7 +55,7 @@ describe('Header menu by account role', () => {
     expect(await labelsFor('TRADING_HEAD')).toEqual(['Accounts', 'Order history']);
   });
 
-  it('shows other roles only the pages open to everyone', async () => {
-    expect(await labelsFor('ADMIN')).toEqual(['Accounts']);
+  it('shows admins only the Users page', async () => {
+    expect(await labelsFor('ADMIN')).toEqual(['Users']);
   });
 });

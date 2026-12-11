@@ -3,7 +3,7 @@
 		<div>
 			<h3 class="h5 mb-1">{{ title() }}</h3>
 			@if (hint() || hasTrades()) {
-				<p class="card-hint mb-0">{{ hint() }}@if (hasTrades()) { ◇ marks buys, △ marks sells.}</p>
+				<p class="card-hint mb-0">{{ hint() }}@if (hasTrades()) { <span aria-hidden="true">◇ marks buys, △ marks sells.</span> }</p>
 			}
 		</div>
 		<div class="btn-group range-group" role="group" aria-label="Chart mode">
@@ -39,8 +39,26 @@
 		<canvas
 			#chartCanvas
 			role="img"
-			aria-label="Line chart of price history over time for the selected instruments"
+			[attr.aria-label]="title() + ' chart'"
+			aria-describedby="price-history-chart-description"
 			[class.invisible]="series().length === 0 || loading() || noData()"
 		></canvas>
 	</div>
+	<p id="price-history-chart-description" class="small text-body-secondary mb-2">{{ chartDescription() }}</p>
+	@if (accessibleRows().length) {
+		<details class="small">
+			<summary>View chart data</summary>
+			<div class="table-responsive chart-data-scroll mt-2" role="region" aria-label="Scrollable price history chart data" tabindex="0">
+				<table class="table table-sm align-middle mb-0">
+					<caption class="visually-hidden">{{ title() }} plotted values and trade details</caption>
+					<thead><tr><th scope="col">Date</th><th scope="col">Instrument</th><th scope="col">{{ effectiveMode() === 'percent' ? 'Percent change' : valueTitle() }}</th><th scope="col">Trades</th></tr></thead>
+					<tbody>
+						@for (row of accessibleRows(); track $index) {
+							<tr><td>{{ row.date }}</td><td>{{ row.instrument }}</td><td>{{ formatAccessibleValue(row.value, row.currency) }}</td><td>{{ row.trades.length ? row.trades.join('; ') : '—' }}</td></tr>
+						}
+					</tbody>
+				</table>
+			</div>
+		</details>
+	}
 </section>

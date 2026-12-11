@@ -6,7 +6,7 @@ describe('order status helpers', () => {
     expect(statusLabel('ACCEPTED')).toBe('Pending');
     expect(statusLabel('PARTIALLY_FILLED')).toBe('Partially filled');
     expect(statusLabel('FILLED')).toBe('Filled');
-    expect(statusLabel('USER_CANCELLED')).toBe('Cancelled');
+    expect(statusLabel('USER_CANCELLED')).toBe('User Cancelled');
     expect(statusLabel('SYSTEM_CANCELLED')).toBe('Cancelled');
     expect(statusLabel('REJECTED')).toBe('Rejected');
   });

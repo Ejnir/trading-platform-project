@@ -25,7 +25,7 @@
       }
       <button type="button" class="btn btn-outline-secondary btn-sm d-inline-flex align-items-center gap-1"
         [class.active]="rearrangeMode()" [attr.aria-pressed]="rearrangeMode()"
-        (click)="toggleRearrangeMode()">
+        aria-hidden="true" (click)="toggleRearrangeMode()">
         <ng-icon name="bootstrapListUl" size="1.1em" color="currentColor"></ng-icon>
         {{ rearrangeMode() ? 'Done arranging' : 'Arrange widgets' }}
       </button>
@@ -81,7 +81,8 @@
                 <h2 class="h6 mb-0 d-flex align-items-center gap-2">
                   <ng-icon name="bootstrapGraphUp" size="1.1em" color="currentColor"></ng-icon> Portfolio Performance
                   <small [class]="change() >= 0 ? 'text-success' : 'text-danger'" [style.color]="change() < 0 ? '#b5524a' : null">
-                    {{ change() >= 0 ? '▲' : '▼' }} {{ (change() < 0 ? -change() : change()) | number: '1.2-2' }}%
+                    <span aria-hidden="true">{{ change() >= 0 ? '▲' : '▼' }}</span>
+                    <span class="visually-hidden">{{ change() >= 0 ? 'up' : 'down' }} </span>{{ (change() < 0 ? -change() : change()) | number: '1.2-2' }}%
                   </small>
                 </h2>
                 <div class="btn-group btn-group-sm" role="group" aria-label="Chart range">
@@ -102,8 +103,28 @@
                   <p class="chart-message">No performance history available yet.</p>
                 }
                 <canvas #chartCanvas role="img" aria-label="Portfolio performance chart"
+                  aria-describedby="portfolio-chart-description"
                   [class.invisible]="chartLoading() || !hasSeries()"></canvas>
               </div>
+              @if (hasSeries()) {
+                <p id="portfolio-chart-description" class="small text-body-secondary mb-2">
+                  Daily account value in {{ defaultCurrency() }} from {{ chartPoints()[0].day }} through {{ chartPoints()[chartPoints().length - 1].day }}. Open the chart data table for every plotted value.
+                </p>
+                <details class="small">
+                  <summary>View chart data</summary>
+                  <div class="table-responsive chart-data-scroll mt-2" role="region" aria-label="Scrollable portfolio chart data" tabindex="0">
+                    <table class="table table-sm align-middle mb-0">
+                      <caption class="visually-hidden">Daily portfolio account values</caption>
+                      <thead><tr><th scope="col">Date</th><th scope="col">Account value ({{ defaultCurrency() }})</th></tr></thead>
+                      <tbody>
+                        @for (point of chartPoints(); track point.day) {
+                          <tr><td>{{ point.day }}</td><td>{{ point.value | currency: defaultCurrency() }}</td></tr>
+                        }
+                      </tbody>
+                    </table>
+                  </div>
+                </details>
+              }
             </div></div>
           }
 
@@ -161,7 +182,8 @@
               <span class="fw-semibold">{{ q.symbol }}</span>
               <span class="market-price">{{ q.price | currency: q.currency:'symbol':'1.2-2' }}</span>
               <span class="market-change fw-semibold d-inline-flex align-items-center" [class.text-success]="q.changePercent >= 0" [class.text-danger]="q.changePercent < 0">
-                <ng-icon [name]="q.changePercent >= 0 ? 'bootstrapCaretUpFill' : 'bootstrapCaretDownFill'" size="0.9em" color="currentColor"></ng-icon>
+                <span aria-hidden="true"><ng-icon [name]="q.changePercent >= 0 ? 'bootstrapCaretUpFill' : 'bootstrapCaretDownFill'" size="0.9em" color="currentColor"></ng-icon></span>
+                <span class="visually-hidden">{{ q.changePercent >= 0 ? 'up' : 'down' }} </span>
                 {{ absChange(q) | number: '1.2-2' }}%
               </span>
             </li>

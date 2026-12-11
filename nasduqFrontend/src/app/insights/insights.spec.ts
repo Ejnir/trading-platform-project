@@ -3,7 +3,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { provideRouter } from '@angular/router';
 import { AuthService } from '../auth/auth.service';
-import { Insights, bucketSeries } from './insights';
+import { Insights, bucketSeries, busiestDayCaption, busiestHourCaption, newCustomerCaption } from './insights';
 
 describe('Insights', () => {
   let component: Insights;
@@ -27,15 +27,31 @@ describe('Insights', () => {
 
   it('shows the empty state when no data is returned', () => {
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne((r) => r.url === '/insights/daily-volume').flush({ labels: [], orderCount: [], totalAmount: [] });
+    http.expectOne((r) => r.url === '/insights/daily-volume').flush({ labels: [], orderCount: [], amountsByCurrency: {} });
     expect(component.state).toBe('empty');
   });
 
   it('requests a single stock when one is selected and all stocks otherwise', () => {
     const http = TestBed.inject(HttpTestingController);
-    const body = { labels: ['2026-01-01'], orderCount: [1], totalAmount: [5], symbols: ['AAPL', 'MSFT'] };
+    const body = {
+      labels: ['2026-01-01'],
+      orderCount: [2],
+      amountsByCurrency: { GBP: [7], USD: [5] },
+      symbols: ['AAPL', 'MSFT'],
+    };
     http.expectOne((r) => r.url === '/insights/daily-volume').flush(body);
     expect(component.symbols).toEqual(['AAPL', 'MSFT']);
+    expect(component.volumeCurrencies).toEqual(['USD', 'GBP', 'INR']);
+    expect(component.shownCurrencies).toEqual(['USD', 'GBP', 'INR']);
+    expect(component.volumeRows).toEqual([
+      { dateRange: '2026-01-01', amountsByCurrency: { USD: 5, GBP: 7, INR: 0 }, orders: 2 },
+    ]);
+    expect(component.chartData.datasets.map((dataset) => dataset.label)).toEqual(['Amount (USD)', 'Amount (GBP)', 'Amount (INR)', 'Orders']);
+    expect(component.visibleVolumeCurrencies).toEqual(['USD', 'GBP', 'INR']);
+
+    component.setCurrencyVisible('INR', false);
+    expect(component.visibleVolumeCurrencies).toEqual(['USD', 'GBP']);
+    expect(component.chartData.datasets[2].hidden).toBe(true);
 
     component.setSymbol('AAPL');
     http.expectOne((r) => r.url === '/insights/daily-volume' && r.params.get('symbol') === 'AAPL').flush(body);
@@ -46,12 +62,13 @@ describe('Insights', () => {
 
   it('loads buyer types for the selected stock independently of the volume chart', () => {
     const http = TestBed.inject(HttpTestingController);
-    http.expectOne((r) => r.url === '/insights/daily-volume').flush({ labels: [], orderCount: [], totalAmount: [], symbols: [] });
+    http.expectOne((r) => r.url === '/insights/daily-volume').flush({ labels: [], orderCount: [], amountsByCurrency: {}, symbols: [] });
     http
       .expectOne((r) => r.url === '/insights/buyer-types')
       .flush({ labels: ['2026-01-01'], newCustomers: [1], returningCustomers: [2], symbols: ['AAPL'] });
     expect(component.buyerState).toBe('ready');
     expect(component.buyerSymbols).toEqual(['AAPL']);
+    expect(component.buyerRows).toEqual([{ dateRange: '2026-01-01', newCustomers: 1, returningCustomers: 2 }]);
 
     component.setBuyerSymbol('AAPL');
     http.expectOne((r) => r.url === '/insights/buyer-types' && r.params.get('symbol') === 'AAPL').flush({
@@ -70,6 +87,7 @@ describe('Insights', () => {
     http.expectOne((r) => r.url === '/insights/trading-hours' && !r.params.has('market')).flush(body);
     expect(component.hoursState).toBe('ready');
     expect(component.hoursMarkets).toEqual(['US', 'UK']);
+    expect(component.hoursRows).toEqual([{ hour: '09:00', orders: 3 }]);
 
     component.setHoursMarket('UK');
     http.expectOne((r) => r.url === '/insights/trading-hours' && r.params.get('market') === 'UK').flush(body);
@@ -81,7 +99,7 @@ describe('Insights', () => {
       http.expectOne((r) => r.url === `/insights/${path}` && r.params.get('accountId') === 'analyst-1').flush({
         labels: [],
         orderCount: [],
-        totalAmount: [],
+        amountsByCurrency: {},
         newCustomers: [],
         returningCustomers: [],
         symbols: [],
@@ -133,10 +151,37 @@ describe('bucketSeries', () => {
     fixture.detectChanges();
     const component = fixture.componentInstance;
     const labels = dates(31);
-    const body = { labels, orderCount: labels.map(() => 1), totalAmount: labels.map(() => 10), symbols: [] };
+    const body = { labels, orderCount: labels.map(() => 1), amountsByCurrency: { USD: labels.map(() => 10) }, symbols: [] };
     http.expectOne((r) => r.url === '/insights/daily-volume').flush(body);
     expect(component.chartData.labels?.length).toBe(10);
-    expect(component.chartData.datasets[1].data).toEqual(Array(10).fill(3));
+    expect(component.chartData.datasets[3].data).toEqual(Array(10).fill(3));
     http.match(() => true);
+  });
+});
+
+describe('report captions', () => {
+  it('names the busiest day with its order count and any ties', () => {
+    const labels = ['2026-12-01', '2026-12-02', '2026-12-03'];
+    expect(busiestDayCaption(labels, [1, 5, 2], 'AAPL', 30)).toBe(
+      'Most active order day for AAPL in the last 30 days: 2026-12-02, with 5 orders.',
+    );
+    expect(busiestDayCaption(labels, [4, 1, 4], 'All stocks', 7)).toContain('for all stocks in the last 7 days: 2026-12-01, with 4 orders (tied with 1 other day)');
+    expect(busiestDayCaption(labels, [0, 0, 0], 'AAPL', 7)).toBe('No orders for AAPL in the last 7 days.');
+  });
+
+  it('gives the share of new customers among distinct buyers', () => {
+    expect(newCustomerCaption(1, 3, 'AAPL', 30)).toBe(
+      '33.3% of customers who bought AAPL in the last 30 days were new (1 of 3 buyers made their first-ever purchase of AAPL in this period).',
+    );
+    expect(newCustomerCaption(2, 4, 'All stocks', 30)).toContain('50% of buyers in the last 30 days were new');
+    expect(newCustomerCaption(0, 0, 'AAPL', 30)).toBe('No buy orders for AAPL in the last 30 days.');
+  });
+
+  it('gives the busiest hour as a UTC range, wrapping at midnight', () => {
+    const labels = Array.from({ length: 24 }, (_, h) => `${String(h).padStart(2, '0')}:00`);
+    const counts = labels.map((_, h) => (h === 23 ? 6 : 1));
+    expect(busiestHourCaption(labels, counts, 30)).toBe(
+      'Most active trading time across all markets in the last 30 days: 23:00–00:00 UTC, with 6 orders.',
+    );
   });
 });

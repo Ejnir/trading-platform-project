@@ -180,6 +180,7 @@ export class Home implements OnDestroy {
   readonly firstPurchaseDay = signal<string | null>(null);
   readonly change = signal(0);
   readonly hasSeries = signal(false);
+  readonly chartPoints = signal<{ day: string; value: number }[]>([]);
   readonly rearrangeMode = signal(false);
   readonly presetMenuOpen = signal(false);
   readonly hasCustomPreset = signal(false);
@@ -430,9 +431,10 @@ export class Home implements OnDestroy {
       case 'FILLED':
         return 'text-bg-success';
       case 'REJECTED':
+        return 'text-bg-secondary';
       case 'USER_CANCELLED':
       case 'SYSTEM_CANCELLED':
-        return 'text-bg-secondary';
+        return 'badge-cancelled';
       default:
         return 'text-bg-warning';
     }
@@ -638,6 +640,7 @@ export class Home implements OnDestroy {
     const canvas = this.canvas?.nativeElement;
     const series = this.buildSeries();
     const populated = series.filter((point): point is { day: string; value: number } => point.value !== null);
+    this.chartPoints.set(populated);
     this.hasSeries.set(populated.length > 0);
     const first = populated[0]?.value;
     const lastValue = populated[populated.length - 1]?.value;

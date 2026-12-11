@@ -37,7 +37,7 @@ pipeline {
                         dir('nasduqFrontend') {
                             sh 'npm ci'
                             sh 'npm run build'
-                            sh 'npm test -- --no-watch --reporters=default --reporters=junit --output-file=test-results/junit.xml'
+                            sh 'npm test -- --no-watch --reporters=default --reporters=junit --output-file=test-results/junit.xml --isolate'
                         }
                     }
                     post {
