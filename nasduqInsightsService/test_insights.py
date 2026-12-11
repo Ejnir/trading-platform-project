@@ -150,6 +150,7 @@ class TestDailyVolume:
         assert series_by_label(body, "orderCount")[label(2)] == 2
         assert dict(zip(body["labels"], body["amountsByCurrency"]["USD"]))[label(2)] == 100.0
         assert dict(zip(body["labels"], body["amountsByCurrency"]["GBP"]))[label(2)] == 50.5
+        assert body["amountsByCurrency"]["INR"] == [0.0] * len(body["labels"])
         assert series_by_label(body, "orderCount")[label(1)] == 0
         assert body["symbols"] == ["AAPL", "HSBA"]
 
@@ -162,13 +163,19 @@ class TestDailyVolume:
         body = client.get("/insights/daily-volume", params={"days": 5, "symbol": "HSBA"}).json()
         assert sum(body["orderCount"]) == 1
         assert sum(body["amountsByCurrency"]["GBP"]) == 7.0
-        assert "USD" not in body["amountsByCurrency"]
+        assert sum(body["amountsByCurrency"]["USD"]) == 0
+        assert sum(body["amountsByCurrency"]["INR"]) == 0
         assert body["symbols"] == ["AAPL", "HSBA"]
 
     def test_empty(self, monkeypatch):
         monkeypatch.setattr(insights, "load_order_events", lambda days, ids: orders())
         body = client.get("/insights/daily-volume").json()
-        assert body == {"labels": [], "orderCount": [], "amountsByCurrency": {}, "symbols": []}
+        assert body == {
+            "labels": [],
+            "orderCount": [],
+            "amountsByCurrency": {"USD": [], "GBP": [], "INR": []},
+            "symbols": [],
+        }
 
     @pytest.mark.parametrize("days", [0, 366])
     def test_days_out_of_range_is_rejected(self, days):

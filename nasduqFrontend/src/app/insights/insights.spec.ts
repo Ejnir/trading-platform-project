@@ -41,11 +41,17 @@ describe('Insights', () => {
     };
     http.expectOne((r) => r.url === '/insights/daily-volume').flush(body);
     expect(component.symbols).toEqual(['AAPL', 'MSFT']);
-    expect(component.volumeCurrencies).toEqual(['GBP', 'USD']);
+    expect(component.volumeCurrencies).toEqual(['USD', 'GBP', 'INR']);
+    expect(component.shownCurrencies).toEqual(['USD', 'GBP', 'INR']);
     expect(component.volumeRows).toEqual([
-      { dateRange: '2026-01-01', amountsByCurrency: { GBP: 7, USD: 5 }, orders: 2 },
+      { dateRange: '2026-01-01', amountsByCurrency: { USD: 5, GBP: 7, INR: 0 }, orders: 2 },
     ]);
-    expect(component.chartData.datasets.map((dataset) => dataset.label)).toEqual(['Amount (GBP)', 'Amount (USD)', 'Orders']);
+    expect(component.chartData.datasets.map((dataset) => dataset.label)).toEqual(['Amount (USD)', 'Amount (GBP)', 'Amount (INR)', 'Orders']);
+    expect(component.visibleVolumeCurrencies).toEqual(['USD', 'GBP', 'INR']);
+
+    component.setCurrencyVisible('INR', false);
+    expect(component.visibleVolumeCurrencies).toEqual(['USD', 'GBP']);
+    expect(component.chartData.datasets[2].hidden).toBe(true);
 
     component.setSymbol('AAPL');
     http.expectOne((r) => r.url === '/insights/daily-volume' && r.params.get('symbol') === 'AAPL').flush(body);
@@ -148,7 +154,7 @@ describe('bucketSeries', () => {
     const body = { labels, orderCount: labels.map(() => 1), amountsByCurrency: { USD: labels.map(() => 10) }, symbols: [] };
     http.expectOne((r) => r.url === '/insights/daily-volume').flush(body);
     expect(component.chartData.labels?.length).toBe(10);
-    expect(component.chartData.datasets[1].data).toEqual(Array(10).fill(3));
+    expect(component.chartData.datasets[3].data).toEqual(Array(10).fill(3));
     http.match(() => true);
   });
 });

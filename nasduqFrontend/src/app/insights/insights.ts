@@ -31,9 +31,9 @@ interface TradingHours {
 
 // Same palette as the dashboard's portfolio chart: success green, plus the theme's secondary gold.
 const GREEN = '#198754';
-const GREEN_FILL = 'rgba(25,135,84,.15)';
 const GOLD = '#dbca72';
 const CURRENCY_COLORS = [GREEN, '#0d6efd', '#6f42c1', '#dc3545', '#20c997', '#fd7e14'];
+const SUPPORTED_CURRENCIES = ['USD', 'GBP', 'INR'];
 
 // Rendering the canvas at least 2x keeps the small axis text sharp on standard-density screens and when scaled.
 const SHARP_PIXEL_RATIO = Math.max(2, window.devicePixelRatio || 1);
@@ -157,12 +157,31 @@ export class Insights implements OnInit {
   state: 'loading' | 'ready' | 'empty' | 'error' = 'loading';
 
   chartData: ChartConfiguration<'line'>['data'] = { labels: [], datasets: [] };
-  volumeCurrencies: string[] = [];
+  volumeCurrencies = [...SUPPORTED_CURRENCIES];
+  shownCurrencies = [...SUPPORTED_CURRENCIES];
   volumeRows: { dateRange: string; amountsByCurrency: Record<string, number>; orders: number }[] = [];
   private readonly colors = themeColors();
 
   private volumeRanges: string[] = [];
   private buyerRanges: string[] = [];
+
+  get visibleVolumeCurrencies(): string[] {
+    return this.volumeCurrencies.filter((currency) => this.shownCurrencies.includes(currency));
+  }
+
+  setCurrencyVisible(currency: string, visible: boolean): void {
+    this.shownCurrencies = visible
+      ? [...new Set([...this.shownCurrencies, currency])]
+      : this.shownCurrencies.filter((shown) => shown !== currency);
+    this.chartData = {
+      ...this.chartData,
+      datasets: this.chartData.datasets.map((dataset) =>
+        typeof dataset.label === 'string' && dataset.label.startsWith('Amount (')
+          ? { ...dataset, hidden: !this.shownCurrencies.includes(dataset.label.slice(8, -1)) }
+          : dataset,
+      ),
+    };
+  }
 
   readonly chartOptions: ChartConfiguration<'line'>['options'] = {
     responsive: true,
@@ -244,8 +263,10 @@ export class Insights implements OnInit {
         firstValueFrom(this.http.get<TradingHours>('/insights/trading-hours', { params: base })),
       ]);
 
-      const volumeCurrencies = Object.keys(volume.amountsByCurrency ?? {}).sort();
-      const volumeSeries = volumeCurrencies.map((currency) => volume.amountsByCurrency[currency]);
+      const volumeCurrencies = this.visibleVolumeCurrencies;
+      const volumeSeries = volumeCurrencies.map(
+        (currency) => volume.amountsByCurrency?.[currency] ?? Array(volume.labels.length).fill(0),
+      );
       const volumeBuckets = bucketSeries(volume.labels, [...volumeSeries, volume.orderCount], this.reportDays);
       const orderSeriesIndex = volumeCurrencies.length;
       const buyerBuckets = bucketSeries(buyers.labels, [buyers.newCustomers, buyers.returningCustomers], this.reportDays);
@@ -268,8 +289,8 @@ export class Insights implements OnInit {
               label: `Amount (${currency})`,
               data: volumeBuckets.series[index],
               yAxisID: 'amount' as const,
-              borderColor: CURRENCY_COLORS[index % CURRENCY_COLORS.length],
-              backgroundColor: CURRENCY_COLORS[index % CURRENCY_COLORS.length],
+              borderColor: CURRENCY_COLORS[SUPPORTED_CURRENCIES.indexOf(currency) % CURRENCY_COLORS.length],
+              backgroundColor: CURRENCY_COLORS[SUPPORTED_CURRENCIES.indexOf(currency) % CURRENCY_COLORS.length],
               borderWidth: 2,
               pointRadius: 0,
             })),
@@ -483,8 +504,10 @@ export class Insights implements OnInit {
     this.http.get<DailyVolume>('/insights/daily-volume', { params }).subscribe({
       next: (data) => {
         this.symbols = data.symbols ?? [];
-        this.volumeCurrencies = Object.keys(data.amountsByCurrency ?? {}).sort();
-        const amountSeries = this.volumeCurrencies.map((currency) => data.amountsByCurrency[currency] ?? []);
+        this.volumeCurrencies = [...SUPPORTED_CURRENCIES];
+        const amountSeries = this.volumeCurrencies.map(
+          (currency) => data.amountsByCurrency?.[currency] ?? Array(data.labels.length).fill(0),
+        );
         const buckets = bucketSeries(data.labels, [...amountSeries, data.orderCount], this.days);
         this.volumeRanges = buckets.ranges;
         this.volumeRows = buckets.ranges.map((dateRange, i) => ({
@@ -503,6 +526,7 @@ export class Insights implements OnInit {
               yAxisID: 'amount' as const,
               borderColor: CURRENCY_COLORS[index % CURRENCY_COLORS.length],
               backgroundColor: CURRENCY_COLORS[index % CURRENCY_COLORS.length],
+              hidden: !this.shownCurrencies.includes(currency),
               borderWidth: 2,
               pointRadius: 0,
               pointHitRadius: 8,

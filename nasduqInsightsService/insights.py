@@ -15,6 +15,7 @@ DB_URL = (
     f"@{os.getenv('DB_HOST', 'db')}:{os.getenv('DB_PORT', '5432')}/{os.getenv('DB_NAME', 'nasduqdb')}"
 )
 engine = create_engine(DB_URL, pool_pre_ping=True)
+SUPPORTED_CURRENCIES = ("USD", "GBP", "INR")
 
 
 # An empty list means no account filter: every account's orders are included.
@@ -87,17 +88,24 @@ def daily_volume(days: int = Query(30, ge=1, le=365), accountIds: str = Query(""
     """
     df = load_order_events(days, parse_account_ids(accountIds))
     if df.empty:
-        return {"labels": [], "orderCount": [], "amountsByCurrency": {}, "symbols": []}
+        return {
+            "labels": [],
+            "orderCount": [],
+            "amountsByCurrency": {currency: [] for currency in SUPPORTED_CURRENCIES},
+            "symbols": [],
+        }
     symbols = sorted(df["symbol"].unique().tolist())
     if symbol:
-        df = df[df["symbol"] == symbol]
+        df = df[df["symbol"] == symbol].copy()
     df["day"] = pd.to_datetime(df["trade_date"], utc=True).dt.tz_localize(None).dt.normalize()
     # One entry per calendar day so the chart's x-axis has evenly spaced daily units.
     today = pd.Timestamp.now(tz="UTC").tz_localize(None).normalize()
     labels = pd.date_range(today - pd.Timedelta(days=days), today)
     order_counts = df.groupby("day").size().reindex(labels, fill_value=0)
-    amounts_by_currency = {}
+    amounts_by_currency = {currency: [0.0] * len(labels) for currency in SUPPORTED_CURRENCIES}
     for currency, currency_df in df.groupby("currency"):
+        if currency not in amounts_by_currency:
+            continue
         amounts = currency_df.groupby("day")["amount"].sum().reindex(labels, fill_value=0)
         amounts_by_currency[currency] = amounts.round(2).tolist()
     return {
