@@ -76,7 +76,7 @@ h1, h2, h3, h4, h5, h6, app-header, p, label, input, div, a {
     width: 100vw;
     height: 100vh;
     object-fit: contain;
-    background: #000;
+    background: transparent;
     z-index: 2147483647;
     pointer-events: auto;
 }
