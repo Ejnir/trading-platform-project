@@ -39,7 +39,7 @@ const ACTIVITY_REFRESH_AFTER_MS = 5 * 1000;
     </section>
   </main>
   @if (jumpscare.visible()) {
-    <img class="jumpscare" src="digiduq_jumpscare_noloop.gif" alt="" aria-hidden="true" />
+    <img class="jumpscare" [src]="jumpscare.gifSrc()" alt="" aria-hidden="true" />
   }
   `,
   styleUrls: ['./app.css']

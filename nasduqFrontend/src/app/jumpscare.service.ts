@@ -6,6 +6,7 @@ const MIN_DELAY_MS = 3 * 60 * 1000;
 const MAX_DELAY_MS = 10 * 60 * 1000;
 const SHOW_FOR_MS = 1000;
 const CRY_VOLUME_MULT = 0.5;
+const GIF_URL = 'digiduq_jumpscare_noloop.gif';
 
 @Injectable({ providedIn: 'root' })
 export class JumpscareService {
@@ -13,9 +14,13 @@ export class JumpscareService {
   private readonly volumePreference = inject(VolumePreferenceService);
   readonly enabled = signal(false);
   readonly visible = signal(false);
+  readonly gifSrc = signal(GIF_URL);
+  private gifBlob: Blob | null = null;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
   constructor() {
+    fetch(GIF_URL).then((r) => r.blob()).then((b) => (this.gifBlob = b)).catch(() => undefined);
+
     effect(() => {
       if (this.auth.currentUser() === null) {
         this.enabled.set(false);
@@ -45,10 +50,15 @@ export class JumpscareService {
   private schedule(): void {
     const delay = MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS);
     this.timer = setTimeout(() => {
+      // A fresh object URL per showing forces the gif to restart without a re-download.
+      if (this.gifBlob) {
+        this.gifSrc.set(URL.createObjectURL(this.gifBlob));
+      }
       this.visible.set(true);
       this.playCry();
       this.timer = setTimeout(() => {
         this.visible.set(false);
+        this.revokeGifSrc();
         this.schedule();
       }, SHOW_FOR_MS);
     }, delay);
@@ -66,5 +76,14 @@ export class JumpscareService {
       this.timer = null;
     }
     this.visible.set(false);
+    this.revokeGifSrc();
+  }
+
+  private revokeGifSrc(): void {
+    const src = this.gifSrc();
+    if (src.startsWith('blob:')) {
+      URL.revokeObjectURL(src);
+      this.gifSrc.set(GIF_URL);
+    }
   }
 }
