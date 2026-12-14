@@ -37,6 +37,11 @@ export class Settings implements OnInit {
   confirming = false;
   errorMessage = '';
   successMessage = '';
+  jumpscareMinDelayMinutes = 3;
+  jumpscareMinDelaySeconds = 0;
+  jumpscareMaxDelayMinutes = 10;
+  jumpscareMaxDelaySeconds = 0;
+  jumpscareDelayError = '';
 
   get dirty(): boolean {
     return (
@@ -63,6 +68,10 @@ export class Settings implements OnInit {
       next: (settings) => {
         this.saved = settings;
         this.draft = { defaultCurrency: settings.defaultCurrency, defaultMarketId: settings.defaultMarketId ?? '' };
+        this.setJumpscareDelayDrafts(
+          settings.jumpscareMinDelaySeconds ?? 180,
+          settings.jumpscareMaxDelaySeconds ?? 600,
+        );
         this.loading = false;
         this.cdr.markForCheck();
       },
@@ -117,5 +126,49 @@ export class Settings implements OnInit {
           this.cdr.markForCheck();
         },
       });
+  }
+
+  updateJumpscareDelayBounds(): void {
+    const minSeconds = this.jumpscareMinDelayMinutes * 60 + this.jumpscareMinDelaySeconds;
+    const maxSeconds = this.jumpscareMaxDelayMinutes * 60 + this.jumpscareMaxDelaySeconds;
+    if (
+      !Number.isInteger(this.jumpscareMinDelayMinutes) ||
+      !Number.isInteger(this.jumpscareMinDelaySeconds) ||
+      !Number.isInteger(this.jumpscareMaxDelayMinutes) ||
+      !Number.isInteger(this.jumpscareMaxDelaySeconds) ||
+      this.jumpscareMinDelayMinutes < 0 ||
+      this.jumpscareMinDelayMinutes > 1439 ||
+      this.jumpscareMinDelaySeconds < 0 ||
+      this.jumpscareMinDelaySeconds > 59 ||
+      this.jumpscareMaxDelayMinutes < 0 ||
+      this.jumpscareMaxDelayMinutes > 1440 ||
+      this.jumpscareMaxDelaySeconds < 0 ||
+      this.jumpscareMaxDelaySeconds > 59 ||
+      !Number.isInteger(minSeconds) ||
+      !Number.isInteger(maxSeconds) ||
+      minSeconds < 1 ||
+      maxSeconds < 2 ||
+      maxSeconds > 86400 ||
+      minSeconds >= maxSeconds
+    ) {
+      this.jumpscareDelayError = 'The minimum must be at least one second and the maximum must be greater.';
+      return;
+    }
+
+    this.jumpscareDelayError = '';
+    this.jumpscares.setDelayBounds(minSeconds, maxSeconds)?.subscribe({
+      error: () => {
+        this.setJumpscareDelayDrafts(this.jumpscares.minDelaySeconds(), this.jumpscares.maxDelaySeconds());
+        this.jumpscareDelayError = 'Could not save the jumpscare delay settings.';
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  private setJumpscareDelayDrafts(minSeconds: number, maxSeconds: number): void {
+    this.jumpscareMinDelayMinutes = Math.floor(minSeconds / 60);
+    this.jumpscareMinDelaySeconds = minSeconds % 60;
+    this.jumpscareMaxDelayMinutes = Math.floor(maxSeconds / 60);
+    this.jumpscareMaxDelaySeconds = maxSeconds % 60;
   }
 }

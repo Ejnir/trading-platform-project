@@ -43,6 +43,18 @@ export class UpdateSettingsDto {
 
   @IsOptional()
   @IsInt()
+  @Min(1)
+  @Max(86399)
+  jumpscareMinDelaySeconds?: number;
+
+  @IsOptional()
+  @IsInt()
+  @Min(2)
+  @Max(86400)
+  jumpscareMaxDelaySeconds?: number;
+
+  @IsOptional()
+  @IsInt()
   @Min(0)
   @Max(100)
   volume?: number;

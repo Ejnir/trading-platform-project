@@ -1,5 +1,4 @@
 import { Routes } from '@angular/router';
-import { Home } from './Home/home';
 import { PAGE_ROLES } from './auth/access';
 import { adminRestrictGuard, authGuard, guestGuard, hasAccountGuard, nonAdminGuard, roleGuard } from './auth/auth.guard';
 
@@ -7,7 +6,7 @@ const protectedRoutes: Routes = [
     {
         path: "dashboard",
         canActivate: [roleGuard(PAGE_ROLES.dashboard)],
-        component: Home
+        loadComponent: () => import('./Home/home').then((m) => m.Home)
     },
     {
         path: "orders",
