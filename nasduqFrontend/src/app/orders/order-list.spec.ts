@@ -178,8 +178,23 @@ describe('OrderList', () => {
       const headers = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('table')).map((table) =>
         Array.from(table.querySelectorAll('th')).map((th) => th.textContent?.trim()),
       );
-      expect(headers[0]).toEqual(['Date', 'Placed', 'Status', 'Order ID', 'Instrument', 'Side', 'Quantity', 'Price', 'Action']);
-      expect(headers[1]).toEqual(['Date', 'Settled', 'Status', 'Order event ID', 'Instrument', 'Side', 'Quantity', 'Price', 'Action']);
+      expect(headers[0]).toEqual(['Date', 'Placed', 'Status', 'Order ID', 'Instrument', 'Side', 'Quantity', 'Estimated Total', 'Action']);
+      expect(headers[1]).toEqual(['Date', 'Settled', 'Status', 'Order event ID', 'Instrument', 'Side', 'Quantity', 'Recorded Total', 'Action']);
+    });
+
+    it('shows pending and historical totals with unit-price and quantity tooltips', () => {
+      load([pendingOrder], [{ ...filledEvent, amount: 20 }]);
+
+      const prices = Array.from(
+        (fixture.nativeElement as HTMLElement).querySelectorAll('td[data-label="Estimated Total"], td[data-label="Recorded Total"]'),
+      );
+      expect(prices.map((cell) => cell.textContent?.trim())).toEqual(['50.00', '20.00']);
+      expect(prices[0].querySelector('span')?.getAttribute('title')).toBe(
+        'Unit price: 10.00; Quantity: 5; Estimated Total: 50.00',
+      );
+      expect(prices[1].querySelector('span')?.getAttribute('title')).toBe(
+        'Unit price: 10.00; Quantity: 2; Recorded Total: 20.00',
+      );
     });
 
     it('links each order event to the holdings page', () => {

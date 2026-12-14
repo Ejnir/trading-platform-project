@@ -1,4 +1,4 @@
-import { DatePipe, DecimalPipe, formatDate } from '@angular/common';
+import { DatePipe, DecimalPipe, formatDate, formatNumber } from '@angular/common';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, LOCALE_ID, OnDestroy, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -201,6 +201,23 @@ export class OrderList implements OnDestroy {
     return event.amount > 0 && event.quantity > 0 ? event.amount / event.quantity : null;
   }
 
+  orderTotalPrice(order: OrderRow): number | null {
+    return order.price === null ? null : order.price * order.quantity;
+  }
+
+  orderPriceTooltip(order: OrderRow): string {
+    const total = this.orderTotalPrice(order);
+    const unitPrice = order.price === null ? 'unavailable' : this.formatPrice(order.price);
+    const totalPrice = total === null ? 'unavailable' : this.formatPrice(total);
+    return `Unit price: ${unitPrice}; Quantity: ${order.quantity}; Estimated Total: ${totalPrice}`;
+  }
+
+  eventPriceTooltip(event: OrderEventRow): string {
+    const unitPrice = this.eventUnitPrice(event);
+    const formattedUnitPrice = unitPrice === null ? 'unavailable' : this.formatPrice(unitPrice);
+    return `Unit price: ${formattedUnitPrice}; Quantity: ${event.quantity}; Recorded Total: ${this.formatPrice(event.amount)}`;
+  }
+
   activityBarHeight(activeClients: number): number {
     const maxClients = Math.max(1, ...this.clientActivityTrend.map((point) => point.activeClients));
     return activeClients === 0 ? 4 : Math.max(12, (activeClients / maxClients) * 100);
@@ -249,6 +266,10 @@ export class OrderList implements OnDestroy {
     return history
       .map((change) => `${statusDetailLabel(change.status)}: ${formatDate(change.changedAt, 'medium', this.locale)}`)
       .join('\n');
+  }
+
+  private formatPrice(value: number): string {
+    return formatNumber(value, this.locale, '1.2-4');
   }
 
   private refreshStatuses(): void {

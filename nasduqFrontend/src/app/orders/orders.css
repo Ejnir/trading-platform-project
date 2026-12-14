@@ -517,6 +517,9 @@
 	outline-offset: 2px;
 }
 
+.trading-audit-table .quantity-column { width: 5.5rem; }
+.trading-audit-table .total-column { min-width: 9rem; white-space: nowrap; }
+
 @media (max-width: 575.98px) {
 	.page-heading {
 		align-items: flex-start;
@@ -542,8 +545,10 @@
         .stack-table .col-id { width: 18%; }
         .stack-table .col-symbol { width: 10%; }
         .stack-table .col-side { width: 7%; }
-        .stack-table .col-num { width: 10%; }
+		.stack-table .col-quantity { width: 8%; }
+		.stack-table .col-total { width: 12%; }
         .stack-table .col-action { width: 11%; }
+		.stack-table .total-column { white-space: nowrap; }
 }
 
 @media (max-width: 767.98px) {
