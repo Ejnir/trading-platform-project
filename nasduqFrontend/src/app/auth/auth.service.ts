@@ -26,6 +26,8 @@ export interface UserSettings {
   defaultCurrency: string;
   defaultMarketId: string | null;
   jumpscares?: boolean;
+  jumpscareMinDelaySeconds?: number;
+  jumpscareMaxDelaySeconds?: number;
   volume?: number;
   muted?: boolean;
 }

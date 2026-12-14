@@ -141,12 +141,22 @@ export class LoginService {
           defaultCurrency: userSettings.defaultCurrency,
           defaultMarketId: userSettings.defaultMarketId,
           jumpscares: userSettings.jumpscares,
+          jumpscareMinDelaySeconds: userSettings.jumpscareMinDelaySeconds,
+          jumpscareMaxDelaySeconds: userSettings.jumpscareMaxDelaySeconds,
           volume: userSettings.volume,
           muted: userSettings.muted,
         })
         .from(userSettings)
         .where(eq(userSettings.userId, userId));
-      return row ?? { defaultCurrency: 'USD', defaultMarketId: null, jumpscares: false, volume: 80, muted: false };
+      return row ?? {
+        defaultCurrency: 'USD',
+        defaultMarketId: null,
+        jumpscares: false,
+        jumpscareMinDelaySeconds: 180,
+        jumpscareMaxDelaySeconds: 600,
+        volume: 80,
+        muted: false,
+      };
     } catch (err) {
       throw this.translateError(err);
     }
@@ -155,12 +165,14 @@ export class LoginService {
   async updateSettings(username: string, dto: UpdateSettingsDto) {
     try {
       const userId = await this.userIdFor(username);
-      const { defaultCurrency, defaultMarketId, jumpscares, volume, muted } = dto;
+      const { defaultCurrency, defaultMarketId, jumpscares, jumpscareMinDelaySeconds, jumpscareMaxDelaySeconds, volume, muted } = dto;
       // Omitted optional fields leave the stored values untouched.
       const values = {
         defaultCurrency,
         defaultMarketId: defaultMarketId ?? null,
         ...(jumpscares === undefined ? {} : { jumpscares }),
+        ...(jumpscareMinDelaySeconds === undefined ? {} : { jumpscareMinDelaySeconds }),
+        ...(jumpscareMaxDelaySeconds === undefined ? {} : { jumpscareMaxDelaySeconds }),
         ...(volume === undefined ? {} : { volume }),
         ...(muted === undefined ? {} : { muted }),
       };

@@ -14,6 +14,8 @@ export const userSettings = pgTable('user_settings', {
   defaultCurrency: varchar('default_currency').notNull(),
   defaultMarketId: uuid('default_market_id'),
   jumpscares: boolean('jumpscares').notNull().default(false),
+  jumpscareMinDelaySeconds: integer('jumpscare_min_delay_seconds').notNull().default(180),
+  jumpscareMaxDelaySeconds: integer('jumpscare_max_delay_seconds').notNull().default(600),
   volume: integer('volume').notNull().default(80),
   muted: boolean('muted').notNull().default(false),
 });
