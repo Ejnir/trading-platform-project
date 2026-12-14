@@ -197,6 +197,14 @@ describe('OrderList', () => {
       );
     });
 
+    it('does not present a rejected order estimate as a recorded total', () => {
+      load([], [{ ...filledEvent, status: 'REJECTED', amount: 20 }]);
+
+      const recordedTotal = (fixture.nativeElement as HTMLElement).querySelector('td[data-label="Recorded Total"]');
+      expect(recordedTotal?.textContent?.trim()).toBe('—');
+      expect(recordedTotal?.querySelector('span')?.getAttribute('title')).toBe('Unit price: 10.00; Quantity: 2');
+    });
+
     it('links each order event to the holdings page', () => {
       load([], [filledEvent]);
 
@@ -236,10 +244,13 @@ describe('OrderList', () => {
       expect(cancelButton()!.textContent).toContain('Cancelling');
 
       request.flush({ eventId: 'e9', status: 'USER_CANCELLED' });
-      load([], [{ ...filledEvent, eventId: 'e9', status: 'USER_CANCELLED', amount: 0 }]);
+      load([], [{ ...filledEvent, eventId: 'e9', status: 'USER_CANCELLED', amount: 50 }]);
 
       expect(text()).toContain('was cancelled.');
       expect(text()).toContain('Cancelled');
+      const recordedTotal = (fixture.nativeElement as HTMLElement).querySelector('td[data-label="Recorded Total"]');
+      expect(recordedTotal?.textContent?.trim()).toBe('—');
+      expect(recordedTotal?.querySelector('span')?.getAttribute('title')).toBe('Unit price: 25.00; Quantity: 2');
       expect(cancelButton()).toBeNull();
     });
 

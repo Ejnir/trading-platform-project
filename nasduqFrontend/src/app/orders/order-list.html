@@ -198,7 +198,7 @@
 										<th scope="col">Instrument</th>
 										<th scope="col">Side</th>
 										<th scope="col" class="text-end quantity-column">Quantity</th>
-										<th scope="col" class="text-end">Recorded amount / unit</th>
+										<th scope="col" class="text-end">Unit price</th>
 										<th scope="col" class="text-end total-column">Recorded Total</th>
 										<th scope="col">Lifecycle</th>
 									</tr>
@@ -215,7 +215,7 @@
 											<td>{{ event.side }}</td>
 											<td class="text-end quantity-column">{{ event.quantity }}</td>
 											<td class="text-end"><span [attr.title]="eventPriceTooltip(event)">{{ eventUnitPrice(event) !== null ? (eventUnitPrice(event) | number: '1.2-4') : '—' }}</span></td>
-											<td class="text-end total-column"><span [attr.title]="eventPriceTooltip(event)">{{ event.amount > 0 ? (event.amount | number: '1.2-4') : '—' }}</span></td>
+											<td class="text-end total-column"><span [attr.title]="eventPriceTooltip(event)">{{ !isUnfilledEvent(event) && event.amount > 0 ? (event.amount | number: '1.2-4') : '—' }}</span></td>
 											<td>
 												<details class="lifecycle-details">
 													<summary>Inspect ({{ eventLifecycle(event).length }})</summary>
@@ -271,7 +271,7 @@
 										<td role="cell" data-label="Instrument">{{ event.instrumentSymbol }}</td>
 										<td role="cell" data-label="Side">{{ event.side }}</td>
 										<td role="cell" data-label="Quantity" class="text-end">{{ event.quantity }}</td>
-										<td role="cell" data-label="Recorded Total" class="text-end"><span [attr.title]="eventPriceTooltip(event)">{{ event.amount > 0 ? (event.amount | number: '1.2-4') : '—' }}</span></td>
+										<td role="cell" data-label="Recorded Total" class="text-end"><span [attr.title]="eventPriceTooltip(event)">{{ !isUnfilledEvent(event) && event.amount > 0 ? (event.amount | number: '1.2-4') : '—' }}</span></td>
 										@if (isTradingHead) {
 											<td role="cell" data-label="Account" class="text-end">{{ event.accountName ?? '—' }}</td>
 										} @else {

@@ -403,16 +403,31 @@ class OrderServiceTest {
         when(orderRepo.findById(orderId)).thenReturn(Optional.of(order));
         when(orderRepo.existsById(orderId)).thenReturn(true);
         when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
         when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
 
         OrderEvent event = orderService.userCancelOrder(orderId);
 
         assertEquals(OrderStatus.USER_CANCELLED, event.getStatus());
         assertEquals(orderId, event.getOrderId());
-        assertEquals(BigDecimal.ZERO, event.getAmount());
+        assertEquals(new BigDecimal("50"), event.getAmount());
         verify(historyService).recordOrderStatus(orderId, OrderStatus.USER_CANCELLED);
         verify(orderRepo).delete(order);
         assertThrows(ResponseStatusException.class, () -> orderService.userCancelOrder(wrongOrderId));
+    }
+
+    @Test
+    void testUserCancelOrderWhenPriceIsUnavailable() {
+        when(orderRepo.findById(orderId)).thenReturn(Optional.of(order));
+        when(orderRepo.existsById(orderId)).thenReturn(true);
+        when(accountRepo.findByIdForUpdate(accountId)).thenReturn(Optional.of(account));
+        when(priceService.getInstrumentQuote(instrument)).thenThrow(new IllegalStateException("feed unavailable"));
+        when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
+
+        OrderEvent event = orderService.userCancelOrder(orderId);
+
+        assertEquals(BigDecimal.ZERO, event.getAmount());
+        verify(orderRepo).delete(order);
     }
 
     @Test
@@ -443,11 +458,13 @@ class OrderServiceTest {
     @Test
     void testSystemCancelOrder() {
         when(orderRepo.findById(orderId)).thenReturn(Optional.of(order));
+        when(priceService.getInstrumentQuote(instrument)).thenReturn(quote);
         when(orderEventRepo.save(any(OrderEvent.class))).thenAnswer(i -> i.getArgument(0));
 
         OrderEvent event = orderService.systemCancelOrder(orderId);
 
         assertEquals(OrderStatus.SYSTEM_CANCELLED, event.getStatus());
+        assertEquals(new BigDecimal("50"), event.getAmount());
         verify(historyService).recordOrderStatus(orderId, OrderStatus.SYSTEM_CANCELLED);
         verify(orderRepo).delete(order);
         assertThrows(ResponseStatusException.class, () -> orderService.systemCancelOrder(wrongOrderId));

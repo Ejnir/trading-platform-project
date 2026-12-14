@@ -215,7 +215,14 @@ export class OrderList implements OnDestroy {
   eventPriceTooltip(event: OrderEventRow): string {
     const unitPrice = this.eventUnitPrice(event);
     const formattedUnitPrice = unitPrice === null ? 'unavailable' : this.formatPrice(unitPrice);
+    if (this.isUnfilledEvent(event)) {
+      return `Unit price: ${formattedUnitPrice}; Quantity: ${event.quantity}`;
+    }
     return `Unit price: ${formattedUnitPrice}; Quantity: ${event.quantity}; Recorded Total: ${this.formatPrice(event.amount)}`;
+  }
+
+  isUnfilledEvent(event: OrderEventRow): boolean {
+    return event.status !== 'FILLED' && event.status !== 'PARTIALLY_FILLED';
   }
 
   activityBarHeight(activeClients: number): number {
