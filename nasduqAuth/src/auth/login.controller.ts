@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, HttpStatus, Param, ParseUUIDPipe, Post, Put, Req, UseGuards } from '@nestjs/common';
 import { CreateAccountDto } from './create-account.dto';
+import { CreateUserDto } from './create-user.dto';
 import { JwtAuthGuard, JwtRefreshGuard, type AuthenticatedRequest } from './jwt-auth.guard';
 import { LoginDto } from './login.dto';
 import { LoginService } from './login.service';
@@ -81,6 +82,12 @@ export class LoginController {
   @UseGuards(JwtAuthGuard)
   users(@Req() request: AuthenticatedRequest) {
     return this.loginService.listUsers(request.username!);
+  }
+
+  @Post('users')
+  @UseGuards(JwtAuthGuard)
+  createUser(@Req() request: AuthenticatedRequest, @Body() body: CreateUserDto) {
+    return this.loginService.createUser(request.username!, body);
   }
 
   @Delete('users/:userId')

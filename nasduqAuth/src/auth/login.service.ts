@@ -18,6 +18,7 @@ import { DRIZZLE, type Database } from '../db/db.module';
 import { users, accounts, userSettings } from '../db/schema';
 import { getJwtSecret } from './jwt-secret';
 import type { ChangePasswordDto, UpdateProfileDto, UpdateSettingsDto } from './profile.dto';
+import type { CreateUserDto } from './create-user.dto';
 import { LoginAttemptsService } from './login-attempts.service';
 import type { RegisterDto } from './register.dto';
 
@@ -268,6 +269,32 @@ export class LoginService {
         byUser.set(row.userId, entry);
       }
       return [...byUser.values()];
+    } catch (err) {
+      throw this.translateError(err);
+    }
+  }
+
+  async createUser(adminUsername: string, { username, email, password }: CreateUserDto) {
+    try {
+      await this.assertAdmin(adminUsername);
+      const userId = randomUUID();
+      const passwordHash = await hash(password, 10);
+      await this.db.insert(users).values({
+        userId,
+        username,
+        email,
+        passwordHash,
+        role: 'USER',
+      });
+      return {
+        userId,
+        username,
+        email,
+        role: 'USER',
+        accountCount: 0,
+        accountTypes: [],
+        hasActiveAccount: false,
+      };
     } catch (err) {
       throw this.translateError(err);
     }
