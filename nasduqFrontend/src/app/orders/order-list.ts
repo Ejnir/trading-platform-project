@@ -40,6 +40,7 @@ interface OrderEventRow {
   settlementDate: string | null;
   status: string;
   amount: number;
+  currency?: string | null;
   side: 'BUY' | 'SELL';
   quantity: number;
   statusHistory?: StatusChange[] | null;
