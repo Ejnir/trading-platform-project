@@ -1,0 +1,74 @@
+<main class="users-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+	<div class="users-shell mx-auto">
+		<header class="page-heading mb-4 mb-lg-5">
+			<p class="eyebrow mb-2">ADMINISTRATION</p>
+			<h2 class="mb-2">Users</h2>
+			<p class="heading-copy mb-0">Every user registered on NasDuq. Deleting a user also deletes their accounts, orders and holdings.</p>
+		</header>
+
+		@if (notice) {
+			<div class="alert alert-success" role="status">{{ notice }}</div>
+		}
+		@if (deleteError) {
+			<div class="alert alert-danger" role="alert">{{ deleteError }}</div>
+		}
+
+		@if (loading) {
+			<div class="text-center py-4"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…</div>
+		} @else if (loadError) {
+			<div class="alert alert-danger" role="alert">Could not load users. Please try again later.</div>
+		} @else {
+			<section class="users-card" aria-labelledby="users-title">
+				<h3 id="users-title" class="visually-hidden">User list</h3>
+				<div class="table-responsive">
+					<table class="table align-middle mb-0 users-table">
+						<thead>
+							<tr>
+								<th scope="col">Username</th>
+								<th scope="col">Email</th>
+								<th scope="col">Role</th>
+								<th scope="col">Accounts</th>
+								<th scope="col" class="text-end">Actions</th>
+							</tr>
+						</thead>
+						<tbody>
+							@for (user of users; track user.userId) {
+								<tr>
+									<td class="fw-semibold">
+										{{ user.username }}
+										@if (isSelf(user)) { <span class="role-badge ms-1">You</span> }
+									</td>
+									<td class="cell-muted">{{ user.email }}</td>
+									<td><span class="role-badge">{{ user.role }}</span></td>
+									<td>
+										@if (user.accountCount) {
+											{{ user.accountCount }}
+											<span class="cell-muted small">· {{ user.accountTypes.join(', ') }}</span>
+										} @else {
+											<span class="cell-muted">None</span>
+										}
+									</td>
+									<td class="text-end">
+										@if (!canDelete(user)) {
+											<span class="cell-muted small">Protected</span>
+										} @else if (confirmingId === user.userId) {
+											<span class="me-2 small">Delete {{ user.username }}?</span>
+											<button type="button" class="btn btn-danger btn-sm me-1" [disabled]="deletingId === user.userId" (click)="confirmDelete(user)">
+												{{ deletingId === user.userId ? 'Deleting…' : 'Delete' }}
+											</button>
+											<button type="button" class="btn btn-outline-secondary btn-sm" [disabled]="deletingId === user.userId" (click)="cancelDelete()">Cancel</button>
+										} @else {
+											<button type="button" class="btn btn-outline-danger btn-sm" [attr.aria-label]="'Delete user ' + user.username" (click)="askDelete(user)">Delete</button>
+										}
+									</td>
+								</tr>
+							} @empty {
+								<tr><td colspan="5" class="text-center cell-muted py-4">No users found.</td></tr>
+							}
+						</tbody>
+					</table>
+				</div>
+			</section>
+		}
+	</div>
+</main>

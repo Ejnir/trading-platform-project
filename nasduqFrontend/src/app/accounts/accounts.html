@@ -1,0 +1,74 @@
+<div class="accounts-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+	<div class="accounts-shell mx-auto">
+		<header class="page-heading mb-4 mb-lg-5">
+			<p class="eyebrow mb-2">ACCOUNTS</p>
+			<h2 class="mb-2">Your accounts</h2>
+			<p class="heading-copy mb-0">Every account linked to your NasDuq login.</p>
+		</header>
+
+		@if (loading) {
+			<div class="text-center py-4" role="status" aria-live="polite"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…</div>
+		} @else if (loadError) {
+			<div class="alert alert-danger" role="alert">Could not load your accounts. Please try again later.</div>
+		} @else {
+			<ul class="account-list">
+				@for (account of auth.accounts(); track account.accountId) {
+					<li class="account-card" [class.selected]="account.accountId === auth.selectedAccountId()">
+						<div class="account-main">
+							<h3 class="h5 mb-1">{{ account.accountName }}</h3>
+							<p class="account-meta mb-0">{{ account.role }} · {{ account.status }}</p>
+						</div>
+						<div class="account-value">
+							@if (account.role === 'INVESTOR') {
+								<span class="value-label">Cash balance ({{ currency }})</span>
+								@switch (balances[account.accountId]?.state) {
+									@case ('ready') {
+										@if (totalCash(account.accountId); as total) {
+											<app-breakdown [lines]="cashBreakdown(account.accountId)" heading="Cash by currency"><strong class="value-amount">{{ total | currency: currency : 'symbol' : '1.2-2' }}</strong></app-breakdown>
+										} @else if (rates) {
+											<strong class="value-amount">{{ 0 | currency: currency : 'symbol' : '1.2-2' }}</strong>
+										} @else {
+											<span class="value-muted d-block mb-2">Total unavailable</span>
+										}
+									}
+									@case ('error') {
+										<span class="value-muted d-block mb-2">Unavailable</span>
+									}
+									@default {
+										<span class="value-muted d-block mb-2">Loading…</span>
+									}
+								}
+								<span class="value-label">Holdings value ({{ currency }})</span>
+								@switch (values[account.accountId]?.state) {
+									@case ('ready') {
+										@if (rates) {
+											<app-breakdown [lines]="holdingsBreakdown(account.accountId)" heading="Holdings by currency"><strong class="value-amount">{{ totalHoldings(account.accountId) ?? 0 | currency: currency : 'symbol' : '1.2-2' }}</strong></app-breakdown>
+										} @else {
+											<span class="value-muted d-block">Total unavailable</span>
+										}
+									}
+									@case ('error') {
+										<span class="value-muted">Unavailable</span>
+									}
+									@default {
+										<span class="value-muted">Loading…</span>
+									}
+								}
+							}
+						</div>
+						<div class="account-action">
+							@if (account.accountId === auth.selectedAccountId()) {
+								<span class="active-badge">Selected</span>
+							} @else {
+								<button type="button" class="btn btn-outline-secondary btn-sm" [attr.aria-label]="'Select ' + account.accountName + ' account'" (click)="select(account)">Select</button>
+							}
+						</div>
+					</li>
+				} @empty {
+					<li class="account-card">You have no accounts yet.</li>
+				}
+			</ul>
+			<a routerLink="/create-account" class="btn btn-primary mt-4">+ Create account</a>
+		}
+	</div>
+</div>

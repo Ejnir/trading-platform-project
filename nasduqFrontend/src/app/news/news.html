@@ -1,0 +1,66 @@
+<div class="container-xl py-4 news-page">
+  <div class="d-flex flex-wrap align-items-center justify-content-between gap-3 mb-4">
+    <h1 class="h3 mb-0">{{ symbol() ? symbol() + ' News' : 'Market News' }}</h1>
+    <form class="d-flex gap-2" (ngSubmit)="search()">
+      <input
+        class="form-control"
+        name="symbol"
+        placeholder="Company ticker, e.g. AAPL"
+        maxlength="12"
+        aria-label="Company ticker"
+        [ngModel]="symbolInput()"
+        (ngModelChange)="symbolInput.set($event)"
+      />
+      <button class="btn btn-primary" type="submit">Search</button>
+      @if (symbol()) {
+        <button class="btn btn-outline-secondary" type="button" (click)="clear()">Market</button>
+      }
+    </form>
+  </div>
+
+  @if (loading() && !articles().length) {
+    <p>Loading news...</p>
+  } @else if (error()) {
+    <div class="alert alert-warning">News is currently unavailable.</div>
+  } @else if (!articles().length) {
+    <p>No recent news found.</p>
+  } @else {
+    @if (featured(); as top) {
+      <a class="card featured mb-4" [href]="top.url" target="_blank" rel="noopener noreferrer">
+        <div class="row g-0">
+          @if (top.imageUrl) {
+            <div class="col-md-6">
+              <img class="featured-img" [src]="top.imageUrl" alt="" loading="lazy" (load)="fit($event)" />
+            </div>
+          }
+          <div class="col">
+            <div class="card-body p-4">
+              <div class="meta">{{ top.source }} &middot; {{ timestamp(top) | date: 'MMM d, h:mm a' }}</div>
+              <h2 class="h3 card-title">{{ top.headline }}</h2>
+              <p class="card-text">{{ top.summary }}</p>
+            </div>
+          </div>
+        </div>
+      </a>
+    }
+
+    <div class="row row-cols-1 row-cols-md-2 row-cols-xl-3 g-4">
+      @for (article of rest(); track article.id) {
+        <div class="col">
+          <a class="card h-100 article" [href]="article.url" target="_blank" rel="noopener noreferrer">
+            @if (article.imageUrl) {
+              <img class="card-img-top article-img" [src]="article.imageUrl" alt="" loading="lazy" (load)="fit($event)" />
+            }
+            <div class="card-body">
+              <div class="meta">{{ article.source }} &middot; {{ timestamp(article) | date: 'MMM d, h:mm a' }}</div>
+              <h2 class="h5 card-title">{{ article.headline }}</h2>
+              <p class="card-text summary">{{ article.summary }}</p>
+            </div>
+          </a>
+        </div>
+      }
+    </div>
+  }
+</div>
+
+<app-footer></app-footer>

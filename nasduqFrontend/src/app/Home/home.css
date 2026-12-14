@@ -1,0 +1,173 @@
+.dash {
+  max-width: 1100px;
+}
+
+.stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 50%;
+  flex: none;
+}
+
+.stat .card-body {
+  padding: 0.6rem 0.9rem;
+}
+
+.chart-wrap {
+  position: relative;
+  height: 14rem;
+}
+
+.chart-message {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin: 0;
+  color: var(--bs-secondary-color);
+  font-size: 0.875rem;
+}
+
+.chart-total {
+  margin-top: 0.25rem;
+}
+
+.panel-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 0.25rem;
+}
+
+.preset-menu {
+  right: 0;
+  left: auto;
+  z-index: 1050;
+  width: min(17rem, calc(100vw - 1rem));
+  max-width: calc(100vw - 1rem);
+  max-height: calc(100vh - 2rem);
+  overflow-y: auto;
+}
+
+.preset-menu .dropdown-item {
+  white-space: normal;
+}
+
+@media (max-width: 575.98px) {
+  .preset-menu {
+    right: auto;
+    left: 0;
+  }
+}
+
+.dashboard-widget {
+  position: relative;
+}
+
+@media (min-width: 992px) {
+  .dashboard-widget.widget-alone {
+    flex: 0 0 100%;
+    width: 100%;
+  }
+}
+
+.widget-draggable {
+  cursor: auto;
+}
+
+.widget-draggable .card {
+  border-style: dashed;
+  border-color: var(--bs-primary);
+}
+
+.widget-editing {
+  cursor: grab;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.widget-editing:active {
+  cursor: grabbing;
+}
+
+.widget-editing .card {
+  pointer-events: none;
+}
+
+.widget-drag-hint {
+  position: absolute;
+  z-index: 2;
+  top: 0.25rem;
+  right: 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--bs-border-color);
+  border-radius: 0.25rem;
+  background: var(--bs-body-bg);
+  color: var(--bs-secondary-color);
+  font-size: 0.7rem;
+  pointer-events: none;
+}
+
+.cdk-drag-placeholder {
+  opacity: 0.35;
+}
+
+/* The list is out of flow so the news card sets the height; rows that don't fit wrap into a clipped second column. */
+.market-list {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 9rem;
+}
+
+.market-rows {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  flex-wrap: wrap;
+  align-content: flex-start;
+  overflow: hidden;
+}
+
+.market-rows > li {
+  width: 100%;
+}
+
+.market-row {
+  display: grid;
+  grid-template-columns: minmax(3.5rem, 1fr) minmax(7rem, 1.2fr) minmax(5rem, 0.8fr);
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.market-price {
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+
+.market-change {
+  justify-self: end;
+  min-width: 4.5rem;
+  justify-content: flex-end;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Matches the cancelled badge on the orders page. */
+.badge-cancelled {
+  color: #212529;
+  background: #ced4da;
+  border: 1px solid #9aa3ab;
+}
+
+:host-context([data-bs-theme="dark"]) .badge-cancelled {
+  color: #f1f3f5;
+  background: #495057;
+  border-color: #adb5bd;
+}

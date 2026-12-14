@@ -1,0 +1,235 @@
+services:
+  db:
+    build:
+      context: ./db
+      dockerfile: Dockerfile
+    container_name: rmrf-db
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nasduqdb}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD must be set in .env}
+      APP_DB_USER: ${APP_DB_USER:-nasduq_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      - ./db/migrations:/migrations:ro
+    networks:
+      - rmrf-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+  db-setup:
+    build:
+      context: ./db
+      dockerfile: Dockerfile
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-nasduqdb}
+      POSTGRES_USER: ${POSTGRES_ADMIN_USER:-postgres}
+      PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD must be set in .env}
+      APP_DB_USER: ${APP_DB_USER:-nasduq_app}
+      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+      PGHOST: db
+      PGPORT: 5432
+      SEED_DATABASE: ${SEED_DATABASE:-false}
+    volumes:
+      - ./db/migrations:/migrations:ro
+      - ./db/seed.sql:/seed.sql:ro
+    command: >-
+      sh -c 'for f in /migrations/*.sql; do
+        psql --set=ON_ERROR_STOP=1 --username "$${POSTGRES_USER}" --dbname "$${POSTGRES_DB}" -f "$$f" || exit $$?;
+      done &&
+      if [ "$${SEED_DATABASE}" = "true" ]; then
+        psql --set=ON_ERROR_STOP=1 --username "$${POSTGRES_USER}" --dbname "$${POSTGRES_DB}" -f /seed.sql || exit $$?;
+      fi &&
+      sh /docker-entrypoint-initdb.d/20-init-app-role.sh'
+    networks:
+      - rmrf-net
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: "no"
+  valkey:
+    image: valkey/valkey:9.0
+    container_name: valkey
+    restart: unless-stopped
+    volumes:
+      - valkey-data:/data
+      - ./valkey.conf:/etc/valkey/valkey.conf:ro
+    command: sh -c 'exec valkey-server /etc/valkey/valkey.conf --requirepass "$${VALKEY_PASSWORD}"'
+    environment:
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?VALKEY_PASSWORD must be set in .env}
+    mem_limit: 2.5g
+    networks:
+      - rmrf-net
+    healthcheck:
+      test: ["CMD-SHELL", "valkey-cli -a \"$$VALKEY_PASSWORD\" ping | grep -q PONG"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+  kafka:
+    image: apache/kafka:3.9.0
+    container_name: rmrf-kafka
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+    networks:
+      - rmrf-net
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9092 > /dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 10
+    restart: unless-stopped
+  nasduq-auth:
+    image: node:22-alpine
+    container_name: nasduq-auth
+    working_dir: /app
+    command: sh -c "npm ci && npm run start"
+    environment:
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-nasduqdb}
+      DB_USER: ${APP_DB_USER:-nasduq_app}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+    volumes:
+      - ./nasduqAuth:/app
+      - auth-node-modules:/app/node_modules
+    networks:
+      - rmrf-net
+    depends_on:
+      db:
+        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
+    restart: unless-stopped
+  rmrf-yfinance:
+    build:
+      context: ./nasduqPythonServices
+    container_name: rmrf-yfinance
+    networks:
+      - rmrf-net
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+  catalog-sync:
+    profiles: ["catalog-sync"]
+    build:
+      context: ./nasduqPythonServices
+    environment:
+      API_URL: ${API_URL:?API_URL must be set in .env}
+      API_KEY: ${API_KEY:?API_KEY must be set in .env}
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-nasduqdb}
+      DB_USER: ${APP_DB_USER:-nasduq_app}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+    entrypoint: ["python", "sync_us_catalog.py"]
+    networks:
+      - rmrf-net
+    depends_on:
+      db:
+        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
+  rmrf-insights:
+    build:
+      context: ./nasduqInsightsService
+    container_name: rmrf-insights
+    environment:
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_NAME: ${POSTGRES_DB:-nasduqdb}
+      DB_USER: ${APP_DB_USER:-nasduq_app}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+    networks:
+      - rmrf-net
+    depends_on:
+      db:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+    restart: unless-stopped
+  rmrf-trader-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: rmrf-trader-app
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-nasduqdb}
+      SPRING_DATASOURCE_USERNAME: ${APP_DB_USER:-nasduq_app}
+      SPRING_DATASOURCE_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+      DB_USER: ${APP_DB_USER:-nasduq_app}
+      DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      VALKEY_HOST: valkey
+      VALKEY_PORT: 6379
+      VALKEY_PASSWORD: ${VALKEY_PASSWORD:?VALKEY_PASSWORD must be set in .env}
+      API_URL: ${API_URL:?API_URL must be set in .env}
+      API_KEY: ${API_KEY:?API_KEY must be set in .env}
+      FINNHUB_API_KEY: ${FINNHUB_API_KEY:-}
+      YFINANCE_SERVICE_URL: http://rmrf-yfinance:8000
+      INSIGHTS_SERVICE_URL: http://rmrf-insights:8000
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    volumes:
+      - ./logs:/app/logs
+    networks:
+      - rmrf-net
+    depends_on:
+      db:
+        condition: service_healthy
+      db-setup:
+        condition: service_completed_successfully
+      valkey:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+      rmrf-yfinance:
+        condition: service_healthy
+      rmrf-insights:
+        condition: service_healthy
+    restart: unless-stopped
+  rmrf-frontend:
+    build:
+      context: ./nasduqFrontend
+      dockerfile: Dockerfile
+    container_name: rmrf-frontend
+    ports:
+      - "8090:8090"
+    networks:
+      - rmrf-net
+    depends_on:
+      - rmrf-trader-app
+      - nasduq-auth
+    restart: unless-stopped
+
+networks:
+  rmrf-net:
+    driver: bridge
+
+volumes:
+  pgdata:
+  auth-node-modules:
+  valkey-data:
+    driver: local
+  kafka-data:

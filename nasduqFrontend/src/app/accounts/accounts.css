@@ -1,0 +1,158 @@
+/* Theme colours are variables so dark mode is one override instead of per-rule selectors. */
+:host {
+	--a-bg: radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.13), transparent 28rem), #f6f8f5;
+	--a-eyebrow: #2d6a20;
+	--a-head: #1b2b1d;
+	--a-muted: #566259;
+	--a-card-bg: #fff;
+	--a-border: #e8ede7;
+	--a-shadow: 0 14px 40px rgba(30, 55, 32, 0.055);
+	--a-sel-border: #79ad6f;
+	--a-amount: #1d3921;
+	--a-badge-c: #35652e;
+	--a-badge-bg: #e7f2e4;
+	--a-badge-border: #d5e8d0;
+}
+
+:host-context([data-bs-theme="dark"]) {
+	--a-bg: radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.08), transparent 28rem), var(--bs-body-bg);
+	--a-eyebrow: #8bdb7c;
+	--a-head: var(--bs-body-color);
+	--a-muted: var(--bs-secondary-color);
+	--a-card-bg: var(--bs-tertiary-bg);
+	--a-border: var(--bs-border-color);
+	--a-shadow: 0 14px 40px rgba(0, 0, 0, 0.35);
+	--a-sel-border: #6fcf5e;
+	--a-amount: #d4f1cd;
+	--a-badge-c: #a9e49d;
+	--a-badge-bg: #12300d;
+	--a-badge-border: #205116;
+}
+
+.accounts-page {
+	min-height: calc(100vh - 74px);
+	background: var(--a-bg);
+}
+
+.accounts-shell {
+	max-width: 860px;
+}
+
+.eyebrow {
+	color: var(--a-eyebrow);
+	font-size: 0.72rem;
+	font-weight: 800;
+	letter-spacing: 0.16em;
+}
+
+.page-heading h2 {
+	color: var(--a-head);
+	font-size: clamp(1.8rem, 3vw, 2.5rem);
+	font-weight: 750;
+	letter-spacing: -0.045em;
+}
+
+.heading-copy,
+.account-meta,
+.value-label,
+.value-muted {
+	color: var(--a-muted);
+}
+
+.account-list {
+	display: grid;
+	gap: 1rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.account-card {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto auto;
+	align-items: center;
+	gap: 1.5rem;
+	padding: 1.25rem 1.5rem;
+	background: var(--a-card-bg);
+	border: 1px solid var(--a-border);
+	border-radius: 1.2rem;
+	box-shadow: var(--a-shadow);
+}
+
+.account-card.selected {
+	border-color: var(--a-sel-border);
+	box-shadow: 0 0 0 2px rgba(54, 135, 39, 0.1), var(--a-shadow);
+}
+
+.account-card h3 {
+	color: var(--a-head);
+	font-weight: 700;
+}
+
+.account-meta {
+	font-size: 0.85rem;
+}
+
+.account-value {
+	text-align: right;
+}
+
+.value-label {
+	display: block;
+	font-size: 0.72rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.value-amount {
+	display: block;
+	color: var(--a-amount);
+	font-size: 1.1rem;
+}
+
+.active-badge {
+	display: inline-block;
+	padding: 0.35rem 0.8rem;
+	color: var(--a-badge-c);
+	background: var(--a-badge-bg);
+	border: 1px solid var(--a-badge-border);
+	border-radius: 999px;
+	font-size: 0.78rem;
+	font-weight: 650;
+}
+
+.btn {
+	border-radius: 0.8rem;
+	font-weight: 650;
+}
+
+.btn:focus-visible {
+	outline: 3px solid var(--bs-body-color);
+	outline-offset: 2px;
+}
+
+@media (max-width: 575.98px) {
+	.account-card {
+		grid-template-columns: 1fr;
+		gap: 0.75rem;
+	}
+
+	.account-value {
+		text-align: left;
+	}
+}
+
+.currency-breakdown {
+  padding: 0;
+  margin: 0.25rem 0 0;
+  list-style: none;
+  font-size: 0.85rem;
+  opacity: 0.85;
+}
+
+.currency-breakdown li {
+  display: flex;
+  justify-content: space-between;
+  gap: 1rem;
+}

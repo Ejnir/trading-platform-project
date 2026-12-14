@@ -1,0 +1,321 @@
+/* Theme colours are variables so dark mode is one override instead of per-rule selectors. */
+:host {
+  display: block;
+  --ip-text: #1d2b20;
+  --ip-muted: #566259;
+  --ip-border: #dce5dc;
+  --ip-panel: #fff;
+  --ip-panel-border: #e3eae2;
+  --ip-row: #eef2ed;
+  --ip-shadow: 0 12px 30px rgba(30, 55, 32, 0.08);
+  --ip-hover: #f5f9f3;
+  --ip-sel-border: #dfeadd;
+  --ip-badge-c: #526553;
+  --ip-badge-bg: #f0f4ef;
+  --ip-mono-c: #368727;
+  --ip-mono-bg: #e2f0df;
+  --ip-link: #2d6a20;
+  --ip-link-hover: #245a1a;
+  --ip-prompt-bg: #f5f8f4;
+}
+
+:host-context([data-bs-theme="dark"]) {
+  --ip-text: var(--bs-body-color);
+  --ip-muted: var(--bs-secondary-color);
+  --ip-border: var(--bs-border-color);
+  --ip-panel: var(--bs-body-bg);
+  --ip-panel-border: var(--bs-border-color);
+  --ip-row: var(--bs-border-color);
+  --ip-shadow: 0 12px 30px rgba(0, 0, 0, 0.4);
+  --ip-hover: #12300d;
+  --ip-sel-border: #205116;
+  --ip-badge-c: #d5e0d6;
+  --ip-badge-bg: #2b332c;
+  --ip-mono-c: #8bdb7c;
+  --ip-mono-bg: #1b4513;
+  --ip-link: #8bdb7c;
+  --ip-link-hover: #a9e49d;
+  --ip-prompt-bg: var(--bs-tertiary-bg);
+}
+
+.form-label {
+  margin-bottom: 0.55rem;
+  color: var(--ip-text);
+  font-size: 0.9rem;
+  font-weight: 650;
+}
+
+.search-control {
+  position: relative;
+  z-index: 20;
+}
+
+.search-icon {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  left: 1rem;
+  color: var(--ip-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.instrument-search {
+  padding-left: 3rem;
+  border-color: var(--ip-border);
+  border-radius: 0.75rem;
+  font-size: 0.95rem;
+}
+
+.instrument-search:focus,
+.market-select:focus {
+  border-color: #70a765;
+  box-shadow: 0 0 0 0.22rem rgba(54, 135, 39, 0.13);
+}
+
+.instrument-search::placeholder {
+  color: var(--ip-muted);
+}
+
+.form-text {
+  min-height: 1.2rem;
+  color: var(--ip-muted);
+  font-size: 0.8rem;
+}
+
+.instrument-results {
+  position: absolute;
+  top: calc(100% + 0.35rem);
+  right: 0;
+  left: 0;
+  z-index: 30;
+  max-height: 19rem;
+  overflow: auto;
+  border: 1px solid var(--ip-panel-border);
+  border-radius: 0.85rem;
+  background: var(--ip-panel);
+  box-shadow: var(--ip-shadow);
+}
+
+.instrument-result {
+  display: grid;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr) max-content;
+  grid-template-rows: auto auto auto;
+  align-items: center;
+  column-gap: 0.75rem;
+  row-gap: 0.35rem;
+  padding: 0.9rem 1rem;
+  text-align: left;
+  color: var(--ip-text);
+  background: var(--ip-panel);
+  border: 0;
+  border-bottom: 1px solid var(--ip-row);
+  box-sizing: border-box;
+}
+
+.instrument-result:last-child {
+  border-bottom: 0;
+}
+
+.instrument-result:hover,
+.instrument-result:focus-visible {
+  background: var(--ip-hover);
+}
+
+.instrument-result:focus-visible,
+.change-instrument:focus-visible {
+  outline: 3px solid var(--bs-body-color);
+  outline-offset: -3px;
+}
+
+.result-symbol {
+  display: block;
+  grid-column: 1;
+  grid-row: 1;
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--ip-text);
+  font-size: 1rem;
+  font-weight: 750;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-company {
+  grid-column: 1 / -1;
+  grid-row: 2;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ip-text);
+  font-size: 0.9rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+.result-exchange {
+  grid-column: 1;
+  grid-row: 3;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--ip-muted);
+  font-size: 0.86rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.asset-badge {
+  display: inline-flex;
+  width: fit-content;
+  align-items: center;
+  padding: 0.3rem 0.55rem;
+  color: var(--ip-badge-c);
+  background: var(--ip-badge-bg);
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.025em;
+  white-space: nowrap;
+}
+
+.instrument-result > .asset-badge {
+  grid-column: 2;
+  grid-row: 3;
+  justify-self: end;
+}
+
+.result-price {
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  color: var(--ip-text);
+  font-size: 0.88rem;
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.empty-results {
+  padding: 1rem;
+  color: var(--ip-muted);
+  font-size: 0.88rem;
+}
+
+.selected-instrument {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  background: var(--ip-hover);
+  border: 1px solid var(--ip-sel-border);
+  border-radius: 0.9rem;
+}
+
+.instrument-monogram {
+  display: grid;
+  width: 2.8rem;
+  height: 2.8rem;
+  flex: 0 0 auto;
+  place-items: center;
+  color: var(--ip-mono-c);
+  background: var(--ip-mono-bg);
+  border-radius: 0.8rem;
+  font-size: 1.1rem;
+  font-weight: 800;
+}
+
+.selected-details {
+  min-width: 0;
+  flex: 1;
+}
+
+.selected-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.selected-heading > div:first-child {
+  min-width: 0;
+  flex: 1 1 12rem;
+}
+
+.instrument-title {
+  display: flex;
+  align-items: center;
+  gap: 0.55rem;
+  margin-bottom: 0.2rem;
+}
+
+.instrument-symbol {
+  color: var(--ip-text);
+  font-size: 1.05rem;
+  font-weight: 750;
+}
+
+.instrument-company {
+  overflow-wrap: anywhere;
+  color: var(--ip-text);
+  font-size: 0.88rem;
+  font-weight: 600;
+}
+
+.instrument-exchange {
+  overflow-wrap: anywhere;
+  color: var(--ip-muted);
+  font-size: 0.82rem;
+}
+
+.change-instrument {
+  padding: 0.25rem 0.45rem;
+  color: var(--ip-link);
+  background: transparent;
+  border: 0;
+  font-size: 0.82rem;
+  font-weight: 650;
+}
+
+.change-instrument:hover {
+  color: var(--ip-link-hover);
+  text-decoration: underline;
+}
+
+.selected-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.market-select {
+  border-color: var(--ip-border);
+  border-radius: 0.75rem;
+  color: var(--ip-text);
+  font-size: 0.95rem;
+}
+
+.market-prompt {
+  padding: 0.9rem 1rem;
+  color: var(--ip-muted);
+  background: var(--ip-prompt-bg);
+  border: 1px dashed var(--ip-border);
+  border-radius: 0.8rem;
+  font-size: 0.86rem;
+}
+
+@media (max-width: 767.98px) {
+  .instrument-result {
+    padding: 0.8rem 0.7rem;
+  }
+
+  .result-price {
+    font-size: 0.75rem;
+  }
+}

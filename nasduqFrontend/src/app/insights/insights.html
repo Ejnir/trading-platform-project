@@ -1,0 +1,190 @@
+<main class="insights-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+  <div class="insights-shell mx-auto">
+    <header class="mb-4">
+      <p class="eyebrow mb-2">ANALYTICS</p>
+      <h2 class="mb-2">Insights</h2>
+      <p class="text-body-secondary mb-0">Order activity across every account.</p>
+    </header>
+
+    <section class="insights-card" aria-labelledby="report-title">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <h3 id="report-title" class="h5 mb-0">Generate report</h3>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <select class="form-select form-select-sm w-auto" aria-label="Report time range" (change)="reportDays = +$any($event.target).value">
+            @for (d of dayOptions; track d) {
+              <option [value]="d" [selected]="d === reportDays">Last {{ d }} days</option>
+            }
+          </select>
+          <app-stock-select label="Report stock" allLabel="All stocks" [options]="symbols" [value]="reportSymbol" (valueChange)="reportSymbol = $event"></app-stock-select>
+          <button type="button" class="btn btn-primary btn-sm" [disabled]="reportBusy" (click)="generateReport()">
+            {{ reportBusy ? 'Generating…' : 'Generate report (PDF)' }}
+          </button>
+        </div>
+      </div>
+      <p class="text-body-secondary small mt-2 mb-0">
+        Includes daily order amounts separated by currency, order volume, and new vs returning buyers for the selected stock and period, plus most active trading times across all markets.
+      </p>
+      @if (reportError) { <p class="text-danger small mt-2 mb-0" role="alert">Could not generate the report. Please try again.</p> }
+    </section>
+
+    <section class="insights-card" aria-labelledby="volume-title">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h3 id="volume-title" class="h5 mb-0">Daily order volume</h3>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Time range">
+            @for (d of dayOptions; track d) {
+              <button type="button" class="btn" [class.btn-primary]="d === days" [class.btn-outline-primary]="d !== days" (click)="setDays(d)">
+                {{ d }} days
+              </button>
+            }
+          </div>
+          <fieldset class="d-flex flex-wrap align-items-center gap-2 border-0 p-0 m-0" aria-label="Show order amounts by currency">
+            @for (currency of volumeCurrencies; track currency) {
+              <div class="form-check form-check-inline m-0">
+                <input class="form-check-input" type="checkbox" [id]="'show-currency-' + currency"
+                  [checked]="shownCurrencies.includes(currency)"
+                  (change)="setCurrencyVisible(currency, $any($event.target).checked)">
+                <label class="form-check-label small" [for]="'show-currency-' + currency">{{ currency }}</label>
+              </div>
+            }
+          </fieldset>
+          @if (symbols.length) {
+            <app-stock-select label="Stock" allLabel="All stocks" [options]="symbols" [value]="symbol" (valueChange)="setSymbol($event)"></app-stock-select>
+          }
+        </div>
+      </div>
+
+      @switch (state) {
+        @case ('loading') { <p class="text-body-secondary mb-0" role="status">Loading…</p> }
+        @case ('error') { <p class="text-danger mb-0" role="alert">Could not load insights. Please try again later.</p> }
+        @case ('empty') { <p class="text-body-secondary mb-0">No orders in this period.</p> }
+        @case ('ready') {
+          <div class="chart-wrapper">
+            <canvas baseChart type="line" role="img" aria-label="Daily order volume chart"
+              aria-describedby="volume-chart-description" [data]="chartData" [options]="chartOptions"></canvas>
+          </div>
+          <p id="volume-chart-description" class="small text-body-secondary mb-2">
+            Daily order amounts are shown separately in each instrument currency, alongside order count for {{ symbol || 'all stocks' }} over the last {{ days }} days. Open the chart data table for each date bucket.
+          </p>
+          <details class="small">
+            <summary>View chart data</summary>
+            <div class="table-responsive chart-data-scroll mt-2" role="region" aria-label="Scrollable daily order volume data" tabindex="0">
+              <table class="table table-sm align-middle mb-0">
+                <caption class="visually-hidden">Daily order volume and selected currency amounts by date range</caption>
+                <thead>
+                  <tr><th scope="col">Date range</th>@for (currency of visibleVolumeCurrencies; track currency) { <th scope="col">Amount ({{ currency }})</th> }<th scope="col">Orders</th></tr>
+                </thead>
+                <tbody>
+                  @for (row of volumeRows; track row.dateRange) {
+                    <tr><td>{{ row.dateRange }}</td>@for (currency of visibleVolumeCurrencies; track currency) { <td>{{ row.amountsByCurrency[currency] }}</td> }<td>{{ row.orders }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
+        }
+      }
+    </section>
+
+    <section class="insights-card" aria-labelledby="buyers-title">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h3 id="buyers-title" class="h5 mb-0">New vs returning buyers</h3>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Buyer time range">
+            @for (d of dayOptions; track d) {
+              <button type="button" class="btn" [class.btn-primary]="d === buyerDays" [class.btn-outline-primary]="d !== buyerDays" (click)="setBuyerDays(d)">
+                {{ d }} days
+              </button>
+            }
+          </div>
+          @if (buyerSymbols.length) {
+            <app-stock-select label="Buyer stock" allLabel="All stocks" [options]="buyerSymbols" [value]="buyerSymbol" (valueChange)="setBuyerSymbol($event)"></app-stock-select>
+          }
+        </div>
+      </div>
+
+      @switch (buyerState) {
+        @case ('loading') { <p class="text-body-secondary mb-0" role="status">Loading…</p> }
+        @case ('error') { <p class="text-danger mb-0" role="alert">Could not load buyer insights. Please try again later.</p> }
+        @case ('empty') { <p class="text-body-secondary mb-0">No buy orders in this period.</p> }
+        @case ('ready') {
+          <div class="chart-wrapper">
+            <canvas baseChart type="bar" role="img" aria-label="New and returning buyers chart"
+              aria-describedby="buyers-chart-description" [data]="buyerChartData" [options]="buyerChartOptions"></canvas>
+          </div>
+          <p id="buyers-chart-description" class="small text-body-secondary mb-2">
+            New and returning customer counts for {{ buyerSymbol || 'all stocks' }} over the last {{ buyerDays }} days. Open the chart data table for each date bucket.
+          </p>
+          <details class="small">
+            <summary>View chart data</summary>
+            <div class="table-responsive chart-data-scroll mt-2" role="region" aria-label="Scrollable new and returning buyers data" tabindex="0">
+              <table class="table table-sm align-middle mb-0">
+                <caption class="visually-hidden">New and returning buyers by date range</caption>
+                <thead><tr><th scope="col">Date range</th><th scope="col">New customers</th><th scope="col">Returning customers</th></tr></thead>
+                <tbody>
+                  @for (row of buyerRows; track row.dateRange) {
+                    <tr><td>{{ row.dateRange }}</td><td>{{ row.newCustomers }}</td><td>{{ row.returningCustomers }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
+        }
+      }
+    </section>
+
+    <section class="insights-card" aria-labelledby="hours-title">
+      <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+        <h3 id="hours-title" class="h5 mb-0">Most active trading times</h3>
+        <div class="d-flex flex-wrap align-items-center gap-2">
+          <div class="btn-group btn-group-sm" role="group" aria-label="Trading times range">
+            @for (d of dayOptions; track d) {
+              <button type="button" class="btn" [class.btn-primary]="d === hoursDays" [class.btn-outline-primary]="d !== hoursDays" (click)="setHoursDays(d)">
+                {{ d }} days
+              </button>
+            }
+          </div>
+          @if (hoursMarkets.length) {
+            <select class="form-select form-select-sm w-auto" aria-label="Market" (change)="setHoursMarket($any($event.target).value)">
+              <option value="" [selected]="!hoursMarket">All markets</option>
+              @for (m of hoursMarkets; track m) {
+                <option [value]="m" [selected]="m === hoursMarket">{{ m }}</option>
+              }
+            </select>
+          }
+        </div>
+      </div>
+
+      @switch (hoursState) {
+        @case ('loading') { <p class="text-body-secondary mb-0" role="status">Loading…</p> }
+        @case ('error') { <p class="text-danger mb-0" role="alert">Could not load trading times. Please try again later.</p> }
+        @case ('empty') { <p class="text-body-secondary mb-0">No orders in this period.</p> }
+        @case ('ready') {
+          <div class="chart-wrapper">
+            <canvas baseChart type="bar" role="img" aria-label="Orders by trading hour chart"
+              aria-describedby="hours-chart-description" [data]="hoursChartData" [options]="hoursChartOptions"></canvas>
+          </div>
+          <p id="hours-chart-description" class="small text-body-secondary mb-2">
+            Order counts by hour in UTC over the last {{ hoursDays }} days for {{ hoursMarket || 'all markets' }}. Open the chart data table for every hour.
+          </p>
+          <details class="small">
+            <summary>View chart data</summary>
+            <div class="table-responsive chart-data-scroll mt-2" role="region" aria-label="Scrollable trading hours data" tabindex="0">
+              <table class="table table-sm align-middle mb-0">
+                <caption class="visually-hidden">Order counts by hour in UTC</caption>
+                <thead><tr><th scope="col">Hour (UTC)</th><th scope="col">Orders</th></tr></thead>
+                <tbody>
+                  @for (row of hoursRows; track row.hour) {
+                    <tr><td>{{ row.hour }}</td><td>{{ row.orders }}</td></tr>
+                  }
+                </tbody>
+              </table>
+            </div>
+          </details>
+        }
+      }
+    </section>
+  </div>
+</main>
+
+<app-footer></app-footer>

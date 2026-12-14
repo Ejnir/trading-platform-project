@@ -1,0 +1,132 @@
+<section class="instrument-picker" aria-label="Choose an instrument">
+  <div class="market-select-block mb-3">
+    <label class="form-label" for="market-select">Market</label>
+    <select
+      id="market-select"
+      class="form-select form-select-lg market-select"
+      name="marketId"
+      [ngModel]="selectedMarketId"
+      (ngModelChange)="selectMarket($event)"
+      [ngModelOptions]="{ standalone: true }"
+      [disabled]="marketsLoading || marketsUnavailable || markets.length === 0"
+      aria-describedby="market-help"
+    >
+      <option value="">Choose a market</option>
+      @for (market of selectableMarkets; track market.marketId) {
+        <option [value]="market.marketId">{{ market.marketSymbol }}</option>
+      }
+    </select>
+    <div id="market-help" class="form-text">
+      @if (marketsLoading) {
+        Loading markets…
+      } @else if (marketsUnavailable) {
+        Market list is unavailable. Check that the trading service is running.
+      } @else if (markets.length === 0) {
+        No markets are available.
+      } @else {
+        Choose a market before searching for instruments.
+      }
+    </div>
+  </div>
+
+  @if (selectedInstrument; as instrument) {
+    <div class="selected-instrument">
+      <div class="instrument-monogram" aria-hidden="true">{{ instrument.symbol.slice(0, 1) }}</div>
+      <div class="selected-details">
+        <div class="selected-heading">
+          <div>
+            <div class="instrument-title">
+              <h4 class="instrument-symbol mb-0">{{ displaySymbol(instrument.symbol) }}</h4>
+              <span class="asset-badge">{{ instrument.assetClass }}</span>
+            </div>
+            @if (instrument.companyName) {
+              <p class="instrument-company mb-0">{{ instrument.companyName }}</p>
+            }
+            <p class="instrument-exchange mb-0">{{ instrument.exchangeName }}</p>
+          </div>
+          <div class="selected-actions">
+            <button type="button" class="change-instrument" (click)="changeInstrument()">Change Instrument</button>
+            <ng-content />
+          </div>
+        </div>
+      </div>
+    </div>
+  } @else if (!selectedMarketId) {
+    <p class="market-prompt mb-0">Select a market to browse its tradable instruments.</p>
+  } @else {
+    <label class="form-label" for="instrument-search">Instrument</label>
+    <div
+      #searchControl
+      class="search-control"
+      (focusin)="openResults()"
+      (focusout)="onResultsFocusOut($event, searchControl)"
+    >
+      <!-- <span class="search-icon" aria-hidden="true">⌕</span> -->
+      <ng-icon class="search-icon" name="bootstrapSearch" size="1.1rem" color="currentColor" aria-hidden="true"></ng-icon>
+      <input
+        id="instrument-search"
+        class="form-control form-control-lg instrument-search"
+        type="search"
+        name="instrumentSearch"
+        [(ngModel)]="searchTerm"
+        (ngModelChange)="searchChanged()"
+        [ngModelOptions]="{ standalone: true }"
+        placeholder="Search symbol, company, exchange, or asset class"
+        autocomplete="off"
+        aria-describedby="instrument-search-help"
+        [attr.aria-expanded]="resultsOpen"
+        aria-controls="instrument-results"
+      >
+      @if (resultsOpen) {
+        <div id="instrument-results" class="instrument-results" role="listbox" aria-label="Available instruments">
+          @for (instrument of visibleInstruments; track instrument.instrumentId) {
+            <button
+              type="button"
+              class="instrument-result"
+              role="option"
+              [attr.aria-label]="displaySymbol(instrument.symbol) + ', ' + (instrument.companyName ? instrument.companyName + ', ' : '') + instrument.exchangeName + ', ' + instrument.assetClass"
+              (click)="selectInstrument(instrument)"
+            >
+              <span class="result-symbol">{{ displaySymbol(instrument.symbol) }}</span>
+              <span class="result-company">{{ instrument.companyName ?? '' }}</span>
+              <span class="result-exchange">{{ instrument.exchangeName }}</span>
+              <span class="asset-badge">{{ instrument.assetClass }}</span>
+              <span class="result-price">
+                @if (instrument.latestPrice !== null) {
+                  {{ instrument.latestPrice | currency: instrument.currency : 'symbol' : '1.2-2' }}
+                } @else {
+                  —
+                }
+              </span>
+            </button>
+          } @empty {
+            <p class="empty-results mb-0" role="status">
+              @if (instrumentsLoading) {
+                Loading instruments…
+              } @else if (instrumentsUnavailable) {
+                Search is unavailable right now.
+              } @else if (searchTerm.trim()) {
+                No instruments match “{{ searchTerm }}”.
+              } @else {
+                No instruments are available in this market.
+              }
+            </p>
+          }
+          @if (hasMoreResults) {
+            <p class="empty-results mb-0" role="status">Showing the first {{ visibleInstruments.length }} matches. Refine your search to see other instruments.</p>
+          }
+        </div>
+      }
+    </div>
+    <div id="instrument-search-help" class="form-text mb-2">
+      @if (instrumentsLoading) {
+        Loading instruments for this market…
+      } @else if (instrumentsUnavailable) {
+        Instruments for this market are unavailable. Try selecting the market again.
+      } @else {
+        Search {{ instruments.length }} tradable instruments in this market.
+      }
+    </div>
+
+  }
+</section>

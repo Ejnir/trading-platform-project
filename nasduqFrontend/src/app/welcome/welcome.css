@@ -1,0 +1,140 @@
+/* Theme colours are variables so dark mode is one override instead of per-rule selectors. */
+:host {
+    --w-bg: radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.13), transparent 28rem), #f6f8f5;
+    --w-text: #17241a;
+    --w-eyebrow: #2d6a20;
+    --w-muted: #3f4b42;
+    --w-card-bg: #fff;
+    --w-border: #e8ede7;
+    --w-shadow: 0 14px 40px rgba(30, 55, 32, 0.055);
+    --w-icon-c: #245a1a;
+    --w-icon-bg: #d7e7d4;
+    --w-focus: #17241a;
+}
+
+:host-context([data-bs-theme="dark"]) {
+    --w-bg: radial-gradient(ellipse at 92% 4%, rgba(219, 202, 114, 0.08), transparent 28rem), #101510;
+    --w-text: #e6efe5;
+    --w-eyebrow: #8bdb7c;
+    --w-muted: #b9c7b9;
+    --w-card-bg: #182018;
+    --w-border: #2a372a;
+    --w-shadow: none;
+    --w-icon-c: #8bdb7c;
+    --w-icon-bg: #0d2b09;
+    --w-focus: #dbca72;
+}
+
+.welcome-page {
+    min-height: calc(100vh - 74px);
+    padding: clamp(1.5rem, 4vw, 3rem) 1.5rem;
+    color: var(--w-text);
+    background: var(--w-bg);
+}
+
+.hero {
+    max-width: 44rem;
+    margin: 0 auto;
+    padding: 2rem 0;
+    text-align: center;
+}
+
+.eyebrow {
+    margin: 0 0 0.5rem;
+    color: var(--w-eyebrow);
+    font-size: 0.8rem;
+    font-weight: 800;
+    letter-spacing: 0.16em;
+}
+
+.hero h2 {
+    margin: 0 0 1rem;
+    font-size: clamp(2rem, 5vw, 3rem);
+    font-weight: 750;
+    letter-spacing: -0.045em;
+}
+
+.lead-copy {
+    margin: 0 auto 2rem;
+    max-width: 36rem;
+    color: var(--w-muted);
+    font-size: 1.1rem;
+    line-height: 1.6;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 0.75rem;
+}
+
+.features {
+    max-width: 62rem;
+    margin: 1.5rem auto 0;
+}
+
+.features-title {
+    margin: 0 0 1.25rem;
+    text-align: center;
+    font-size: 1.4rem;
+    font-weight: 700;
+}
+
+.feature-list {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 1rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+.feature-card {
+    flex: 0 1 15rem;
+    padding: 1.4rem;
+    background: var(--w-card-bg);
+    border: 1px solid var(--w-border);
+    border-radius: 1.2rem;
+    box-shadow: var(--w-shadow);
+}
+
+.feature-icon {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 2.75rem;
+    height: 2.75rem;
+    margin-bottom: 0.9rem;
+    color: var(--w-icon-c);
+    background: var(--w-icon-bg);
+    border-radius: 0.8rem;
+}
+
+.feature-card h4 {
+    margin: 0 0 0.4rem;
+    font-size: 1.05rem;
+    font-weight: 700;
+}
+
+.feature-card p {
+    margin: 0;
+    color: var(--w-muted);
+    line-height: 1.55;
+}
+
+.welcome-page a:focus-visible {
+    outline: 3px solid var(--w-focus);
+    outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .feature-card {
+        transition: transform 0.15s ease;
+    }
+
+    .feature-card:hover {
+        transform: translateY(-2px);
+    }
+}

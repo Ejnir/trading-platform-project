@@ -1,0 +1,171 @@
+<main class="holdings-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+	<div class="holdings-shell mx-auto">
+		<header class="mb-4">
+			<p class="eyebrow mb-2">PORTFOLIO</p>
+			<h2 class="mb-2">Holdings</h2>
+			<p class="text-body-secondary mb-0">Your individual investment positions for the selected account.</p>
+		</header>
+
+		@if (!selectedAccount) {
+			<div class="holdings-card">No account is selected. Choose an account from the header menu to view its holdings.</div>
+		}
+
+		@if (errorMessage) {
+			<div class="alert alert-danger" role="alert">{{ errorMessage }}</div>
+		}
+
+		@if (loading) {
+			<div class="holdings-card" role="status" aria-live="polite">Loading holdings…</div>
+		}
+
+		@if (loaded && rows.length) {
+			<app-price-history-chart
+				class="d-block"
+				title="Performance"
+				hint="Select up to two holdings to compare."
+				valueTitle="Position value"
+				emptyMessage="Select a holding to see its chart."
+				[series]="chartSeries"
+			>
+				<div class="chip-row" role="group" aria-label="Holdings to compare">
+					@for (row of rows; track row.holdingId) {
+						<button type="button" class="stock-chip" [class.on]="isSelected(row)" [attr.aria-pressed]="isSelected(row)" (click)="toggle(row)">
+							<span class="chip-dot" [style.background]="colorFor(row) ?? 'transparent'"></span>{{ row.instrumentSymbol }}@if (row.exchangeName) { <span class="chip-tag">({{ row.exchangeName }})</span> }
+						</button>
+					}
+				</div>
+			</app-price-history-chart>
+		}
+
+		@if (selectedAccount) {
+			<section class="summary-grid" aria-label="Account summary">
+				<div class="holdings-card summary-card">
+					<p class="summary-label mb-1">Available cash</p>
+					<div class="summary-value" id="available-cash">
+						@if (cashLoading) { Loading… }
+						@else if (cashBalances !== null) {
+							@if (cashTotal !== null) {
+							<app-breakdown [lines]="cashBreakdown" heading="Cash by currency"><div>{{ cashTotal | currency: defaultCurrency }}</div></app-breakdown>
+							} @else { Unavailable }
+						}
+						@else { Unavailable }
+					</div>
+				</div>
+				<div class="holdings-card summary-card">
+					<p class="summary-label mb-1">Total holding value</p>
+					<div class="summary-value" id="total-holding-value">
+						@if (!loaded) { — }
+						@else if (!totals.length) { {{ 0 | currency: defaultCurrency }} }
+						@else {
+							@if (holdingsTotal !== null) {
+							<app-breakdown [lines]="holdingsBreakdown" heading="Holdings by currency"><div>{{ holdingsTotal | currency: defaultCurrency }}</div></app-breakdown>
+							} @else { Unavailable }
+						}
+					</div>
+				</div>
+				<div class="holdings-card summary-card">
+					<p class="summary-label mb-1">Total gain/loss</p>
+					<div class="summary-value" id="total-gain-loss">
+						@if (!loaded || !totals.length) { — }
+						@else {
+							@for (total of totals; track total.currency) {
+								<div [class.text-success]="total.gainLoss > 0" [class.text-danger]="total.gainLoss < 0">
+									@if (total.gainLoss < 0) {
+										<span aria-hidden="true">{{ total.gainLoss | currency: total.currency }}</span><span class="visually-hidden">minus {{ -total.gainLoss | currency: total.currency }}</span>
+									} @else {
+										{{ total.gainLoss > 0 ? '+' : '' }}{{ total.gainLoss | currency: total.currency }}
+									}
+								</div>
+							}
+						}
+					</div>
+				</div>
+			</section>
+		}
+
+		@if (loaded) {
+			<section class="holdings-card" aria-labelledby="holdings-title">
+				<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
+					<h3 id="holdings-title" class="h5 mb-0">Positions</h3>
+					@if (lastUpdated) {
+						<span class="text-body-secondary small" id="last-updated">
+							Last updated {{ lastUpdated | date: 'medium' }}
+						</span>
+					}
+				</div>
+				@if (!rows.length) {
+					<p class="text-body-secondary mb-0">This account has no holdings.</p>
+				} @else {
+					<div class="mb-3">
+						<label class="visually-hidden" for="holdings-search">Search holdings</label>
+						<input
+							id="holdings-search"
+							class="form-control"
+							type="search"
+							name="holdingsSearch"
+							[(ngModel)]="searchTerm"
+							placeholder="Search by symbol or name"
+							autocomplete="off"
+						>
+					</div>
+					@if (!filteredRows.length) {
+						<p class="text-body-secondary mb-0" role="status">No holdings match “{{ searchTerm }}”.</p>
+					} @else {
+						<div class="table-responsive">
+							<table class="table align-middle mb-0">
+								<thead>
+									<tr>
+										<th scope="col">Symbol</th>
+										<th scope="col">Instrument name</th>
+										<th scope="col" class="text-end">Quantity</th>
+										<th scope="col" class="text-end">Current price</th>
+										<th scope="col" class="text-end">Market value</th>
+										<th scope="col" class="text-end">Gain/loss</th>
+										<th scope="col" class="text-end">Trade</th>
+									</tr>
+								</thead>
+								<tbody>
+									@for (row of filteredRows; track row.holdingId) {
+										<tr>
+											<td><strong>{{ row.instrumentSymbol }}</strong></td>
+											<td>{{ row.companyName ?? '—' }}</td>
+											<td class="text-end">{{ row.quantity }}</td>
+											<td class="text-end">{{ row.price | currency: row.currency }}</td>
+											<td class="text-end">{{ row.marketValue | currency: row.currency }}</td>
+											<td class="text-end gain-loss" [class.text-success]="row.gainLoss > 0" [class.text-danger]="row.gainLoss < 0">
+																	@if (row.gainLoss < 0) {
+																		<span aria-hidden="true">{{ row.gainLoss | currency: row.currency }}</span><span class="visually-hidden">minus {{ -row.gainLoss | currency: row.currency }}</span>
+																	} @else {
+																		{{ row.gainLoss > 0 ? '+' : '' }}{{ row.gainLoss | currency: row.currency }}
+																	}
+												@if (row.gainLossPercent !== null) {
+													<small class="d-block">({{ row.gainLossPercent > 0 ? '+' : '' }}{{ row.gainLossPercent | number: '1.2-2' }}%)</small>
+												}
+											</td>
+											<td class="text-end text-nowrap">
+												<a
+													class="btn btn-sm btn-buy me-1"
+													routerLink="/orders/new"
+													[queryParams]="{ instrumentId: row.instrumentId, marketId: row.marketId, side: 'BUY', symbol: row.instrumentSymbol, companyName: row.companyName, assetClass: row.assetClass, exchangeName: row.exchangeName }"
+													[attr.aria-label]="'Buy ' + row.instrumentSymbol"
+												>Buy</a>
+												<a
+													class="btn btn-sm btn-sell"
+													routerLink="/orders/new"
+													[queryParams]="{ instrumentId: row.instrumentId, marketId: row.marketId, side: 'SELL', symbol: row.instrumentSymbol, companyName: row.companyName, assetClass: row.assetClass, exchangeName: row.exchangeName }"
+													[attr.aria-label]="'Sell ' + row.instrumentSymbol"
+												>Sell</a>
+											</td>
+										</tr>
+									}
+								</tbody>
+							</table>
+						</div>
+					}
+				}
+			</section>
+		}
+	</div>
+</main>
+
+<app-footer></app-footer>

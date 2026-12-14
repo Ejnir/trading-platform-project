@@ -1,0 +1,60 @@
+classDiagram
+    direction LR
+    class Account {
+        <<abstract>>
+        -accountId BigInteger
+    }
+    class Analyst {
+
+    }
+    class Investor {
+
+    }
+    class TradingHead {
+
+    }
+    class Order {
+        -orderId UUID
+        -symbol String
+        -side Side
+        -quantity int
+        -status OrderStatus
+        -idempotencyKey UUID
+    }
+    class OrderValidator {
+
+    }
+    class OrderExecutor {
+
+    }
+    class Instrument {
+        -instrumentId BigInteger
+        -instrumentSymbol String
+    }
+    class User {
+        -userId BigInteger
+        -name String
+    }
+    class Holding {
+        -holdingId BigInteger
+    }
+    class Portfolio {
+        -portfolioId BigInteger
+    }
+    class Insights {
+
+    }
+    TradingHead --> Insights
+    Portfolio *-- Holding
+    Holding --> Instrument
+    Order --> OrderValidator
+    Order --> OrderExecutor
+    Investor o-- Portfolio
+    Account --|> Analyst
+    Account --|> TradingHead
+    Account --|> Investor
+    User *-- Account
+    Order --> Instrument
+    Order --> Investor
+    Analyst --> Insights
+    Insights --> Order

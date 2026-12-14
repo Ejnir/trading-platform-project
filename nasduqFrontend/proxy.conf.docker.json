@@ -1,0 +1,42 @@
+{
+  "/auth": {
+    "target": "http://nasduq-auth:3000",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/accounts": {
+    "target": "http://rmrf-trader-app:8081",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/accounts/**": {
+    "target": "http://rmrf-trader-app:8081",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/order-events": {
+    "target": "http://rmrf-trader-app:8081",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/insights": {
+    "target": "http://rmrf-trader-app:8081",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/fx": {
+    "target": "http://rmrf-trader-app:8081",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/markets": {
+    "target": "http://rmrf-trader-app:8081",
+    "secure": false,
+    "changeOrigin": true
+  },
+  "/markets/**": {
+    "target": "http://rmrf-trader-app:8081",
+    "secure": false,
+    "changeOrigin": true
+  }
+}

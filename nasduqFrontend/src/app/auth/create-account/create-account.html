@@ -1,0 +1,31 @@
+<main class="login-container">
+    <div class="login-card">
+        <p class="eyebrow">NASDUQ</p>
+        <h2>Name your account</h2>
+        <p class="subtitle">Choose a name for your first account.</p>
+        <form (ngSubmit)="onSubmit()">
+            <div class="form-group">
+                <label for="accountName">Account name</label>
+                <input id="accountName" type="text" autocomplete="off" [(ngModel)]="accountName" name="accountName" required />
+                @if (nameWarning) {
+                    <small class="field-warning" role="alert">{{ nameWarning }}</small>
+                }
+            </div>
+
+            <div class="form-group">
+                <label for="accountType">Account type</label>
+                <select id="accountType" [(ngModel)]="role" name="accountType" required>
+                    <option value="INVESTOR">Investor</option>
+                    <option value="ANALYST">Analyst</option>
+                    <option value="TRADING_HEAD">Trading Head</option>
+                </select>
+            </div>
+
+            @if (error()) {
+                <p class="error" role="alert">{{ error() }}</p>
+            }
+
+            <button type="submit" [disabled]="submitting()">Create account</button>
+        </form>
+    </div>
+</main>

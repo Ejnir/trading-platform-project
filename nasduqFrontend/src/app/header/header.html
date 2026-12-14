@@ -1,0 +1,89 @@
+<div class="px-3 pt-2 pb-2 bg-primary text-light align-items-center sticky-top border-bottom border-4 border-secondary">
+    <div class="d-flex p-2 justify-content-between align-items-center">
+        <div class="flex-fill align-items-center">
+            <div class="d-flex align-items-center gap-3">
+                @if (auth.currentUser()) {
+                    <button class="btn btn-primary d-flex m-0 p-0 align-items-center" type="button" aria-label="Open menu" (click)="openMenu(leftMenu)">
+                        <ng-icon name="bootstrapList"></ng-icon>
+                    </button>
+                    @if (auth.accounts().length && !isAdmin) {
+                        <div ngbDropdown class="d-none d-md-inline-block">
+                            <button type="button" class="btn btn-outline-light btn-sm border-0" ngbDropdownToggle aria-label="Choose account">
+                                {{ selectedAccount?.accountName }}
+                            </button>
+                            <div ngbDropdownMenu>
+                                @for (account of auth.accounts(); track account.accountId) {
+                                    <button ngbDropdownItem type="button" [class.active]="account.accountId === auth.selectedAccountId()" (click)="switchAccount(account.accountId)">
+                                        <span class="d-block fw-semibold">{{ account.accountName }}</span>
+                                        <small class="d-block">{{ account.role }} &middot; {{ account.status }}</small>
+                                        @if (account.accountId === auth.selectedAccountId()) {
+                                            <span class="visually-hidden">Selected</span>
+                                        }
+                                    </button>
+                                }
+                                <div class="dropdown-divider"></div>
+                                <a ngbDropdownItem routerLink="/create-account">+ Create account</a>
+                            </div>
+                        </div>
+                    }
+                }
+            </div>
+        </div>
+        <div class="flex-fill mx-1 mx-md-3 justify-content-center align-items-center">
+            <div class="d-flex justify-content-center align-items-center">
+                <a routerLink="/" class="d-flex align-items-center text-reset text-decoration-none" aria-label="Nazzduck home">
+                    <img src="rmrf_digiduq_logo.png" class="col-md-1 col-xs-1 img-fluid object-fit-contain" style="width: 50px; height:50px;" alt="">
+                    <h1 class="mb-0 align-text-center align-self-center d-none d-md-block" aria-hidden="true">NasDuq</h1>
+                </a>
+            </div>
+        </div>
+        <div class="flex-fill flex-shrink-0 justify-content-end align-items-center">
+            <div class="d-flex justify-content-end align-items-center gap-2">
+                @if (auth.currentUser(); as username) {
+                    <span class="fw-semibold d-none d-md-inline">{{ username }}</span>
+                    <button class="btn btn-primary d-flex m-0 p-0 align-items-center flex-shrink-0" type="button" aria-label="Open profile menu" (click)="openMenu(rightMenu, 'end')">
+                        <ng-icon name="bootstrapPersonCircle"></ng-icon>
+                    </button>
+                }
+            </div>
+        </div>
+    </div>
+</div>
+<ng-template #leftMenu let-offcanvas>
+    <div class="offcanvas-header border-bottom">
+        <h5 class="offcanvas-title" id="leftMenuTitle">Menu</h5>
+        <button type="button" class="btn-close" aria-label="Close" (click)="offcanvas.dismiss()"></button>
+    </div>
+    <div class="offcanvas-body p-0">
+        <nav class="list-group list-group-flush">
+            @for (link of menuLinks; track link.label) {
+                <a [routerLink]="link.url" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3" (click)="offcanvas.dismiss()">
+                    <ng-icon [name]="link.icon" size="1.25em" color="currentColor"></ng-icon>
+                    {{ link.label }}
+                </a>
+            }
+        </nav>
+    </div>
+</ng-template>
+<ng-template #rightMenu let-offcanvas>
+    <div class="offcanvas-header border-bottom">
+        <h5 class="offcanvas-title" id="rightMenuTitle">{{ auth.currentUser() ?? 'Profile' }}</h5>
+        <button type="button" class="btn-close" aria-label="Close" (click)="offcanvas.dismiss()"></button>
+    </div>
+    <div class="offcanvas-body p-0 d-flex flex-column">
+        <nav class="list-group list-group-flush flex-grow-1">
+            @for (link of profileMenuLinks; track link.label) {
+                <a [routerLink]="link.url" class="list-group-item list-group-item-action d-flex align-items-center gap-3 py-3" (click)="offcanvas.dismiss()">
+                    <ng-icon [name]="link.icon" size="1.25em" color="currentColor"></ng-icon>
+                    {{ link.label }}
+                </a>
+            }
+        </nav>
+        <div class="p-3 border-top">
+            <button type="button" class="btn btn-outline-danger w-100 d-flex align-items-center justify-content-center gap-2" (click)="signOut(offcanvas)">
+                <ng-icon name="bootstrapBoxArrowRight" size="1.25em" color="currentColor"></ng-icon>
+                Sign Out
+            </button>
+        </div>
+    </div>
+</ng-template>

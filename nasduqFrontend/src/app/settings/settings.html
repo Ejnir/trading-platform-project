@@ -1,0 +1,110 @@
+<main class="profile-page container-fluid px-3 px-lg-4 py-4 py-lg-5">
+	<div class="profile-shell mx-auto">
+		<header class="page-heading mb-4 mb-lg-5">
+			<p class="eyebrow mb-2">PREFERENCES</p>
+			<h2 class="mb-2">Settings</h2>
+			<p class="heading-copy mb-0">Choose your defaults for trading on NasDuq.</p>
+		</header>
+
+		<section class="profile-card mb-4" aria-labelledby="appearance-title">
+			<h3 id="appearance-title" class="h5 mb-4">Appearance</h3>
+			<ul class="field-list">
+				<li class="field-row">
+					<label for="theme-preference" class="field-label">Color theme</label>
+					<select id="theme-preference" class="form-select" name="themePreference"
+						[ngModel]="themePreference.preference()"
+						(ngModelChange)="themePreference.setPreference($event)">
+						<option value="auto">Auto (use browser preference)</option>
+						<option value="light">Light</option>
+						<option value="dark">Dark</option>
+					</select>
+					<span class="field-help">Auto follows your browser or operating system color preference.</span>
+				</li>
+			</ul>
+		</section>
+
+		@if (errorMessage) {
+			<div class="alert alert-danger mb-4" role="alert">{{ errorMessage }}</div>
+		}
+		@if (successMessage) {
+			<div class="alert alert-success mb-4" role="status">{{ successMessage }}</div>
+		}
+
+		<section class="profile-card" aria-labelledby="settings-title">
+			<h3 id="settings-title" class="h5 mb-4">Defaults</h3>
+
+			@if (loading) {
+				<div class="text-center py-4"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…</div>
+			} @else {
+				<form (ngSubmit)="requestSave()" novalidate>
+					<ul class="field-list">
+						<li class="field-row">
+							<label for="currency" class="field-label">Default currency</label>
+							<select id="currency" class="form-select" name="currency" [(ngModel)]="draft.defaultCurrency" [disabled]="confirming || saving">
+								@for (currency of currencies; track currency) {
+									<option [value]="currency">{{ currency }}</option>
+								}
+							</select>
+						</li>
+						<li class="field-row">
+							<label for="market" class="field-label">Default market</label>
+							<select id="market" class="form-select" name="market" [(ngModel)]="draft.defaultMarketId" [disabled]="confirming || saving">
+								<option value="">No default</option>
+								@for (market of markets; track market.marketId) {
+									<option [value]="market.marketId">{{ market.marketSymbol }}</option>
+								}
+							</select>
+							<span class="field-help">Pre-selected when you place an order.</span>
+						</li>
+					</ul>
+
+					@if (confirming) {
+						<div class="confirm-panel" role="alertdialog" aria-labelledby="confirm-title">
+							<p id="confirm-title" class="mb-3"><strong>Save these settings?</strong> Currency: {{ draft.defaultCurrency }}, market: {{ marketName }}.</p>
+							<div class="d-flex gap-2">
+								<button type="button" class="btn btn-primary" (click)="confirmSave()" [disabled]="saving">
+									@if (saving) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
+									Confirm
+								</button>
+								<button type="button" class="btn btn-outline-secondary" (click)="cancelConfirm()" [disabled]="saving">Cancel</button>
+							</div>
+						</div>
+					} @else {
+						<div class="d-flex gap-2 mt-4">
+							<button type="submit" class="btn btn-primary" [disabled]="!dirty">Save changes</button>
+							<button type="button" class="btn btn-outline-secondary" (click)="discard()" [disabled]="!dirty">Discard</button>
+						</div>
+					}
+				</form>
+			}
+		</section>
+
+		<section class="profile-card mt-4" aria-labelledby="sound-title">
+			<h3 id="sound-title" class="h5 mb-4">Misc.</h3>
+			<ul class="field-list">
+				<li class="field-row">
+					<label for="volume" class="field-label">Volume: {{ volumePreference.effectiveVolume() }}%</label>
+					<div class="d-flex align-items-center gap-3">
+						<button type="button" class="btn btn-outline-secondary d-inline-flex align-items-center"
+							(click)="volumePreference.toggleMuted()"
+							[attr.aria-pressed]="volumePreference.muted()"
+							[attr.aria-label]="volumePreference.muted() ? 'Unmute' : 'Mute'">
+							<ng-icon [name]="volumePreference.muted() || volumePreference.volume() === 0 ? 'bootstrapVolumeMute' : volumePreference.volume() < 50 ? 'bootstrapVolumeDown' : 'bootstrapVolumeUp'" size="1.25em" color="currentColor"></ng-icon>
+						</button>
+						<input id="volume" type="range" class="form-range flex-grow-1" name="volume" min="0" max="100" step="1"
+							[ngModel]="volumePreference.effectiveVolume()"
+							(ngModelChange)="volumePreference.setVolume($event)" />
+					</div>
+				</li>
+				<li class="field-row">
+					<label for="jumpscares" class="field-label">Jumpscares</label>
+					<div class="form-check form-switch d-flex justify-content-end mb-0 ps-0">
+						<input id="jumpscares" type="checkbox" role="switch" class="form-check-input float-none ms-0" name="jumpscares"
+							[ngModel]="jumpscares.enabled()"
+							(ngModelChange)="jumpscares.setEnabled($event)" />
+					</div>
+				</li>
+			</ul>
+		</section>
+	</div>
+</main>

@@ -1,0 +1,35 @@
+<footer class="app-footer border-top">
+  @if (auth.isInvestor()) {
+    <a class="label" routerLink="/news">NEWS</a>
+  } @else {
+    <span class="label">NEWS</span>
+  }
+  @if (stories().length) {
+    <div class="viewport">
+      <div class="track" [style.animation-duration]="duration()">
+        @for (copy of [0, 1]; track copy) {
+          @for (story of stories(); track story.id) {
+            <a
+              class="story"
+              [href]="story.url"
+              target="_blank"
+              rel="noopener noreferrer"
+              [attr.aria-hidden]="copy === 1 ? 'true' : null"
+              [attr.tabindex]="copy === 1 ? -1 : null"
+            >
+              <span class="meta">
+                <span class="source">{{ story.source }}</span>
+                <span class="time">{{ ago(story.publishedAt) }}</span>
+              </span>
+              <span class="headline">{{ story.headline }}</span>
+            </a>
+          }
+        }
+      </div>
+    </div>
+  } @else {
+    <span class="status">
+      {{ error() ? 'News is currently unavailable.' : loading() ? 'Loading news...' : 'No news available.' }}
+    </span>
+  }
+</footer>
