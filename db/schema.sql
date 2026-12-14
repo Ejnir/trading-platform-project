@@ -12,6 +12,9 @@ CREATE TABLE user_settings (
 	default_currency VARCHAR NOT NULL CHECK (default_currency IN ('USD', 'GBP', 'INR')),
 	default_market_id UUID,
 	jumpscares BOOLEAN NOT NULL DEFAULT FALSE,
+	jumpscare_min_delay_seconds INTEGER NOT NULL DEFAULT 180 CHECK (jumpscare_min_delay_seconds BETWEEN 1 AND 86399),
+	jumpscare_max_delay_seconds INTEGER NOT NULL DEFAULT 600 CHECK (jumpscare_max_delay_seconds BETWEEN 2 AND 86400),
+	CONSTRAINT user_settings_jumpscare_delay_order_check CHECK (jumpscare_min_delay_seconds < jumpscare_max_delay_seconds),
 	volume INTEGER NOT NULL DEFAULT 80 CHECK (volume BETWEEN 0 AND 100),
 	muted BOOLEAN NOT NULL DEFAULT FALSE
 );

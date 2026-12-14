@@ -104,6 +104,37 @@
 							(ngModelChange)="jumpscares.setEnabled($event)" />
 					</div>
 				</li>
+				@if (jumpscares.enabled()) {
+					<li class="field-row">
+						<span class="field-label">Minimum delay</span>
+						<div class="d-flex align-items-center gap-2">
+							<input id="jumpscare-min-delay-minutes" type="number" class="form-control" name="jumpscareMinDelayMinutes"
+								aria-label="Minimum delay minutes" min="0" max="1439" step="1" [(ngModel)]="jumpscareMinDelayMinutes"
+								(ngModelChange)="updateJumpscareDelayBounds()" />
+							<span>min</span>
+							<input id="jumpscare-min-delay-seconds" type="number" class="form-control" name="jumpscareMinDelaySeconds"
+								aria-label="Minimum delay seconds" min="0" max="59" step="1" [(ngModel)]="jumpscareMinDelaySeconds"
+								(ngModelChange)="updateJumpscareDelayBounds()" />
+							<span>sec</span>
+						</div>
+					</li>
+					<li class="field-row">
+						<span class="field-label">Maximum delay</span>
+						<div class="d-flex align-items-center gap-2">
+							<input id="jumpscare-max-delay-minutes" type="number" class="form-control" name="jumpscareMaxDelayMinutes"
+								aria-label="Maximum delay minutes" min="0" max="1440" step="1" [(ngModel)]="jumpscareMaxDelayMinutes"
+								(ngModelChange)="updateJumpscareDelayBounds()" />
+							<span>min</span>
+							<input id="jumpscare-max-delay-seconds" type="number" class="form-control" name="jumpscareMaxDelaySeconds"
+								aria-label="Maximum delay seconds" min="0" max="59" step="1" [(ngModel)]="jumpscareMaxDelaySeconds"
+								(ngModelChange)="updateJumpscareDelayBounds()" />
+							<span>sec</span>
+						</div>
+						@if (jumpscareDelayError) {
+							<span class="field-help text-danger" role="alert">{{ jumpscareDelayError }}</span>
+						}
+					</li>
+				}
 			</ul>
 		</section>
 	</div>

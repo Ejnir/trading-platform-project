@@ -1,9 +1,12 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
+import { catchError, throwError } from 'rxjs';
 import { AuthService } from './auth/auth.service';
 import { VolumePreferenceService } from './volume-preference.service';
 
-const MIN_DELAY_MS = 3 * 60 * 1000;
-const MAX_DELAY_MS = 10 * 60 * 1000;
+const DEFAULT_MIN_DELAY_SECONDS = 3 * 60;
+const DEFAULT_MAX_DELAY_SECONDS = 10 * 60;
+const MIN_DELAY_SECONDS = 1;
+const MAX_DELAY_SECONDS = 24 * 60 * 60;
 const SHOW_FOR_MS = 1000;
 const CRY_VOLUME_MULT = 0.5;
 const GIF_URL = 'digiduq_jumpscare_noloop.gif';
@@ -13,6 +16,8 @@ export class JumpscareService {
   private readonly auth = inject(AuthService);
   private readonly volumePreference = inject(VolumePreferenceService);
   readonly enabled = signal(false);
+  readonly minDelaySeconds = signal(DEFAULT_MIN_DELAY_SECONDS);
+  readonly maxDelaySeconds = signal(DEFAULT_MAX_DELAY_SECONDS);
   readonly visible = signal(false);
   readonly gifSrc = signal(GIF_URL);
   private gifBlob: Blob | null = null;
@@ -27,7 +32,11 @@ export class JumpscareService {
         return;
       }
       this.auth.getSettings().subscribe({
-        next: (settings) => this.enabled.set(settings.jumpscares === true),
+        next: (settings) => {
+          this.minDelaySeconds.set(settings.jumpscareMinDelaySeconds ?? DEFAULT_MIN_DELAY_SECONDS);
+          this.maxDelaySeconds.set(settings.jumpscareMaxDelaySeconds ?? DEFAULT_MAX_DELAY_SECONDS);
+          this.enabled.set(settings.jumpscares === true);
+        },
         error: () => this.enabled.set(false),
       });
     });
@@ -47,8 +56,36 @@ export class JumpscareService {
     this.auth.patchSettings({ jumpscares: enabled }).subscribe({ error: () => this.enabled.set(previous) });
   }
 
+  setDelayBounds(minSeconds: number, maxSeconds: number) {
+    if (
+      !Number.isInteger(minSeconds) ||
+      !Number.isInteger(maxSeconds) ||
+      minSeconds < MIN_DELAY_SECONDS ||
+      maxSeconds > MAX_DELAY_SECONDS ||
+      minSeconds >= maxSeconds
+    ) {
+      return null;
+    }
+
+    const previousMin = this.minDelaySeconds();
+    const previousMax = this.maxDelaySeconds();
+    this.minDelaySeconds.set(minSeconds);
+    this.maxDelaySeconds.set(maxSeconds);
+    return this.auth
+      .patchSettings({ jumpscareMinDelaySeconds: minSeconds, jumpscareMaxDelaySeconds: maxSeconds })
+      .pipe(
+        catchError((error: unknown) => {
+          this.minDelaySeconds.set(previousMin);
+          this.maxDelaySeconds.set(previousMax);
+          return throwError(() => error);
+        }),
+      );
+  }
+
   private schedule(): void {
-    const delay = MIN_DELAY_MS + Math.random() * (MAX_DELAY_MS - MIN_DELAY_MS);
+    const minDelayMs = this.minDelaySeconds() * 1000;
+    const maxDelayMs = this.maxDelaySeconds() * 1000;
+    const delay = minDelayMs + Math.random() * (maxDelayMs - minDelayMs);
     this.timer = setTimeout(() => {
       // A fresh object URL per showing forces the gif to restart without a re-download.
       if (this.gifBlob) {
