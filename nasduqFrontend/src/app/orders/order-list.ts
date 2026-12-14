@@ -215,14 +215,26 @@ export class OrderList implements OnDestroy {
   eventPriceTooltip(event: OrderEventRow): string {
     const unitPrice = this.eventUnitPrice(event);
     const formattedUnitPrice = unitPrice === null ? 'unavailable' : this.formatPrice(unitPrice);
+    if (this.isCancelledEvent(event)) {
+      const estimatedTotal = event.amount > 0 ? `; Estimated Total: ${this.formatPrice(event.amount)}` : '';
+      return `Unit price: ${formattedUnitPrice}; Quantity: ${event.quantity}${estimatedTotal}`;
+    }
     if (this.isUnfilledEvent(event)) {
       return `Unit price: ${formattedUnitPrice}; Quantity: ${event.quantity}`;
     }
     return `Unit price: ${formattedUnitPrice}; Quantity: ${event.quantity}; Recorded Total: ${this.formatPrice(event.amount)}`;
   }
 
+  isCancelledEvent(event: OrderEventRow): boolean {
+    return event.status === 'USER_CANCELLED' || event.status === 'SYSTEM_CANCELLED';
+  }
+
   isUnfilledEvent(event: OrderEventRow): boolean {
     return event.status !== 'FILLED' && event.status !== 'PARTIALLY_FILLED';
+  }
+
+  eventShowsTotal(event: OrderEventRow): boolean {
+    return !this.isUnfilledEvent(event) || this.isCancelledEvent(event);
   }
 
   activityBarHeight(activeClients: number): number {

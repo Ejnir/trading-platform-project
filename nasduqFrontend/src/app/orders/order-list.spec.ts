@@ -179,14 +179,14 @@ describe('OrderList', () => {
         Array.from(table.querySelectorAll('th')).map((th) => th.textContent?.trim()),
       );
       expect(headers[0]).toEqual(['Date', 'Placed', 'Status', 'Order ID', 'Instrument', 'Side', 'Quantity', 'Estimated Total', 'Action']);
-      expect(headers[1]).toEqual(['Date', 'Settled', 'Status', 'Order event ID', 'Instrument', 'Side', 'Quantity', 'Recorded Total', 'Action']);
+      expect(headers[1]).toEqual(['Date', 'Settled', 'Status', 'Order event ID', 'Instrument', 'Side', 'Quantity', 'Total', 'Action']);
     });
 
     it('shows pending and historical totals with unit-price and quantity tooltips', () => {
       load([pendingOrder], [{ ...filledEvent, amount: 20 }]);
 
       const prices = Array.from(
-        (fixture.nativeElement as HTMLElement).querySelectorAll('td[data-label="Estimated Total"], td[data-label="Recorded Total"]'),
+        (fixture.nativeElement as HTMLElement).querySelectorAll('td[data-label="Estimated Total"], td[data-label="Total"]'),
       );
       expect(prices.map((cell) => cell.textContent?.trim())).toEqual(['50.00', '20.00']);
       expect(prices[0].querySelector('span')?.getAttribute('title')).toBe(
@@ -200,7 +200,7 @@ describe('OrderList', () => {
     it('does not present a rejected order estimate as a recorded total', () => {
       load([], [{ ...filledEvent, status: 'REJECTED', amount: 20 }]);
 
-      const recordedTotal = (fixture.nativeElement as HTMLElement).querySelector('td[data-label="Recorded Total"]');
+      const recordedTotal = (fixture.nativeElement as HTMLElement).querySelector('td[data-label="Total"]');
       expect(recordedTotal?.textContent?.trim()).toBe('—');
       expect(recordedTotal?.querySelector('span')?.getAttribute('title')).toBe('Unit price: 10.00; Quantity: 2');
     });
@@ -248,9 +248,11 @@ describe('OrderList', () => {
 
       expect(text()).toContain('was cancelled.');
       expect(text()).toContain('Cancelled');
-      const recordedTotal = (fixture.nativeElement as HTMLElement).querySelector('td[data-label="Recorded Total"]');
-      expect(recordedTotal?.textContent?.trim()).toBe('—');
-      expect(recordedTotal?.querySelector('span')?.getAttribute('title')).toBe('Unit price: 25.00; Quantity: 2');
+      const recordedTotal = (fixture.nativeElement as HTMLElement).querySelector('td[data-label="Total"]');
+      expect(recordedTotal?.textContent?.trim()).toBe('50.00');
+      expect(recordedTotal?.querySelector('span')?.getAttribute('title')).toBe(
+        'Unit price: 25.00; Quantity: 2; Estimated Total: 50.00',
+      );
       expect(cancelButton()).toBeNull();
     });
 
