@@ -22,12 +22,6 @@ export class Login {
   };
   error = signal('');
 
-  constructor() {
-    if (this.auth.isLoggedIn()) {
-      this.router.navigate(['/dashboard']);
-    }
-  }
-
   onSubmit(): void {
     if (!this.loginData.username || !this.loginData.password) {
       return;
@@ -35,7 +29,7 @@ export class Login {
 
     this.error.set('');
     this.auth.login(this.loginData).subscribe({
-      next: () => this.router.navigate(['/dashboard']),
+      next: () => this.router.navigate([this.auth.landingPath()]),
       error: (err: HttpErrorResponse) => this.error.set(authErrorMessage(err, 'login')),
     });
   }

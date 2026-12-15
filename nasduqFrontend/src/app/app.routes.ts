@@ -65,6 +65,10 @@ const protectedRoutes: Routes = [
         loadComponent: () => import('./settings/settings').then((m) => m.Settings)
     },
     {
+        path: "not-found",
+        loadComponent: () => import('./page-not-found/page-not-found').then((m) => m.PageNotFound)
+    },
+    {
         path: '**',
         loadComponent: () => import('./page-not-found/page-not-found').then((m) => m.PageNotFound)
     },
@@ -79,10 +83,12 @@ export const routes: Routes = [
     },
     {
         path: "login",
+        canActivate: [guestGuard],
         loadComponent: () => import('./auth/login/login').then((m) => m.Login)
     },
     {
         path: "register",
+        canActivate: [guestGuard],
         loadComponent: () => import('./auth/register/register').then((m) => m.Register)
     },
     {

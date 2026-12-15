@@ -60,6 +60,30 @@ describe('AuthService account preference', () => {
     expect(localStorage.getItem(preferenceKey)).toBe(firstAccountId);
   });
 
+  it('does not carry an admin account into a different user session', () => {
+    const auth = TestBed.inject(AuthService);
+
+    auth.login({ username: 'admin', password: 'password' }).subscribe();
+    httpTesting.expectOne('/auth/login').flush({ accessToken: 'admin-token', expiresIn: 30, username: 'admin' });
+    httpTesting.expectOne('/auth/accounts').flush([
+      { accountId: 'admin-account', accountName: 'Admin', role: 'ADMIN', status: 'ACTIVE' },
+    ]);
+    expect(auth.selectedRole()).toBe('ADMIN');
+
+    auth.logout();
+    auth.login({ username: 'investor', password: 'password' }).subscribe();
+    httpTesting.expectOne('/auth/login').flush({ accessToken: 'investor-token', expiresIn: 30, username: 'investor' });
+
+    expect(auth.accounts()).toEqual([]);
+    expect(auth.selectedRole()).toBeNull();
+    httpTesting.expectOne('/auth/accounts').flush([
+      { accountId: 'investor-account', accountName: 'Investor', role: 'INVESTOR', status: 'ACTIVE' },
+    ]);
+
+    expect(auth.selectedRole()).toBe('INVESTOR');
+    expect(auth.landingPath()).toBe('/dashboard');
+  });
+
   it('creates a Trading Head account with the requested role', () => {
     const auth = TestBed.inject(AuthService);
 

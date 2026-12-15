@@ -66,6 +66,14 @@ export class App implements OnDestroy {
     clearInterval(this.timer);
   }
 
+  // A page restored from the back/forward cache keeps the previous user's in-memory state and skips route guards.
+  @HostListener('window:pageshow', ['$event'])
+  protected onPageShow(event: PageTransitionEvent): void {
+    if (event.persisted) {
+      location.reload();
+    }
+  }
+
   @HostListener('document:click')
   protected onClick(): void {
     this.refreshAfterActivity();
