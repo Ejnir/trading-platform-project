@@ -1,13 +1,13 @@
 <div class="px-3 pt-2 pb-2 bg-primary text-light align-items-center sticky-top border-bottom border-4 border-secondary">
-    <div class="d-flex p-2 justify-content-between align-items-center">
-        <div class="flex-fill align-items-center">
+    <div class="header-layout p-2 align-items-center">
+        <div class="header-side header-side-start">
             <div class="d-flex align-items-center gap-3">
                 @if (auth.currentUser()) {
                     <button class="btn btn-primary d-flex m-0 p-0 align-items-center" type="button" aria-label="Open menu" (click)="openMenu(leftMenu)">
                         <ng-icon name="bootstrapList"></ng-icon>
                     </button>
                     @if (auth.accounts().length && !isAdmin) {
-                        <div ngbDropdown class="d-none d-md-inline-block">
+                        <div ngbDropdown class="header-account-switcher d-none d-md-inline-block">
                             <button type="button" class="btn btn-outline-light btn-sm border-0" ngbDropdownToggle aria-label="Choose account">
                                 {{ selectedAccount?.accountName }}
                             </button>
@@ -29,18 +29,18 @@
                 }
             </div>
         </div>
-        <div class="flex-fill mx-1 mx-md-3 justify-content-center align-items-center">
-            <div class="d-flex justify-content-center align-items-center">
-                <a routerLink="/" class="d-flex align-items-center text-reset text-decoration-none" aria-label="Nazzduck home">
-                    <img src="rmrf_digiduq_logo.png" class="col-md-1 col-xs-1 img-fluid object-fit-contain" style="width: 50px; height:50px;" alt="">
-                    <h1 class="mb-0 align-text-center align-self-center d-none d-md-block" aria-hidden="true">NasDuq</h1>
+        <div class="header-center">
+            <div class="d-flex justify-content-center align-items-center w-100">
+                <a routerLink="/" class="header-brand d-flex align-items-center text-reset text-decoration-none" aria-label="Nazzduck home">
+                    <img src="rmrf_digiduq_logo.png" class="header-logo img-fluid object-fit-contain" alt="">
+                    <h1 class="header-title mb-0 align-self-center d-none d-md-block" aria-hidden="true">NasDuq</h1>
                 </a>
             </div>
         </div>
-        <div class="flex-fill flex-shrink-0 justify-content-end align-items-center">
+        <div class="header-side header-side-end">
             <div class="d-flex justify-content-end align-items-center gap-2">
                 @if (auth.currentUser(); as username) {
-                    <span class="fw-semibold d-none d-md-inline">{{ username }}</span>
+                    <span class="header-user-name fw-semibold d-none d-md-inline">{{ username }}</span>
                     <button class="btn btn-primary d-flex m-0 p-0 align-items-center flex-shrink-0" type="button" aria-label="Open profile menu" (click)="openMenu(rightMenu, 'end')">
                         <ng-icon name="bootstrapPersonCircle"></ng-icon>
                     </button>

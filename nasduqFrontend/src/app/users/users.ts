@@ -1,5 +1,6 @@
 import { HttpClient, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, OnInit, inject } from '@angular/core';
+import { FormsModule } from '@angular/forms';
 import { AuthService } from '../auth/auth.service';
 
 export interface ManagedUser {
@@ -13,6 +14,7 @@ export interface ManagedUser {
 }
 
 @Component({
+  imports: [FormsModule],
   selector: 'app-users',
   styleUrl: './users.css',
   templateUrl: './users.html',
@@ -29,6 +31,30 @@ export class Users implements OnInit {
   deletingId: string | null = null;
   deleteError = '';
   notice = '';
+  newUsername = '';
+  newEmail = '';
+  newPassword = '';
+  creatingUser = false;
+  createError = '';
+
+  get usernameWarning(): string {
+    if (!this.newUsername) return '';
+    if (/\s/.test(this.newUsername)) return 'Username cannot contain spaces.';
+    if (this.newUsername.length > 50) return 'Username must be 50 characters or fewer.';
+    return '';
+  }
+
+  get passwordWarning(): string {
+    if (!this.newPassword) return '';
+    if (this.newPassword.length < 8) return 'Password must be at least 8 characters.';
+    if (this.newPassword.length > 72) return 'Password must be 72 characters or fewer.';
+    return '';
+  }
+
+  get emailWarning(): string {
+    const value = this.newEmail;
+    return value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? 'Enter a valid email address.' : '';
+  }
 
   ngOnInit(): void {
     this.load();
@@ -54,6 +80,42 @@ export class Users implements OnInit {
       error: () => {
         this.loading = false;
         this.loadError = true;
+        this.cdr.markForCheck();
+      },
+    });
+  }
+
+  createUser(): void {
+    if (!this.newUsername || !this.newEmail || !this.newPassword || this.usernameWarning || this.emailWarning || this.passwordWarning) {
+      this.createError = 'Please enter a valid username, email and password.';
+      return;
+    }
+
+    this.creatingUser = true;
+    this.createError = '';
+    this.notice = '';
+    this.http.post<ManagedUser>('/auth/users', {
+      username: this.newUsername,
+      email: this.newEmail,
+      password: this.newPassword,
+    }).subscribe({
+      next: (user) => {
+        this.users = [...this.users, user].sort((a, b) => a.username.localeCompare(b.username));
+        this.newUsername = '';
+        this.newEmail = '';
+        this.newPassword = '';
+        this.notice = `Created ${user.username}. They can create their first account when they sign in.`;
+        this.creatingUser = false;
+        this.cdr.markForCheck();
+      },
+      error: (err: HttpErrorResponse) => {
+        this.createError =
+          err.status === 0 || err.status >= 500
+            ? 'We are unable to reach the service right now. Please try again later.'
+            : err.status === 409
+              ? 'A user with that username or email already exists.'
+              : 'Could not create the user.';
+        this.creatingUser = false;
         this.cdr.markForCheck();
       },
     });

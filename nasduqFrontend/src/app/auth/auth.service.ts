@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { Injectable, computed, inject, signal } from '@angular/core';
-import { Observable, finalize, shareReplay, switchMap, tap } from 'rxjs';
+import { Observable, catchError, finalize, map, of, shareReplay, switchMap, tap } from 'rxjs';
 import { landingPathFor } from './access';
 import { LoginDto } from './login/login.dto';
 
@@ -78,7 +78,17 @@ export class AuthService {
 
   login(credentials: LoginDto): Observable<LoginResponse> {
     return this.http.post<LoginResponse>('/auth/login', credentials).pipe(
-      tap((res) => this.saveSession(res)),
+      tap((res) => this.saveSession(res, false)),
+      switchMap((res) =>
+        this.fetchAccounts().pipe(
+          map(() => res),
+          catchError(() => {
+            this.accounts.set([]);
+            this.selectedAccountId.set(null);
+            return of(res);
+          }),
+        ),
+      ),
     );
   }
 
@@ -191,7 +201,10 @@ export class AuthService {
     this.selectedAccountId.set(accountId);
   }
 
-  private saveSession(res: LoginResponse): void {
+  private saveSession(res: LoginResponse, loadAccounts = true): void {
+    // Never let the previous user's role/account state survive a new login.
+    this.accounts.set([]);
+    this.selectedAccountId.set(null);
     const selectedAccountId = this.readSelectedAccount(res.username) ?? undefined;
     const session: StoredSession = {
       token: res.accessToken,
@@ -203,7 +216,9 @@ export class AuthService {
     this.currentUser.set(res.username);
     this.sessionExpired.set(false);
     this.selectedAccountId.set(selectedAccountId ?? null);
-    this.loadAccounts();
+    if (loadAccounts) {
+      this.loadAccounts();
+    }
   }
 
   private loadAccounts(): void {

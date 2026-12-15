@@ -19,6 +19,7 @@ describe('order status helpers', () => {
 
   it('distinguishes who cancelled in the tooltip wording', () => {
     expect(statusDetailLabel('USER_CANCELLED')).toBe('Cancelled by you');
+    expect(statusDetailLabel('USER_CANCELLED', false)).toBe('Cancelled by user');
     expect(statusDetailLabel('SYSTEM_CANCELLED')).toBe('Cancelled by the system');
   });
 

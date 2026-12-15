@@ -2,7 +2,8 @@ import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRouteSnapshot, Router, RouterStateSnapshot, UrlTree, provideRouter } from '@angular/router';
-import { adminRestrictGuard, authGuard, nonAdminGuard, roleGuard } from './auth.guard';
+import { PAGE_ROLES } from './access';
+import { adminRestrictGuard, authGuard, guestGuard, nonAdminGuard, roleGuard } from './auth.guard';
 import { AuthService } from './auth.service';
 
 describe('authGuard', () => {
@@ -41,6 +42,45 @@ describe('authGuard', () => {
   });
 });
 
+describe('guestGuard', () => {
+  const run = () =>
+    TestBed.runInInjectionContext(() =>
+      guestGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+    ) as UrlTree | boolean;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    TestBed.configureTestingModule({
+      providers: [provideRouter([]), provideHttpClient(), provideHttpClientTesting()],
+    });
+  });
+
+  afterEach(() => sessionStorage.clear());
+
+  it.each([
+    ['INVESTOR', '/dashboard'],
+    ['ANALYST', '/insights'],
+    ['TRADING_HEAD', '/orders'],
+    ['ADMIN', '/users'],
+  ])('redirects a logged-in %s user to %s', (role, landing) => {
+    const auth = TestBed.inject(AuthService);
+    sessionStorage.setItem(
+      'nasduq.session',
+      JSON.stringify({ token: 't', username: 'u', expiresAt: Date.now() + 60_000 }),
+    );
+    auth.accounts.set([{ accountId: 'a1', accountName: 'Acct', role, status: 'ACTIVE' }]);
+    auth.selectedAccountId.set('a1');
+
+    const result = run() as UrlTree;
+
+    expect(TestBed.inject(Router).serializeUrl(result)).toBe(landing);
+  });
+
+  it('allows logged-out visitors to open guest pages', () => {
+    expect(run()).toBe(true);
+  });
+});
+
 describe('roleGuard', () => {
   const account = (role: string) => ({ accountId: 'a1', accountName: 'Acct', role, status: 'ACTIVE' });
 
@@ -73,25 +113,35 @@ describe('roleGuard', () => {
   });
 
   it.each([
-    ['INVESTOR', '/dashboard'],
-    ['ANALYST', '/insights'],
-    ['TRADING_HEAD', '/orders'],
-    ['ADMIN', '/users'],
-  ])('sends a blocked %s account to %s', (role, landing) => {
+    'INVESTOR',
+    'ANALYST',
+    'TRADING_HEAD',
+    'ADMIN',
+  ])('shows not found to a blocked %s account', (role) => {
     selectRole(role);
     const blockedFor = role === 'INVESTOR' ? ['ANALYST'] : ['INVESTOR'];
 
     const result = run(blockedFor) as UrlTree;
 
-    expect(TestBed.inject(Router).serializeUrl(result)).toBe(landing);
+    expect(TestBed.inject(Router).serializeUrl(result)).toBe('/not-found');
   });
 
-  it('sends users without a known role to the accounts page rather than looping', () => {
+  it('shows not found to users without a known role', () => {
     selectRole(null);
 
     const result = run(['INVESTOR']) as UrlTree;
 
-    expect(TestBed.inject(Router).serializeUrl(result)).toBe('/accounts');
+    expect(TestBed.inject(Router).serializeUrl(result)).toBe('/not-found');
+  });
+
+  it('blocks an investor from the admin users page and shows not found', () => {
+    selectRole('INVESTOR');
+
+    const result = TestBed.runInInjectionContext(() =>
+      roleGuard(PAGE_ROLES.users)({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot),
+    ) as UrlTree;
+
+    expect(TestBed.inject(Router).serializeUrl(result)).toBe('/not-found');
   });
 });
 
@@ -124,10 +174,16 @@ describe('admin restrictions', () => {
     expect(restrict(url)).toBe(true);
   });
 
-  it.each(['/accounts', '/profile', '/dashboard', '/markets'])('sends an admin from %s to /users', (url) => {
+  it.each(['/accounts', '/profile', '/dashboard', '/markets'])('shows not found to an admin opening %s', (url) => {
     asRole('ADMIN');
 
-    expect(TestBed.inject(Router).serializeUrl(restrict(url) as UrlTree)).toBe('/users');
+    expect(TestBed.inject(Router).serializeUrl(restrict(url) as UrlTree)).toBe('/not-found');
+  });
+
+  it('lets an admin open the generic not-found page', () => {
+    asRole('ADMIN');
+
+    expect(restrict('/not-found')).toBe(true);
   });
 
   it('does not restrict other roles', () => {
@@ -136,11 +192,11 @@ describe('admin restrictions', () => {
     expect(restrict('/accounts')).toBe(true);
   });
 
-  it('keeps admins off the create-account page but not new users without an account', () => {
+  it('shows not found to admins but permits new users without an account', () => {
     const run = () =>
       TestBed.runInInjectionContext(() => nonAdminGuard({} as ActivatedRouteSnapshot, {} as RouterStateSnapshot));
     expect(run()).toBe(true);
     asRole('ADMIN');
-    expect(TestBed.inject(Router).serializeUrl(run() as UrlTree)).toBe('/users');
+    expect(TestBed.inject(Router).serializeUrl(run() as UrlTree)).toBe('/not-found');
   });
 });

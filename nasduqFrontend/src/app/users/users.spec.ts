@@ -57,4 +57,47 @@ describe('Users', () => {
     expect(component.users.length).toBe(1);
     expect(component.deleteError).toBe('Could not delete the user.');
   });
+
+  it('creates a user without an account and reports first-sign-in account setup', () => {
+    http.expectOne('/auth/users').flush([]);
+    const component = fixture.componentInstance;
+    component.newUsername = 'new-user';
+    component.newEmail = 'new-user@example.com';
+    component.newPassword = 'temporary-password';
+
+    component.createUser();
+    const request = http.expectOne('/auth/users');
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toEqual({
+      username: 'new-user',
+      email: 'new-user@example.com',
+      password: 'temporary-password',
+    });
+    request.flush(user({
+      userId: 'u2',
+      username: 'new-user',
+      email: 'new-user@example.com',
+      accountCount: 0,
+      accountTypes: [],
+      hasActiveAccount: false,
+    }));
+
+    expect(component.users.map((managedUser) => managedUser.username)).toEqual(['new-user']);
+    expect(component.users[0].accountCount).toBe(0);
+    expect(component.notice).toContain('They can create their first account when they sign in.');
+    expect(component.newPassword).toBe('');
+  });
+
+  it('requires a valid username and password before submitting', () => {
+    http.expectOne('/auth/users').flush([]);
+    const component = fixture.componentInstance;
+    component.newUsername = 'has spaces';
+    component.newEmail = 'not-an-email';
+    component.newPassword = 'short';
+
+    component.createUser();
+
+    http.expectNone((request) => request.method === 'POST');
+    expect(component.createError).toBe('Please enter a valid username, email and password.');
+  });
 });

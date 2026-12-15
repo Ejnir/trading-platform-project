@@ -71,7 +71,7 @@ export class Orders implements OnInit {
 
   instrumentId = '';
   instrumentMarketId = '';
-  side: OrderSide = 'BUY';
+  side: OrderSide = this.route.snapshot.queryParamMap.get('side') === 'SELL' ? 'SELL' : 'BUY';
   quantity = 1;
   placingOrder = false;
   errorMessage = '';

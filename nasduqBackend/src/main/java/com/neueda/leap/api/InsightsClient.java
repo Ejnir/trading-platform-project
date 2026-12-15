@@ -33,6 +33,13 @@ public class InsightsClient {
                 .body(String.class);
     }
 
+        public String getFreshness() {
+                return restClient.get()
+                                .uri("/insights/freshness")
+                                .retrieve()
+                                .body(String.class);
+        }
+
     public String getBuyerTypes(int days, String symbol) {
         return restClient.get()
                 .uri(uriBuilder -> uriBuilder

@@ -6,13 +6,17 @@ import uuid
 import matplotlib.pyplot as plt
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Response
-from sqlalchemy import create_engine, text
+from sqlalchemy import URL, create_engine, text
 
 app = FastAPI(title="nasduq-insights")
 
-DB_URL = (
-    f"postgresql+psycopg://{os.getenv('DB_USER', 'postgres')}:{os.getenv('DB_PASSWORD', '')}"
-    f"@{os.getenv('DB_HOST', 'db')}:{os.getenv('DB_PORT', '5432')}/{os.getenv('DB_NAME', 'nasduqdb')}"
+DB_URL = URL.create(
+    drivername="postgresql+psycopg",
+    username=os.getenv("ANALYTICS_DB_USER", "postgres"),
+    password=os.getenv("ANALYTICS_DB_PASSWORD", ""),
+    host=os.getenv("ANALYTICS_DB_HOST", "analyst-db"),
+    port=int(os.getenv("ANALYTICS_DB_PORT", "5432")),
+    database=os.getenv("ANALYTICS_DB_NAME", "nasduq_analytics"),
 )
 engine = create_engine(DB_URL, pool_pre_ping=True)
 SUPPORTED_CURRENCIES = ("USD", "GBP", "INR")
@@ -80,6 +84,24 @@ def health():
     return {"status": "ok"}
 
 
+def load_sync_metadata() -> dict:
+    with engine.connect() as connection:
+        row = connection.execute(
+            text("SELECT last_successful_sync, row_counts FROM analyst_sync_status WHERE sync_id = 1")
+        ).mappings().first()
+    if row is None:
+        return {"lastSuccessfulSync": None, "rowCounts": {}}
+    return {
+        "lastSuccessfulSync": row["last_successful_sync"].isoformat(),
+        "rowCounts": row["row_counts"],
+    }
+
+
+@app.get("/insights/freshness")
+def freshness():
+    return load_sync_metadata()
+
+
 @app.get("/insights/daily-volume")
 def daily_volume(days: int = Query(30, ge=1, le=365), accountIds: str = Query(""), symbol: str = Query("")):
     """Chart-ready order counts and per-currency order amounts for the given accounts.
@@ -106,7 +128,9 @@ def daily_volume(days: int = Query(30, ge=1, le=365), accountIds: str = Query(""
     for currency, currency_df in df.groupby("currency"):
         if currency not in amounts_by_currency:
             continue
-        amounts = currency_df.groupby("day")["amount"].sum().reindex(labels, fill_value=0)
+        # Non-filled events may carry an estimated amount for display, not a realized cash/trade amount.
+        realized = currency_df[currency_df["status"].isin(["FILLED", "PARTIALLY_FILLED"])]
+        amounts = realized.groupby("day")["amount"].sum().reindex(labels, fill_value=0)
         amounts_by_currency[currency] = amounts.round(2).tolist()
     return {
         "labels": [d.date().isoformat() for d in labels],

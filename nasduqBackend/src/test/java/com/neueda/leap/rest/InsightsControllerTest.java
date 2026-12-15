@@ -26,6 +26,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class InsightsControllerTest {
 
     private static final String DAILY_VOLUME = "{\"labels\":[\"2026-01-01\"],\"orderCount\":[2]}";
+    private static final String FRESHNESS = "{\"lastSuccessfulSync\":\"2026-12-14T12:00:00+00:00\"}";
     private static final String BUYER_TYPES = "{\"labels\":[\"2026-01-01\"],\"newCustomers\":[1]}";
     private static final String TRADING_HOURS = "{\"labels\":[\"09:00\"],\"orderCount\":[4],\"markets\":[\"US\"]}";
 
@@ -55,6 +56,16 @@ class InsightsControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
                 .andExpect(content().json(DAILY_VOLUME));
+    }
+
+    @Test
+    void testFreshnessRequiresAndValidatesAnalystAccount() throws Exception {
+        when(insightsClient.getFreshness()).thenReturn(FRESHNESS);
+
+        mockMvc.perform(get("/insights/freshness").param("accountId", accountId.toString()))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaType.APPLICATION_JSON))
+                .andExpect(content().json(FRESHNESS));
     }
 
     @Test
@@ -149,7 +160,7 @@ class InsightsControllerTest {
                 .andExpect(status().isForbidden());
     }
 
-    private static final String[] ENDPOINTS = {"/insights/daily-volume", "/insights/buyer-types",
+    private static final String[] ENDPOINTS = {"/insights/freshness", "/insights/daily-volume", "/insights/buyer-types",
             "/insights/trading-hours", "/insights/daily-volume.png"};
 
     private void assertEveryEndpointRejects(UUID id, org.springframework.test.web.servlet.ResultMatcher expected)

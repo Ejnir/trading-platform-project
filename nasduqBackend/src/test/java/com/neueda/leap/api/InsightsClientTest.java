@@ -53,6 +53,14 @@ class InsightsClientTest {
     }
 
     @Test
+    void testGetFreshness() {
+        responseBody = "{\"lastSuccessfulSync\":null}".getBytes(StandardCharsets.UTF_8);
+
+        assertEquals("{\"lastSuccessfulSync\":null}", client.getFreshness());
+        assertEquals("/insights/freshness", requestedUri.get());
+    }
+
+    @Test
     void testGetDailyVolumeBlankSymbolIsTreatedAsAll() {
         client.getDailyVolume(7, "  ");
 

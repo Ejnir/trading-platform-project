@@ -64,7 +64,7 @@ export class Header {
   signOut(offcanvas: { dismiss: () => void }) {
     offcanvas.dismiss();
     this.auth.logout();
-    this.router.navigate(['/login']);
+    this.router.navigate(['/login'], { replaceUrl: true });
   }
   // `roles` omitted means every account sees the link.
   private allMenuLinks: { label: string; icon: string; url: string; roles?: readonly string[] }[] = [
