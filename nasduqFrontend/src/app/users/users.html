@@ -13,6 +13,41 @@
 			<div class="alert alert-danger" role="alert">{{ deleteError }}</div>
 		}
 
+		<section class="users-card create-user-card mb-4" aria-labelledby="create-user-title">
+			<h3 id="create-user-title" class="h5 mb-3">Add a user</h3>
+			<form (ngSubmit)="createUser()">
+				<div class="create-user-grid">
+					<label class="form-label username-label" for="newUsername">Username</label>
+					<label class="form-label email-label" for="newEmail">Email</label>
+					<label class="form-label password-label" for="newPassword">Password</label>
+					<div class="username-input">
+						<input id="newUsername" class="form-control" type="text" autocomplete="off" [(ngModel)]="newUsername" name="newUsername" required maxlength="50" [disabled]="creatingUser || loading" />
+						@if (usernameWarning) {
+							<small class="field-warning" role="alert">{{ usernameWarning }}</small>
+						}
+					</div>
+					<div class="email-input">
+						<input id="newEmail" class="form-control" type="email" autocomplete="email" [(ngModel)]="newEmail" name="newEmail" required [disabled]="creatingUser || loading" />
+						@if (emailWarning) {
+							<small class="field-warning" role="alert">{{ emailWarning }}</small>
+						}
+					</div>
+					<div class="password-input">
+						<input id="newPassword" class="form-control" type="password" autocomplete="new-password" [(ngModel)]="newPassword" name="newPassword" required minlength="8" maxlength="72" [disabled]="creatingUser || loading" />
+						@if (passwordWarning) {
+							<small class="field-warning" role="alert">{{ passwordWarning }}</small>
+						}
+					</div>
+					<button type="submit" class="btn btn-primary create-user-submit" [disabled]="creatingUser || loading">
+						{{ creatingUser ? 'Adding…' : 'Add user' }}
+					</button>
+				</div>
+				@if (createError) {
+					<p class="text-danger mt-3 mb-0" role="alert">{{ createError }}</p>
+				}
+			</form>
+		</section>
+
 		@if (loading) {
 			<div class="text-center py-4"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…</div>
 		} @else if (loadError) {

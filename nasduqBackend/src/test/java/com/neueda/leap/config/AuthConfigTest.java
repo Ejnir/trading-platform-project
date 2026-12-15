@@ -55,7 +55,7 @@ class AuthConfigTest {
                 .thenThrow(new ResponseStatusException(HttpStatus.UNAUTHORIZED));
 
         // No accountId: without the interceptor this would fail argument binding with a 400 instead.
-        for (String path : new String[]{"/insights/daily-volume", "/insights/buyer-types",
+        for (String path : new String[]{"/insights/freshness", "/insights/daily-volume", "/insights/buyer-types",
                 "/insights/trading-hours", "/insights/daily-volume.png"}) {
             mockMvc.perform(get(path)).andExpect(status().isUnauthorized());
         }

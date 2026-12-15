@@ -87,42 +87,31 @@
 					@if (!orders.length) {
 						<p class="muted-copy mb-0">There are no pending orders.</p>
 					} @else {
-						<div class="table-responsive">
-							<table class="table align-middle mb-0 trading-audit-table">
-								<thead>
+						<div class="trading-table-wrap" tabindex="0" role="region" aria-label="Pending orders table">
+							<table class="table align-middle mb-0 trading-audit-table mobile-stack-table">
+								<thead class="position-sticky top-0 bg-body" style="z-index:1">
 									<tr>
 										<th scope="col">Submitted</th>
 										<th scope="col">Status</th>
-										<th scope="col">Order ID</th>
-										<th scope="col">Client</th>
+										<th scope="col">Client &amp; ID</th>
 										<th scope="col">Instrument</th>
 										<th scope="col">Side</th>
 										<th scope="col" class="text-end quantity-column">Quantity</th>
+										<th scope="col" class="text-end">Unit price</th>
 										<th scope="col" class="text-end total-column">Estimated Total</th>
-										<th scope="col">Lifecycle</th>
 									</tr>
 								</thead>
 								<tbody>
 									@for (order of orders; track order.orderId) {
 										<tr>
-											<td>{{ placedAt(order) | date: 'medium' }}</td>
-											<td><span class="status-badge" [class]="'status-badge status-' + statusKind(order.status)">{{ statusLabel(order.status) }}</span></td>
-											<td><code>{{ order.orderId }}</code></td>
-											<td>{{ order.accountName ?? '—' }}</td>
-											<td>{{ order.instrumentSymbol }}</td>
-											<td>{{ order.side }}</td>
-											<td class="text-end quantity-column">{{ order.quantity }}</td>
-											<td class="text-end total-column"><span [attr.title]="orderPriceTooltip(order)">{{ orderTotalPrice(order) !== null ? (orderTotalPrice(order) | number: '1.2-4') : '—' }}</span></td>
-											<td>
-												<details class="lifecycle-details">
-													<summary>Inspect ({{ orderLifecycle(order).length }})</summary>
-													<ol class="lifecycle-list">
-														@for (change of orderLifecycle(order); track $index) {
-															<li><strong>{{ statusDetailLabel(change.status) }}</strong><time [attr.datetime]="change.changedAt">{{ change.changedAt | date: 'medium' }}</time></li>
-														}
-													</ol>
-												</details>
-											</td>
+											<td data-label="Submitted"><span class="d-block">{{ placedAt(order) | date: 'mediumDate' }}</span><span class="d-block text-body-secondary">{{ placedAt(order) | date: 'mediumTime' }}</span></td>
+											<td data-label="Status"><button type="button" class="status-trigger" [attr.aria-label]="'View status history: ' + statusLabel(order.status) + ', order ' + order.orderId" aria-haspopup="dialog" (click)="showOrderLifecycle(order)"><span class="status-badge" [class]="'status-badge status-' + statusKind(order.status)">{{ statusLabel(order.status) }}</span></button></td>
+											<td data-label="Client &amp; ID">{{ order.accountName ?? '—' }}<code class="d-block">{{ order.orderId }}</code></td>
+											<td data-label="Instrument">{{ order.instrumentSymbol }}</td>
+											<td data-label="Side">{{ order.side }}</td>
+											<td data-label="Quantity" class="text-end quantity-column"><span>{{ order.quantity }}</span></td>
+											<td data-label="Unit price" class="text-end">{{ order.price !== null ? (order.price | number: '1.2-4') : '—' }}</td>
+											<td data-label="Estimated Total" class="text-end total-column"><span [attr.title]="orderPriceTooltip(order)">{{ orderTotalPrice(order) !== null ? (orderTotalPrice(order) | number: '1.2-4') : '—' }}</span></td>
 										</tr>
 									}
 								</tbody>
@@ -159,7 +148,7 @@
 									<tr role="row">
 										<td role="cell" data-label="Date"><span class="d-block">{{ order.tradeDate | date: 'mediumDate' }}</span><span class="d-block">{{ order.tradeDate | date: 'mediumTime' }}</span></td>
 										<td role="cell" data-label="Placed"><span class="d-block">{{ placedAt(order) | date: 'mediumDate' }}</span><span class="d-block">{{ placedAt(order) | date: 'mediumTime' }}</span></td>
-										<td role="cell" data-label="Status"><span class="status-badge" [class]="'status-badge status-' + statusKind(order.status)" tabindex="0" [attr.title]="orderTooltip(order)" [attr.aria-label]="statusLabel(order.status) + '. ' + orderTooltip(order)">{{ statusLabel(order.status) }}</span></td>
+										<td role="cell" data-label="Status"><button type="button" class="status-trigger" [attr.aria-label]="'View status history: ' + statusLabel(order.status) + ', order ' + order.orderId" aria-haspopup="dialog" (click)="showOrderLifecycle(order)"><span class="status-badge" [class]="'status-badge status-' + statusKind(order.status)">{{ statusLabel(order.status) }}</span></button></td>
 										<td role="cell" data-label="Order ID"><code>{{ order.orderId }}</code></td>
 										<td role="cell" data-label="Instrument">{{ order.instrumentSymbol }}</td>
 										<td role="cell" data-label="Side">{{ order.side }}</td>
@@ -186,46 +175,33 @@
 					@if (!events.length) {
 						<p class="muted-copy mb-0">There is no order event history yet.</p>
 					} @else {
-						<div class="table-responsive">
-							<table class="table align-middle mb-0 trading-audit-table">
-								<thead>
+						<div class="trading-table-wrap" tabindex="0" role="region" aria-label="Order event history table">
+							<table class="table align-middle mb-0 trading-audit-table mobile-stack-table">
+								<thead class="position-sticky top-0 bg-body" style="z-index:1">
 									<tr>
 										<th scope="col">Order date</th>
 										<th scope="col">Settled</th>
 										<th scope="col">Status</th>
-										<th scope="col">Event ID</th>
-										<th scope="col">Client</th>
+										<th scope="col">Client &amp; ID</th>
 										<th scope="col">Instrument</th>
 										<th scope="col">Side</th>
 										<th scope="col" class="text-end quantity-column">Quantity</th>
 										<th scope="col" class="text-end">Unit price</th>
 										<th scope="col" class="text-end total-column">Total</th>
-										<th scope="col">Lifecycle</th>
 									</tr>
 								</thead>
 								<tbody>
 									@for (event of events; track event.eventId) {
 										<tr>
-											<td>{{ event.tradeDate | date: 'medium' }}</td>
-											<td>{{ event.settlementDate ? (event.settlementDate | date: 'medium') : '—' }}</td>
-											<td><span class="status-badge" [class]="'status-badge status-' + statusKind(event.status)">{{ statusLabel(event.status) }}</span></td>
-											<td><code>{{ event.eventId }}</code></td>
-											<td>{{ event.accountName ?? '—' }}</td>
-											<td>{{ event.instrumentSymbol }}</td>
-											<td>{{ event.side }}</td>
-											<td class="text-end quantity-column">{{ event.quantity }}</td>
-											<td class="text-end"><span [attr.title]="eventPriceTooltip(event)">{{ eventUnitPrice(event) !== null ? (eventUnitPrice(event) | number: '1.2-4') : '—' }}</span></td>
-											<td class="text-end total-column"><span [attr.title]="eventPriceTooltip(event)">{{ eventShowsTotal(event) && event.amount > 0 ? (event.amount | number: '1.2-4') : '—' }}</span></td>
-											<td>
-												<details class="lifecycle-details">
-													<summary>Inspect ({{ eventLifecycle(event).length }})</summary>
-													<ol class="lifecycle-list">
-														@for (change of eventLifecycle(event); track $index) {
-															<li><strong>{{ statusDetailLabel(change.status) }}</strong><time [attr.datetime]="change.changedAt">{{ change.changedAt | date: 'medium' }}</time></li>
-														}
-													</ol>
-												</details>
-											</td>
+											<td data-label="Order date"><span class="d-block">{{ event.tradeDate | date: 'mediumDate' }}</span><span class="d-block text-body-secondary">{{ event.tradeDate | date: 'mediumTime' }}</span></td>
+											<td data-label="Settled">@if (event.settlementDate) {<span class="d-block">{{ event.settlementDate | date: 'mediumDate' }}</span><span class="d-block text-body-secondary">{{ event.settlementDate | date: 'mediumTime' }}</span>} @else {—}</td>
+											<td data-label="Status"><button type="button" class="status-trigger" [attr.aria-label]="'View status history: ' + statusLabel(event.status) + ', event ' + event.eventId" aria-haspopup="dialog" (click)="showEventLifecycle(event)"><span class="status-badge" [class]="'status-badge status-' + statusKind(event.status)">{{ statusLabel(event.status) }}</span></button></td>
+											<td data-label="Client &amp; ID">{{ event.accountName ?? '—' }}<code class="d-block">{{ event.eventId }}</code></td>
+											<td data-label="Instrument">{{ event.instrumentSymbol }}</td>
+											<td data-label="Side">{{ event.side }}</td>
+											<td data-label="Quantity" class="text-end quantity-column"><span>{{ event.quantity }}</span></td>
+											<td data-label="Unit price" class="text-end"><span [attr.title]="eventPriceTooltip(event)">{{ eventUnitPrice(event) !== null ? (eventUnitPrice(event) | number: '1.2-4') : '—' }}{{ event.currency ? ' ' + event.currency : '' }}</span></td>
+											<td data-label="Total" class="text-end total-column"><span [attr.title]="eventPriceTooltip(event)">{{ eventShowsTotal(event) && event.amount > 0 ? ((event.amount | number: '1.2-4') + (event.currency ? ' ' + event.currency : '')) : '—' }}</span></td>
 										</tr>
 									}
 								</tbody>
@@ -266,12 +242,12 @@
 										} @else {
 											<td role="cell" data-label="Settled">—</td>
 										}
-										<td role="cell" data-label="Status"><span class="status-badge" [class]="'status-badge status-' + statusKind(event.status)" tabindex="0" [attr.title]="eventTooltip(event)" [attr.aria-label]="statusLabel(event.status) + '. ' + eventTooltip(event)">{{ statusLabel(event.status) }}</span></td>
+										<td role="cell" data-label="Status"><button type="button" class="status-trigger" [attr.aria-label]="'View status history: ' + statusLabel(event.status) + ', event ' + event.eventId" aria-haspopup="dialog" (click)="showEventLifecycle(event)"><span class="status-badge" [class]="'status-badge status-' + statusKind(event.status)">{{ statusLabel(event.status) }}</span></button></td>
 										<td role="cell" data-label="Order event ID"><code>{{ event.eventId }}</code></td>
 										<td role="cell" data-label="Instrument">{{ event.instrumentSymbol }}</td>
 										<td role="cell" data-label="Side">{{ event.side }}</td>
 										<td role="cell" data-label="Quantity" class="text-end">{{ event.quantity }}</td>
-										<td role="cell" data-label="Total" class="text-end"><span [attr.title]="eventPriceTooltip(event)">{{ eventShowsTotal(event) && event.amount > 0 ? (event.amount | number: '1.2-4') : '—' }}</span></td>
+										<td role="cell" data-label="Total" class="text-end"><span [attr.title]="eventPriceTooltip(event)">{{ eventShowsTotal(event) && event.amount > 0 ? ((event.amount | number: '1.2-4') + (event.currency ? ' ' + event.currency : '')) : '—' }}</span></td>
 										@if (isTradingHead) {
 											<td role="cell" data-label="Account" class="text-end">{{ event.accountName ?? '—' }}</td>
 										} @else {
@@ -292,4 +268,27 @@
 	</div>
 </main>
 
-<app-footer></app-footer>
+<dialog #lifecycleDialog class="lifecycle-dialog" aria-labelledby="lifecycle-dialog-title" (close)="clearLifecycle()" (click)="closeLifecycleOnBackdrop($event)">
+	<div class="lifecycle-dialog-header d-flex align-items-start justify-content-between gap-3 mb-4">
+		<div>
+			<p class="lifecycle-dialog-eyebrow">ORDER ACTIVITY</p>
+			<h2 id="lifecycle-dialog-title">{{ lifecycleTitle }}</h2>
+		</div>
+		<form method="dialog">
+			<button type="submit" class="lifecycle-dialog-close" aria-label="Close status history"><span aria-hidden="true">×</span></button>
+		</form>
+	</div>
+	<ol class="lifecycle-timeline list-unstyled m-0 p-0 d-grid gap-0">
+		@for (change of lifecycleChanges; track $index) {
+			<li class="d-flex gap-3 py-2" [class.lifecycle-final]="$last && isTerminalStatus(change.status)">
+				<span class="lifecycle-timeline-marker" [class]="'lifecycle-timeline-marker status-marker-' + statusKind(change.status)" aria-hidden="true"></span>
+				<div class="lifecycle-timeline-content d-grid gap-1">
+					<strong>{{ statusDetailLabel(change.status) }}</strong>
+					<time [attr.datetime]="change.changedAt">{{ change.changedAt | date: 'medium' }}</time>
+				</div>
+			</li>
+		}
+	</ol>
+</dialog>
+
+@if (!isTradingHead) { <app-footer></app-footer> }

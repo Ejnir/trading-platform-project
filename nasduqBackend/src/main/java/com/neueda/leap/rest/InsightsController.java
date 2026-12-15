@@ -22,6 +22,12 @@ public class InsightsController {
     private final AccountService accountService;
     private final CurrentUserProvider currentUserProvider;
 
+    @GetMapping(value = "/freshness", produces = MediaType.APPLICATION_JSON_VALUE)
+    public String getFreshness(@RequestParam(name = "accountId") UUID accountId) {
+        requireAnalyst(accountId);
+        return insightsClient.getFreshness();
+    }
+
     @GetMapping(value = "/daily-volume", produces = MediaType.APPLICATION_JSON_VALUE)
     public String getDailyVolume(
             @RequestParam(name = "accountId") UUID accountId,

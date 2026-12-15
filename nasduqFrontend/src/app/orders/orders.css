@@ -457,17 +457,9 @@
 	overflow-wrap: anywhere;
 }
 
-.status-badge {
-        display: inline-block;
-        padding: 0.15rem 0.6rem;
-        border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 650;
-        line-height: 1.4;
-        white-space: nowrap;
-        border: 1px solid transparent;
-        cursor: help;
-}
+.status-badge { display: inline-block; padding: 0.15rem 0.6rem; border: 1px solid transparent; border-radius: 999px; font-size: 0.8rem; font-weight: 650; line-height: 1.4; white-space: nowrap; }
+.status-trigger { padding: 0; border: 0; border-radius: 999px; background: transparent; line-height: 1; cursor: pointer; }
+.status-trigger:hover .status-badge { filter: brightness(0.96); }
 
 .status-pending { color: var(--o-st-pending-c); background: var(--o-st-pending-bg); border-color: var(--o-st-pending-b); }
 .status-partial { color: var(--o-st-partial-c); background: var(--o-st-partial-bg); border-color: var(--o-st-partial-b); }
@@ -509,16 +501,37 @@
 	background: var(--o-accent);
 }
 
-.status-badge:focus-visible,
+.status-trigger:focus-visible,
 .cancel-order-button:focus-visible,
+.lifecycle-dialog-close:focus-visible,
 .side-option:focus-visible,
 .submit-button:focus-visible {
 	outline: 3px solid var(--bs-body-color);
 	outline-offset: 2px;
 }
 
-.trading-audit-table .quantity-column { width: 5.5rem; }
-.trading-audit-table .total-column { min-width: 9rem; white-space: nowrap; }
+.trading-audit-table { width: 100%; table-layout: fixed; }
+.trading-table-wrap { max-height: 70vh; overflow-y: auto; }
+.trading-audit-table th, .trading-audit-table td { padding-inline: 0.55rem; vertical-align: middle; overflow-wrap: anywhere; }
+.mobile-stack-table .status-badge { white-space: normal; text-align: center; }
+
+.lifecycle-dialog { width: min(34rem, calc(100vw - 2rem)); max-width: none; max-height: min(80vh, 42rem); overflow-y: auto; margin: auto; padding: clamp(1.25rem, 4vw, 2rem); color: var(--o-text); background: var(--o-card-bg); border: 1px solid var(--o-border); border-radius: 1.25rem; box-shadow: var(--o-tip-shadow); }
+.lifecycle-dialog::backdrop { background: rgba(15, 25, 17, 0.56); backdrop-filter: blur(3px); }
+.lifecycle-dialog-eyebrow { margin: 0 0 0.35rem; color: var(--o-eyebrow); font-size: 0.68rem; font-weight: 800; letter-spacing: 0.14em; }
+.lifecycle-dialog h2 { margin: 0; color: var(--o-head); font-size: clamp(1.15rem, 4vw, 1.45rem); font-weight: 750; overflow-wrap: anywhere; }
+.lifecycle-dialog-close { display: grid; width: 2.25rem; height: 2.25rem; padding: 0; place-items: center; color: var(--o-muted); background: var(--o-page); border: 1px solid var(--o-border); border-radius: 50%; font: 1.5rem/1 Arial, sans-serif; text-align: center; }
+.lifecycle-dialog-close:hover { color: var(--o-head); background: var(--o-chip); }
+.lifecycle-timeline li { position: relative; }
+.lifecycle-timeline li::after { position: absolute; top: 0.7rem; bottom: -0.7rem; left: 0.42rem; width: 2px; content: ''; background: var(--o-border); }
+.lifecycle-timeline .lifecycle-final::after { display: none; }
+.lifecycle-timeline-marker { position: relative; z-index: 1; width: 0.9rem; height: 0.9rem; flex: 0 0 auto; margin-top: 0.25rem; background: var(--marker-color, var(--o-accent)); border: 3px solid var(--o-card-bg); border-radius: 50%; box-shadow: 0 0 0 1px var(--marker-color, var(--o-accent)); }
+.status-marker-pending { --marker-color: var(--o-st-pending-b); }
+.status-marker-partial { --marker-color: var(--o-st-partial-b); }
+.status-marker-filled { --marker-color: var(--o-st-filled-b); }
+.status-marker-cancelled { --marker-color: var(--o-st-cancelled-b); }
+.status-marker-rejected { --marker-color: var(--o-st-rejected-b); }
+.lifecycle-timeline-content strong { color: var(--o-head); }
+.lifecycle-timeline-content time { color: var(--o-muted); font-size: 0.82rem; }
 
 @media (max-width: 575.98px) {
 	.page-heading {
@@ -549,54 +562,25 @@
 		.stack-table .col-total { width: 12%; }
         .stack-table .col-action { width: 11%; }
 		.stack-table .total-column { white-space: nowrap; }
+		.trading-audit-table .quantity-column { width: 6rem; }
+		.trading-audit-table .total-column { width: 9rem; white-space: nowrap; }
 }
 
 @media (max-width: 767.98px) {
-	.stack-table colgroup {
-		display: none;
-	}
-
-	/* Header row stays available to screen readers. */
-	.stack-table thead {
-		position: absolute;
-		width: 1px;
-		height: 1px;
-		overflow: hidden;
-		clip: rect(0, 0, 0, 0);
-		white-space: nowrap;
-	}
-
-	.stack-table,
-	.stack-table tbody {
-		display: block;
-	}
-
-	.stack-table {
-		--bs-table-bg: transparent;
-	}
-
-	.stack-table tr {
-		display: block;
-		margin-bottom: 1rem;
-		border: 1px solid var(--bs-border-color);
-		border-radius: 0.5rem;
-	}
-
-	.stack-table td {
-		display: flex;
-		justify-content: space-between;
-		align-items: flex-start;
-		gap: 1rem;
-		text-align: right !important;
-		overflow-wrap: anywhere;
-	}
-
-	.stack-table td::before {
-		content: attr(data-label);
-		flex: 0 0 auto;
-		font-weight: 600;
-		text-align: left;
-	}
+	.stack-table colgroup { display: none; }
+	.stack-table thead { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; }
+	.mobile-stack-table thead { display: none !important; }
+	.stack-table, .stack-table tbody, .mobile-stack-table, .mobile-stack-table tbody { display: block; }
+	.stack-table, .mobile-stack-table { --bs-table-bg: transparent; }
+	.stack-table tr, .mobile-stack-table tr { display: block; margin-bottom: 1rem; border: 1px solid var(--o-border); border-radius: 0.75rem; }
+	.mobile-stack-table tr { padding: 0.35rem 0.75rem; background: var(--o-card-bg); border-radius: 0.85rem; box-shadow: var(--o-shadow); }
+	.stack-table td, .mobile-stack-table td { display: flex; min-width: 0; justify-content: space-between; align-items: flex-start; gap: 0.75rem; text-align: right !important; overflow-wrap: anywhere; }
+	.mobile-stack-table td { width: 100%; box-sizing: border-box; padding: 0.7rem 0.15rem; border-bottom: 1px solid var(--o-border); }
+	.mobile-stack-table td:last-child { border-bottom: 0; }
+	.stack-table td::before, .mobile-stack-table td::before { content: attr(data-label); flex: 0 0 38%; color: var(--o-muted); font-weight: 600; text-align: left; }
+	.mobile-stack-table td::before { font-size: 0.78rem; font-weight: 700; }
+	.stack-table td > *, .mobile-stack-table td > * { min-width: 0; max-width: 62%; overflow-wrap: anywhere; }
+	.mobile-stack-table td.text-end > * { flex: 1 1 0; width: 0; max-width: none; margin-left: auto; text-align: right; }
 }
 
 .conversion-panel {

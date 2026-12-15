@@ -61,6 +61,72 @@
 	box-shadow: var(--a-shadow);
 }
 
+.create-user-card {
+	padding: 1.25rem;
+	color: var(--a-head);
+}
+
+.create-user-card .form-label {
+	font-weight: 650;
+}
+
+.create-user-grid {
+	display: grid;
+	grid-template-columns: minmax(0, 3fr) minmax(0, 4fr) minmax(0, 3fr) max-content;
+	grid-template-areas:
+		"username-label email-label password-label ."
+		"username-input email-input password-input submit";
+	gap: 0.35rem 1rem;
+	align-items: start;
+}
+
+.username-label { grid-area: username-label; }
+.email-label { grid-area: email-label; }
+.password-label { grid-area: password-label; }
+.username-input { grid-area: username-input; }
+.email-input { grid-area: email-input; }
+.password-input { grid-area: password-input; }
+
+.create-user-card .form-control {
+	color: var(--a-head);
+	background-color: var(--a-card-bg);
+	border-color: var(--a-border);
+}
+
+.create-user-submit {
+	grid-area: submit;
+	justify-self: end;
+	height: calc(1.5rem + 0.75rem + 2px);
+	padding: 0.375rem 0.5rem;
+	font-size: 0.875rem;
+	line-height: 1.5rem;
+	white-space: nowrap;
+}
+
+.field-warning {
+	display: block;
+	margin-top: 0.35rem;
+	color: var(--bs-danger-text-emphasis);
+}
+
+@media (max-width: 767.98px) {
+	.create-user-grid {
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-areas:
+			"username-label"
+			"username-input"
+			"email-label"
+			"email-input"
+			"password-label"
+			"password-input"
+			"submit";
+	}
+
+	.create-user-submit {
+		justify-self: start;
+	}
+}
+
 .users-table {
 	--bs-table-bg: transparent;
 	--bs-table-color: var(--a-head);

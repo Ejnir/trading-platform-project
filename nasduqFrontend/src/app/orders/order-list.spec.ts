@@ -140,21 +140,87 @@ describe('OrderList', () => {
       expect(text()).not.toContain('SUBMITTED');
     });
 
-    it('lists a timestamp for every status change in the tooltip', () => {
+    it('opens accessible status history with a timestamp for every change', () => {
       load([pendingOrder], [filledEvent]);
 
-      const badges = (fixture.nativeElement as HTMLElement).querySelectorAll('.status-badge');
-      expect(badges[0].getAttribute('title')).toMatch(/^Submitted: /);
-      const lines = (badges[1].getAttribute('title') ?? '').split('\n');
-      expect(lines.map((l) => l.split(':')[0])).toEqual(['Submitted', 'Accepted', 'Filled']);
-      expect(lines[0]).toContain('2026');
+      const dialog = (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('.lifecycle-dialog')!;
+      Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
+      (fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.status-trigger')[1].click();
+      fixture.detectChanges();
+
+      expect(dialog.getAttribute('aria-labelledby')).toBe('lifecycle-dialog-title');
+      expect(dialog.querySelector('h2')?.textContent).toContain('Order event e1 status history');
+      const changes = Array.from(dialog.querySelectorAll('li'));
+      expect(changes.map((item) => item.querySelector('strong')?.textContent)).toEqual(['Submitted', 'Accepted', 'Filled']);
+      expect(changes[0].querySelector('time')?.getAttribute('datetime')).toBe('2026-01-01T00:00:00Z');
     });
 
-    it('falls back to trade and settlement dates for events without history', () => {
+    it('closes the status dialog on backdrop clicks but not clicks inside it', () => {
+      load([pendingOrder], []);
+      const dialog = (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('.lifecycle-dialog')!;
+      const close = vi.fn();
+      Object.defineProperty(dialog, 'close', { value: close });
+
+      dialog.querySelector('.lifecycle-dialog-header')!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(close).not.toHaveBeenCalled();
+
+      dialog.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      expect(close).toHaveBeenCalledOnce();
+    });
+
+    it('keeps pending timeline connectors and colors terminal status markers', () => {
+      const terminalStatuses = ['FILLED', 'REJECTED', 'USER_CANCELLED', 'SYSTEM_CANCELLED'];
+      load([pendingOrder], terminalStatuses.map((status, index) => ({
+        ...filledEvent,
+        eventId: `e${index}`,
+        status,
+        statusHistory: [{ status, changedAt: '2026-01-01T00:00:30Z' }],
+      })));
+
+      const orderDialog = (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('.lifecycle-dialog')!;
+      Object.defineProperty(orderDialog, 'showModal', { value: () => orderDialog.setAttribute('open', '') });
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.status-trigger')!.click();
+      fixture.detectChanges();
+      expect(orderDialog.querySelector('li')?.classList.contains('lifecycle-final')).toBe(false);
+      expect(orderDialog.querySelector('.lifecycle-timeline-marker')?.classList).toContain('status-marker-pending');
+
+      const eventTriggers = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll<HTMLButtonElement>('.status-trigger')).slice(1);
+      const expectedMarkerKinds = ['filled', 'rejected', 'cancelled', 'cancelled'];
+      eventTriggers.forEach((trigger, index) => {
+        trigger.click();
+        fixture.detectChanges();
+        const finalEntry = orderDialog.querySelector('li');
+        expect(finalEntry?.classList).toContain('lifecycle-final');
+        expect(finalEntry?.querySelector('.lifecycle-timeline-marker')?.classList).toContain(`status-marker-${expectedMarkerKinds[index]}`);
+      });
+    });
+
+    it('shows cancellation attribution in the status-history overlay', () => {
+      load([], [{
+        ...filledEvent,
+        status: 'USER_CANCELLED',
+        statusHistory: [
+          { status: 'SUBMITTED', changedAt: '2026-01-01T00:00:00Z' },
+          { status: 'USER_CANCELLED', changedAt: '2026-01-01T00:00:30Z' },
+        ],
+      }]);
+
+      const dialog = (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('.lifecycle-dialog')!;
+      Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.status-trigger')!.click();
+      fixture.detectChanges();
+      expect(dialog.textContent).toContain('Cancelled by you');
+    });
+
+    it('falls back to trade and settlement dates in the overlay when event history is absent', () => {
       load([], [{ ...filledEvent, statusHistory: null }]);
 
-      const title = (fixture.nativeElement as HTMLElement).querySelector('.status-badge')?.getAttribute('title');
-      expect(title?.split('\n').map((l) => l.split(':')[0])).toEqual(['Submitted', 'Filled']);
+      const dialog = (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('.lifecycle-dialog')!;
+      Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
+      (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('.status-trigger')!.click();
+      fixture.detectChanges();
+      expect(Array.from(dialog.querySelectorAll('li strong')).map((item) => item.textContent)).toEqual(['Submitted', 'Filled']);
+      expect(dialog.querySelectorAll('time')[1].getAttribute('datetime')).toBe('2026-01-01T00:00:30Z');
     });
 
     it('shows when each order was placed, using its submitted timestamp', () => {
@@ -180,6 +246,8 @@ describe('OrderList', () => {
       );
       expect(headers[0]).toEqual(['Date', 'Placed', 'Status', 'Order ID', 'Instrument', 'Side', 'Quantity', 'Estimated Total', 'Action']);
       expect(headers[1]).toEqual(['Date', 'Settled', 'Status', 'Order event ID', 'Instrument', 'Side', 'Quantity', 'Total', 'Action']);
+      expect((fixture.nativeElement as HTMLElement).querySelector('td[data-label="Price"]')).toBeNull();
+      expect((fixture.nativeElement as HTMLElement).querySelector('td[data-label="Total"]')).not.toBeNull();
     });
 
     it('shows pending and historical totals with unit-price and quantity tooltips', () => {
@@ -426,7 +494,39 @@ describe('OrderList for a trading head', () => {
     expect(el.querySelector('a[href="/holdings"]')).toBeNull();
   });
 
-  it('summarizes filled units and active instruments and shows pricing and lifecycle details', () => {
+  it('says an order was cancelled by user in the trading-head status overlay', () => {
+    httpTesting.expectOne(`/accounts/${headId}/orders`).flush([]);
+    httpTesting
+      .expectOne((r) => r.url === '/order-events')
+      .flush([{
+        eventId: 'e1',
+        accountId: 'a1',
+        accountName: 'Alice Investments',
+        instrumentSymbol: 'AAPL',
+        tradeDate: '2026-01-01T00:00:00Z',
+        settlementDate: null,
+        status: 'USER_CANCELLED',
+        amount: 0,
+        side: 'BUY',
+        quantity: 2,
+        statusHistory: [
+          { status: 'SUBMITTED', changedAt: '2026-01-01T00:00:00Z' },
+          { status: 'USER_CANCELLED', changedAt: '2026-01-01T00:00:30Z' },
+        ],
+      }]);
+    fixture.detectChanges();
+
+    const root = fixture.nativeElement as HTMLElement;
+    const dialog = root.querySelector<HTMLDialogElement>('.lifecycle-dialog')!;
+    Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
+    root.querySelector<HTMLButtonElement>('.status-trigger')?.click();
+    fixture.detectChanges();
+
+    expect(dialog.textContent).toContain('Cancelled by user');
+    expect(dialog.textContent).not.toContain('Cancelled by you');
+  });
+
+  it('summarizes filled units and active instruments and shows status history in the overlay', () => {
     httpTesting.expectOne(`/accounts/${headId}/orders`).flush([
       {
         orderId: 'o1',
@@ -488,11 +588,106 @@ describe('OrderList for a trading head', () => {
       ]);
     fixture.detectChanges();
 
+    const root = fixture.nativeElement as HTMLElement;
+    const dialog = root.querySelector<HTMLDialogElement>('.lifecycle-dialog')!;
+    Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
+    root.querySelectorAll<HTMLButtonElement>('.status-trigger')[1].click();
+    fixture.detectChanges();
+
     expect(fixture.componentInstance.tradingVolume).toBe(3);
     expect(fixture.componentInstance.activeInstruments).toBe(2);
     expect(fixture.componentInstance.clientActivityTrend[6].activeClients).toBe(1);
     expect(text()).toContain('50');
     expect(text()).toContain('Accepted');
     expect(text()).toContain('Filled');
+    expect(dialog.open).toBe(true);
+  });
+
+  it('shows current-order unit prices, concise tables, and status history in overlays', () => {
+    httpTesting.expectOne(`/accounts/${headId}/orders`).flush([
+      {
+        orderId: 'o1',
+        accountId: 'a1',
+        accountName: 'Alice Investments',
+        instrumentId: 'i1',
+        instrumentSymbol: 'AAPL',
+        side: 'BUY',
+        quantity: 3,
+        status: 'SUBMITTED',
+        tradeDate: '2026-01-01T00:00:00Z',
+        price: 10,
+        statusHistory: [{ status: 'SUBMITTED', changedAt: '2026-01-01T00:00:00Z' }],
+      },
+    ]);
+    httpTesting.expectOne((r) => r.url === '/order-events').flush([
+      {
+        eventId: 'e1',
+        accountId: 'a1',
+        accountName: 'Alice Investments',
+        instrumentId: 'i1',
+        instrumentSymbol: 'AAPL',
+        tradeDate: '2026-01-01T00:00:00Z',
+        settlementDate: null,
+        status: 'FILLED',
+        amount: 100,
+        currency: 'USD',
+        side: 'BUY',
+        quantity: 2,
+        statusHistory: [{ status: 'FILLED', changedAt: '2026-01-01T00:00:30Z' }],
+      },
+      {
+        eventId: 'e2',
+        accountId: 'a1',
+        accountName: 'Alice Investments',
+        instrumentId: 'i1',
+        instrumentSymbol: 'AAPL',
+        tradeDate: '2026-01-01T00:00:00Z',
+        settlementDate: null,
+        status: 'REJECTED',
+        amount: 25,
+        currency: 'USD',
+        side: 'SELL',
+        quantity: 1,
+      },
+    ]);
+    fixture.detectChanges();
+
+    const tables = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.trading-audit-table'));
+    expect(Array.from(tables[0].querySelectorAll('th')).map((th) => th.textContent?.trim())).toEqual([
+      'Submitted', 'Status', 'Client & ID', 'Instrument', 'Side', 'Quantity', 'Unit price', 'Estimated Total',
+    ]);
+    expect(Array.from(tables[1].querySelectorAll('th')).map((th) => th.textContent?.trim())).toEqual([
+      'Order date', 'Settled', 'Status', 'Client & ID', 'Instrument', 'Side', 'Quantity', 'Unit price', 'Total',
+    ]);
+    expect(tables[0].classList).toContain('mobile-stack-table');
+    expect(tables[1].classList).toContain('mobile-stack-table');
+    expect(tables[1].querySelector('tbody tr td[data-label*="Client"]')?.textContent).toContain('Alice Investments');
+
+    const orderRow = tables[0].querySelector('tbody tr');
+    expect(orderRow?.querySelectorAll('td').length).toBe(8);
+    expect(orderRow?.querySelectorAll('td')[6].textContent?.trim()).toBe('10.00');
+    expect(orderRow?.querySelector('.total-column span')?.textContent?.trim()).toBe('30.00');
+    expect(orderRow?.querySelector('.total-column span')?.getAttribute('title')).toBe(
+      'Unit price: 10.00; Quantity: 3; Estimated Total: 30.00',
+    );
+
+    const eventRows = Array.from(tables[1].querySelectorAll('tbody tr'));
+    expect(eventRows[0].querySelectorAll('td').length).toBe(9);
+    expect(eventRows[0].querySelectorAll('td')[7].textContent?.trim()).toBe('50.00 USD');
+    expect(eventRows[0].querySelectorAll('td')[7].querySelector('span')?.getAttribute('title')).toBe(
+      'Unit price: 50.00 USD; Quantity: 2; Recorded Total: 100.00 USD',
+    );
+    expect(eventRows[0].querySelectorAll('td')[8].textContent?.trim()).toBe('100.00 USD');
+    expect(eventRows[1].querySelectorAll('td')[8].textContent?.trim()).toBe('—');
+    expect(tables[0].querySelector('details')).toBeNull();
+    expect(tables[1].querySelector('details')).toBeNull();
+
+    const dialog = (fixture.nativeElement as HTMLElement).querySelector<HTMLDialogElement>('.lifecycle-dialog')!;
+    Object.defineProperty(dialog, 'showModal', { value: () => dialog.setAttribute('open', '') });
+    orderRow?.querySelector<HTMLButtonElement>('.status-trigger')?.click();
+    fixture.detectChanges();
+    expect(dialog.open).toBe(true);
+    expect(dialog.querySelector('h2')?.textContent).toContain('Order o1 status history');
+    expect(dialog.textContent).toContain('Submitted');
   });
 });
