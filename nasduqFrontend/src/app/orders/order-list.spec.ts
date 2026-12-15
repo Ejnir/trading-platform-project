@@ -150,6 +150,20 @@ describe('OrderList', () => {
       expect(lines[0]).toContain('2026');
     });
 
+    it('says an order was cancelled by you in your own order-event history', () => {
+      load([], [{
+        ...filledEvent,
+        status: 'USER_CANCELLED',
+        statusHistory: [
+          { status: 'SUBMITTED', changedAt: '2026-01-01T00:00:00Z' },
+          { status: 'USER_CANCELLED', changedAt: '2026-01-01T00:00:30Z' },
+        ],
+      }]);
+
+      const title = (fixture.nativeElement as HTMLElement).querySelector('.status-badge')?.getAttribute('title');
+      expect(title).toContain('Cancelled by you:');
+    });
+
     it('falls back to trade and settlement dates for events without history', () => {
       load([], [{ ...filledEvent, statusHistory: null }]);
 
@@ -396,6 +410,36 @@ describe('OrderList for a trading head', () => {
     expect(text()).toContain('Pending orders across clients');
     expect(el.querySelector('.cancel-order-button')).toBeNull();
     expect(el.querySelector('a[href="/holdings"]')).toBeNull();
+  });
+
+  it('says an order was cancelled by user in client order-event details', () => {
+    httpTesting.expectOne(`/accounts/${headId}/orders`).flush([]);
+    httpTesting
+      .expectOne((r) => r.url === '/order-events')
+      .flush([{
+        eventId: 'e1',
+        accountId: 'a1',
+        accountName: 'Alice Investments',
+        instrumentSymbol: 'AAPL',
+        tradeDate: '2026-01-01T00:00:00Z',
+        settlementDate: null,
+        status: 'USER_CANCELLED',
+        amount: 0,
+        side: 'BUY',
+        quantity: 2,
+        statusHistory: [
+          { status: 'SUBMITTED', changedAt: '2026-01-01T00:00:00Z' },
+          { status: 'USER_CANCELLED', changedAt: '2026-01-01T00:00:30Z' },
+        ],
+      }]);
+    fixture.detectChanges();
+
+    const details = (fixture.nativeElement as HTMLElement).querySelector('details');
+    details?.querySelector('summary')?.dispatchEvent(new MouseEvent('click'));
+    fixture.detectChanges();
+
+    expect(details?.textContent).toContain('Cancelled by user');
+    expect(details?.textContent).not.toContain('Cancelled by you');
   });
 
   it('summarizes filled units and active instruments and shows pricing and lifecycle details', () => {
