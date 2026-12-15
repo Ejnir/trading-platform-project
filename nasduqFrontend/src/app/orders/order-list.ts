@@ -10,7 +10,7 @@ import { OrderNotificationService } from '../order-notification.service';
 import {
   StatusChange,
   isCancellable,
-  statusDetailLabel,
+  statusDetailLabel as formatStatusDetailLabel,
   statusKind,
   statusLabel,
 } from './order-status';
@@ -132,9 +132,9 @@ export class OrderList implements OnDestroy {
   readonly cancelling = new Set<string>();
 
   readonly statusLabel = statusLabel;
-  // Trading Heads are read-only, so a user cancellation was made by the client
-  readonly statusDetailLabel = (status: string): string =>
-    this.isTradingHead && status === 'USER_CANCELLED' ? 'Cancelled by the client' : statusDetailLabel(status);
+  statusDetailLabel(status: string): string {
+    return formatStatusDetailLabel(status, !this.isTradingHead);
+  }
   readonly statusKind = statusKind;
   readonly isCancellable = isCancellable;
 
@@ -250,7 +250,7 @@ export class OrderList implements OnDestroy {
 
   private formatHistory(history: StatusChange[]): string {
     return history
-      .map((change) => `${statusDetailLabel(change.status)}: ${formatDate(change.changedAt, 'medium', this.locale)}`)
+      .map((change) => `${this.statusDetailLabel(change.status)}: ${formatDate(change.changedAt, 'medium', this.locale)}`)
       .join('\n');
   }
 
