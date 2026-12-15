@@ -29,6 +29,11 @@ interface TradingHours {
   markets: string[];
 }
 
+interface MirrorFreshness {
+  lastSuccessfulSync: string | null;
+  rowCounts: Record<string, number>;
+}
+
 // Same palette as the dashboard's portfolio chart: success green, plus the theme's secondary gold.
 const GREEN = '#198754';
 const GOLD = '#dbca72';
@@ -247,6 +252,7 @@ export class Insights implements OnInit {
   reportSymbol = '';
   reportBusy = false;
   reportError = false;
+  freshnessMessage = 'Checking analyst data freshness…';
 
   async generateReport(): Promise<void> {
     if (this.reportBusy) {
@@ -406,9 +412,29 @@ export class Insights implements OnInit {
   }
 
   ngOnInit(): void {
+    this.loadFreshness();
     this.load();
     this.loadBuyers();
     this.loadHours();
+  }
+
+  private loadFreshness(): void {
+    this.http.get<MirrorFreshness>('/insights/freshness', { params: { accountId: this.accountId } }).subscribe({
+      next: (data) => {
+        this.freshnessMessage = data.lastSuccessfulSync
+          ? `Analyst data last refreshed ${new Intl.DateTimeFormat(undefined, {
+              dateStyle: 'medium',
+              timeStyle: 'short',
+              timeZone: 'UTC',
+            }).format(new Date(data.lastSuccessfulSync))} UTC.`
+          : 'The analyst data mirror has not completed its first refresh yet.';
+        this.cdr.markForCheck();
+      },
+      error: () => {
+        this.freshnessMessage = 'Analyst data refresh status is unavailable.';
+        this.cdr.markForCheck();
+      },
+    });
   }
 
   setHoursDays(days: number): void {

@@ -10,9 +10,12 @@ services:
       POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD must be set in .env}
       APP_DB_USER: ${APP_DB_USER:-nasduq_app}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+      ANALYST_SOURCE_SYNC_USER: ${ANALYST_SOURCE_SYNC_USER:-nasduq_analytics_sync}
+      ANALYST_SOURCE_SYNC_PASSWORD: ${ANALYST_SOURCE_SYNC_PASSWORD:?ANALYST_SOURCE_SYNC_PASSWORD must be set in .env}
     volumes:
       - pgdata:/var/lib/postgresql/data
       - ./db/migrations:/migrations:ro
+      - ./db/analytics/source-role.sh:/analytics/source-role.sh:ro
     networks:
       - rmrf-net
     healthcheck:
@@ -31,12 +34,15 @@ services:
       PGPASSWORD: ${POSTGRES_ADMIN_PASSWORD:?POSTGRES_ADMIN_PASSWORD must be set in .env}
       APP_DB_USER: ${APP_DB_USER:-nasduq_app}
       APP_DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+      ANALYST_SOURCE_SYNC_USER: ${ANALYST_SOURCE_SYNC_USER:-nasduq_analytics_sync}
+      ANALYST_SOURCE_SYNC_PASSWORD: ${ANALYST_SOURCE_SYNC_PASSWORD:?ANALYST_SOURCE_SYNC_PASSWORD must be set in .env}
       PGHOST: db
       PGPORT: 5432
       SEED_DATABASE: ${SEED_DATABASE:-false}
     volumes:
       - ./db/migrations:/migrations:ro
       - ./db/seed.sql:/seed.sql:ro
+      - ./db/analytics/source-role.sh:/analytics/source-role.sh:ro
     command: >-
       sh -c 'for f in /migrations/*.sql; do
         psql --set=ON_ERROR_STOP=1 --username "$${POSTGRES_USER}" --dbname "$${POSTGRES_DB}" -f "$$f" || exit $$?;
@@ -44,11 +50,52 @@ services:
       if [ "$${SEED_DATABASE}" = "true" ]; then
         psql --set=ON_ERROR_STOP=1 --username "$${POSTGRES_USER}" --dbname "$${POSTGRES_DB}" -f /seed.sql || exit $$?;
       fi &&
-      sh /docker-entrypoint-initdb.d/20-init-app-role.sh'
+      sh /docker-entrypoint-initdb.d/20-init-app-role.sh &&
+      sh /analytics/source-role.sh'
     networks:
       - rmrf-net
     depends_on:
       db:
+        condition: service_healthy
+    restart: "no"
+  analyst-db:
+    image: postgres:16-alpine
+    container_name: rmrf-analyst-db
+    environment:
+      POSTGRES_DB: ${ANALYST_DB_NAME:-nasduq_analytics}
+      POSTGRES_USER: ${ANALYST_DB_ADMIN_USER:-analyst_admin}
+      POSTGRES_PASSWORD: ${ANALYST_DB_ADMIN_PASSWORD:?ANALYST_DB_ADMIN_PASSWORD must be set in .env}
+    volumes:
+      - analystdata:/var/lib/postgresql/data
+    networks:
+      - rmrf-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+  analyst-db-setup:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${ANALYST_DB_NAME:-nasduq_analytics}
+      POSTGRES_USER: ${ANALYST_DB_ADMIN_USER:-analyst_admin}
+      PGPASSWORD: ${ANALYST_DB_ADMIN_PASSWORD:?ANALYST_DB_ADMIN_PASSWORD must be set in .env}
+      ANALYST_MIRROR_WRITER_USER: ${ANALYST_MIRROR_WRITER_USER:-nasduq_mirror_writer}
+      ANALYST_MIRROR_WRITER_PASSWORD: ${ANALYST_MIRROR_WRITER_PASSWORD:?ANALYST_MIRROR_WRITER_PASSWORD must be set in .env}
+      ANALYST_READ_USER: ${ANALYST_READ_USER:-nasduq_insights}
+      ANALYST_READ_PASSWORD: ${ANALYST_READ_PASSWORD:?ANALYST_READ_PASSWORD must be set in .env}
+      PGHOST: analyst-db
+      PGPORT: 5432
+    volumes:
+      - ./db/analytics/migrations:/migrations:ro
+      - ./db/analytics/setup.sh:/setup/setup.sh:ro
+      - ./db/analytics/setup-roles.sh:/setup/setup-roles.sh:ro
+    command: ["sh", "/setup/setup.sh"]
+    networks:
+      - rmrf-net
+    depends_on:
+      analyst-db:
         condition: service_healthy
     restart: "no"
   valkey:
@@ -154,21 +201,50 @@ services:
       context: ./nasduqInsightsService
     container_name: rmrf-insights
     environment:
-      DB_HOST: db
-      DB_PORT: 5432
-      DB_NAME: ${POSTGRES_DB:-nasduqdb}
-      DB_USER: ${APP_DB_USER:-nasduq_app}
-      DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+      ANALYTICS_DB_HOST: analyst-db
+      ANALYTICS_DB_PORT: 5432
+      ANALYTICS_DB_NAME: ${ANALYST_DB_NAME:-nasduq_analytics}
+      ANALYTICS_DB_USER: ${ANALYST_READ_USER:-nasduq_insights}
+      ANALYTICS_DB_PASSWORD: ${ANALYST_READ_PASSWORD:?ANALYST_READ_PASSWORD must be set in .env}
     networks:
       - rmrf-net
     depends_on:
-      db:
+      analyst-sync:
         condition: service_healthy
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 10s
       timeout: 3s
       retries: 3
+    restart: unless-stopped
+  analyst-sync:
+    build:
+      context: ./nasduqAnalyticsSync
+    container_name: rmrf-analyst-sync
+    environment:
+      SOURCE_DB_HOST: db
+      SOURCE_DB_PORT: 5432
+      SOURCE_DB_NAME: ${POSTGRES_DB:-nasduqdb}
+      SOURCE_DB_USER: ${ANALYST_SOURCE_SYNC_USER:-nasduq_analytics_sync}
+      SOURCE_DB_PASSWORD: ${ANALYST_SOURCE_SYNC_PASSWORD:?ANALYST_SOURCE_SYNC_PASSWORD must be set in .env}
+      MIRROR_DB_HOST: analyst-db
+      MIRROR_DB_PORT: 5432
+      MIRROR_DB_NAME: ${ANALYST_DB_NAME:-nasduq_analytics}
+      MIRROR_DB_USER: ${ANALYST_MIRROR_WRITER_USER:-nasduq_mirror_writer}
+      MIRROR_DB_PASSWORD: ${ANALYST_MIRROR_WRITER_PASSWORD:?ANALYST_MIRROR_WRITER_PASSWORD must be set in .env}
+    networks:
+      - rmrf-net
+    depends_on:
+      db-setup:
+        condition: service_completed_successfully
+      analyst-db-setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "sync.py", "--healthcheck"]
+      interval: 60s
+      timeout: 10s
+      retries: 2
+      start_period: 5m
     restart: unless-stopped
   rmrf-trader-app:
     build:
@@ -229,6 +305,7 @@ networks:
 
 volumes:
   pgdata:
+  analystdata:
   auth-node-modules:
   valkey-data:
     driver: local

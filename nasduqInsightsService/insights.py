@@ -6,13 +6,17 @@ import uuid
 import matplotlib.pyplot as plt
 import pandas as pd
 from fastapi import FastAPI, HTTPException, Query, Response
-from sqlalchemy import create_engine, text
+from sqlalchemy import URL, create_engine, text
 
 app = FastAPI(title="nasduq-insights")
 
-DB_URL = (
-    f"postgresql+psycopg://{os.getenv('DB_USER', 'postgres')}:{os.getenv('DB_PASSWORD', '')}"
-    f"@{os.getenv('DB_HOST', 'db')}:{os.getenv('DB_PORT', '5432')}/{os.getenv('DB_NAME', 'nasduqdb')}"
+DB_URL = URL.create(
+    drivername="postgresql+psycopg",
+    username=os.getenv("ANALYTICS_DB_USER", "postgres"),
+    password=os.getenv("ANALYTICS_DB_PASSWORD", ""),
+    host=os.getenv("ANALYTICS_DB_HOST", "analyst-db"),
+    port=int(os.getenv("ANALYTICS_DB_PORT", "5432")),
+    database=os.getenv("ANALYTICS_DB_NAME", "nasduq_analytics"),
 )
 engine = create_engine(DB_URL, pool_pre_ping=True)
 SUPPORTED_CURRENCIES = ("USD", "GBP", "INR")
@@ -78,6 +82,24 @@ def load_trade_times(days: int, account_ids: list[str]) -> pd.DataFrame:
 @app.get("/health")
 def health():
     return {"status": "ok"}
+
+
+def load_sync_metadata() -> dict:
+    with engine.connect() as connection:
+        row = connection.execute(
+            text("SELECT last_successful_sync, row_counts FROM analyst_sync_status WHERE sync_id = 1")
+        ).mappings().first()
+    if row is None:
+        return {"lastSuccessfulSync": None, "rowCounts": {}}
+    return {
+        "lastSuccessfulSync": row["last_successful_sync"].isoformat(),
+        "rowCounts": row["row_counts"],
+    }
+
+
+@app.get("/insights/freshness")
+def freshness():
+    return load_sync_metadata()
 
 
 @app.get("/insights/daily-volume")
