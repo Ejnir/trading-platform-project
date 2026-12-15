@@ -132,7 +132,9 @@ export class OrderList implements OnDestroy {
   readonly cancelling = new Set<string>();
 
   readonly statusLabel = statusLabel;
-  readonly statusDetailLabel = statusDetailLabel;
+  // Trading Heads are read-only, so a user cancellation was made by the client
+  readonly statusDetailLabel = (status: string): string =>
+    this.isTradingHead && status === 'USER_CANCELLED' ? 'Cancelled by the client' : statusDetailLabel(status);
   readonly statusKind = statusKind;
   readonly isCancellable = isCancellable;
 
