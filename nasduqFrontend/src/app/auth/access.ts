@@ -22,8 +22,8 @@ const LANDING: Partial<Record<Role, string>> = {
   ADMIN: '/users',
 };
 
-// Admins can only use these pages (plus signing out); everything else sends them to their landing page.
-export const ADMIN_PATHS = ['/users', '/settings'] as const;
+// Admins can only use these pages (plus the generic not-found page and signing out).
+export const ADMIN_PATHS = ['/users', '/settings', '/not-found'] as const;
 
 // Roles that own regular accounts and so can manage them and edit their profile.
 export const NON_ADMIN_ROLES = ['INVESTOR', 'ANALYST', 'TRADING_HEAD'] as const;

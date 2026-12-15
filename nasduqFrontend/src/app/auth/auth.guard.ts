@@ -12,7 +12,7 @@ export const authGuard: CanActivateFn = () => {
 
 export const guestGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
-  return auth.isLoggedIn() ? inject(Router).createUrlTree(['/dashboard']) : true;
+  return auth.isLoggedIn() ? inject(Router).createUrlTree([auth.landingPath()]) : true;
 };
 
 // Users must have an account before using the app; otherwise they're asked to create one.
@@ -28,12 +28,12 @@ export const hasAccountGuard: CanActivateFn = () => {
   );
 };
 
-// Restricts a page to the selected account's role; other roles are sent to their own landing page.
+// Restricts a page to the selected account's role.
 export const roleGuard =
   (allowed: readonly string[]): CanActivateFn =>
   () => {
     const auth = inject(AuthService);
-    return canAccess(auth.selectedRole(), allowed) ? true : inject(Router).createUrlTree([auth.landingPath()]);
+    return canAccess(auth.selectedRole(), allowed) ? true : inject(Router).createUrlTree(['/not-found']);
   };
 
 // Admins may only open the pages in ADMIN_PATHS.
@@ -43,13 +43,13 @@ export const adminRestrictGuard: CanActivateChildFn = (_route, state) => {
     return true;
   }
   const path = state.url.split(/[?#]/)[0];
-  return ADMIN_PATHS.some((allowed) => path === allowed) ? true : inject(Router).createUrlTree([auth.landingPath()]);
+  return ADMIN_PATHS.some((allowed) => path === allowed) ? true : inject(Router).createUrlTree(['/not-found']);
 };
 
 // Admins can't create accounts, so they never see the create-account page.
 export const nonAdminGuard: CanActivateFn = () => {
   const auth = inject(AuthService);
-  return auth.selectedRole() === 'ADMIN' ? inject(Router).createUrlTree([auth.landingPath()]) : true;
+  return auth.selectedRole() === 'ADMIN' ? inject(Router).createUrlTree(['/not-found']) : true;
 };
 
 export const investorGuard = roleGuard(PAGE_ROLES.holdings);

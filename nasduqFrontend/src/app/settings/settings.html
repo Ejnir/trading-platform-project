@@ -30,54 +30,56 @@
 			<div class="alert alert-success mb-4" role="status">{{ successMessage }}</div>
 		}
 
-		<section class="profile-card" aria-labelledby="settings-title">
-			<h3 id="settings-title" class="h5 mb-4">Defaults</h3>
-
-			@if (loading) {
-				<div class="text-center py-4"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…</div>
-			} @else {
-				<form (ngSubmit)="requestSave()" novalidate>
-					<ul class="field-list">
-						<li class="field-row">
-							<label for="currency" class="field-label">Default currency</label>
-							<select id="currency" class="form-select" name="currency" [(ngModel)]="draft.defaultCurrency" [disabled]="confirming || saving">
-								@for (currency of currencies; track currency) {
-									<option [value]="currency">{{ currency }}</option>
-								}
-							</select>
-						</li>
-						<li class="field-row">
-							<label for="market" class="field-label">Default market</label>
-							<select id="market" class="form-select" name="market" [(ngModel)]="draft.defaultMarketId" [disabled]="confirming || saving">
-								<option value="">No default</option>
-								@for (market of markets; track market.marketId) {
-									<option [value]="market.marketId">{{ market.marketSymbol }}</option>
-								}
-							</select>
-							<span class="field-help">Pre-selected when you place an order.</span>
-						</li>
-					</ul>
-
-					@if (confirming) {
-						<div class="confirm-panel" role="alertdialog" aria-labelledby="confirm-title">
-							<p id="confirm-title" class="mb-3"><strong>Save these settings?</strong> Currency: {{ draft.defaultCurrency }}, market: {{ marketName }}.</p>
-							<div class="d-flex gap-2">
-								<button type="button" class="btn btn-primary" (click)="confirmSave()" [disabled]="saving">
-									@if (saving) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
-									Confirm
-								</button>
-								<button type="button" class="btn btn-outline-secondary" (click)="cancelConfirm()" [disabled]="saving">Cancel</button>
+		@if (showTradingDefaults) {
+			<section class="profile-card" aria-labelledby="settings-title">
+				<h3 id="settings-title" class="h5 mb-4">Defaults</h3>
+				@if (loading) {
+					<div class="text-center py-4"><span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>Loading…</div>
+				} @else {
+					<form (ngSubmit)="requestSave()" novalidate>
+						<ul class="field-list">
+							<li class="field-row">
+								<label for="currency" class="field-label">Default currency</label>
+								<select id="currency" class="form-select" name="currency" [(ngModel)]="draft.defaultCurrency" [disabled]="confirming || saving">
+									@for (currency of currencies; track currency) {
+										<option [value]="currency">{{ currency }}</option>
+									}
+								</select>
+							</li>
+							@if (showDefaultMarket) {
+								<li class="field-row">
+									<label for="market" class="field-label">Default market</label>
+									<select id="market" class="form-select" name="market" [(ngModel)]="draft.defaultMarketId" [disabled]="confirming || saving">
+										<option value="">No default</option>
+										@for (market of markets; track market.marketId) {
+											<option [value]="market.marketId">{{ market.marketSymbol }}</option>
+										}
+									</select>
+									<span class="field-help">Pre-selected when you place an order.</span>
+								</li>
+							}
+						</ul>
+						@if (confirming) {
+							<div class="confirm-panel" role="alertdialog" aria-labelledby="confirm-title">
+								<p id="confirm-title" class="mb-3"><strong>Save these settings?</strong> Currency: {{ draft.defaultCurrency }}@if (showDefaultMarket) {, market: {{ marketName }}}.</p>
+								<div class="d-flex gap-2">
+									<button type="button" class="btn btn-primary" (click)="confirmSave()" [disabled]="saving">
+										@if (saving) { <span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span> }
+										Confirm
+									</button>
+									<button type="button" class="btn btn-outline-secondary" (click)="cancelConfirm()" [disabled]="saving">Cancel</button>
+								</div>
 							</div>
-						</div>
-					} @else {
-						<div class="d-flex gap-2 mt-4">
-							<button type="submit" class="btn btn-primary" [disabled]="!dirty">Save changes</button>
-							<button type="button" class="btn btn-outline-secondary" (click)="discard()" [disabled]="!dirty">Discard</button>
-						</div>
-					}
-				</form>
-			}
-		</section>
+						} @else {
+							<div class="d-flex gap-2 mt-4">
+								<button type="submit" class="btn btn-primary" [disabled]="!dirty">Save changes</button>
+								<button type="button" class="btn btn-outline-secondary" (click)="discard()" [disabled]="!dirty">Discard</button>
+							</div>
+						}
+					</form>
+				}
+			</section>
+		}
 
 		<section class="profile-card mt-4" aria-labelledby="sound-title">
 			<h3 id="sound-title" class="h5 mb-4">Misc.</h3>

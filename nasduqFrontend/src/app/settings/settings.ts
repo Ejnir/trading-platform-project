@@ -4,6 +4,7 @@ import { FormsModule } from '@angular/forms';
 import { NgIcon, provideIcons } from '@ng-icons/core';
 import { bootstrapVolumeDown, bootstrapVolumeMute, bootstrapVolumeUp } from '@ng-icons/bootstrap-icons';
 import { AuthService, UserSettings } from '../auth/auth.service';
+import { NON_ADMIN_ROLES } from '../auth/access';
 import { ThemePreferenceService } from '../theme-preference.service';
 import { VolumePreferenceService } from '../volume-preference.service';
 import { JumpscareService } from '../jumpscare.service';
@@ -50,20 +51,30 @@ export class Settings implements OnInit {
     );
   }
 
+  get showTradingDefaults(): boolean {
+    return NON_ADMIN_ROLES.some((role) => role === this.auth.selectedRole());
+  }
+
+  get showDefaultMarket(): boolean {
+    return this.auth.selectedRole() === 'INVESTOR';
+  }
+
   get marketName(): string {
     return this.markets.find((m) => m.marketId === this.draft.defaultMarketId)?.marketSymbol ?? 'None';
   }
 
   ngOnInit(): void {
-    this.http.get<MarketOption[]>('/markets').subscribe({
-      next: (markets) => {
-        this.markets = markets;
-        this.cdr.markForCheck();
-      },
-      error: () => {
-        // Market choice is simply unavailable; currency can still be edited.
-      },
-    });
+    if (this.showDefaultMarket) {
+      this.http.get<MarketOption[]>('/markets').subscribe({
+        next: (markets) => {
+          this.markets = markets;
+          this.cdr.markForCheck();
+        },
+        error: () => {
+          // Market choice is simply unavailable; currency can still be edited.
+        },
+      });
+    }
     this.auth.getSettings().subscribe({
       next: (settings) => {
         this.saved = settings;
