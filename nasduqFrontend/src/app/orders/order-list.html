@@ -198,7 +198,7 @@
 											<td>{{ event.instrumentSymbol }}</td>
 											<td>{{ event.side }}</td>
 											<td class="text-end">{{ event.quantity }}</td>
-											<td class="text-end">{{ eventUnitPrice(event) ?? '—' }} {{ event.currency }}<span class="d-block text-body-secondary">{{ event.amount > 0 ? event.amount + ' ' + (event.currency ?? '') : '—' }}</span></td>
+											<td class="text-end">{{ eventUnitPrice(event) !== null ? (eventUnitPrice(event) | number: '1.2-2') : '—' }} {{ event.currency }}<span class="d-block text-body-secondary">{{ event.amount > 0 ? (event.amount | number: '1.2-2') + ' ' + (event.currency ?? '') : '—' }}</span></td>
 </tr>
 <tr><td colspan="100" class="pt-0 border-top-0"><details><summary>Inspect ({{ eventLifecycle(event).length }})</summary><div class="d-flex flex-column gap-1 mt-2 ps-3">@for (change of eventLifecycle(event); track $index) {<div>{{ statusDetailLabel(change.status) }} on <time [attr.datetime]="change.changedAt">{{ change.changedAt | date: 'medium' }}</time></div>}</div></details></td></tr>
 									}
@@ -245,7 +245,7 @@
 										<td role="cell" data-label="Instrument">{{ event.instrumentSymbol }}</td>
 										<td role="cell" data-label="Side">{{ event.side }}</td>
 										<td role="cell" data-label="Quantity" class="text-end">{{ event.quantity }}</td>
-										<td role="cell" data-label="Price" class="text-end"><span [attr.title]="event.amount">{{ event.amount > 0 ? (event.amount | number: '1.2-4') : '—' }}</span></td>
+										<td role="cell" data-label="Price" class="text-end"><span [attr.title]="event.amount">{{ event.amount > 0 ? (event.amount | number: '1.2-2') : '—' }}</span></td>
 										@if (isTradingHead) {
 											<td role="cell" data-label="Account" class="text-end">{{ event.accountName ?? '—' }}</td>
 										} @else {
