@@ -224,3 +224,13 @@ class TestTradingHours:
 
 def test_health():
     assert client.get("/health").json() == {"status": "ok"}
+
+
+def test_freshness_returns_mirror_sync_metadata(monkeypatch):
+    metadata = {"lastSuccessfulSync": "2026-12-14T12:00:00+00:00", "rowCounts": {"order_events": 10}}
+    monkeypatch.setattr(insights, "load_sync_metadata", lambda: metadata)
+
+    response = client.get("/insights/freshness")
+
+    assert response.status_code == 200
+    assert response.json() == metadata

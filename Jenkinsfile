@@ -62,6 +62,20 @@ pipeline {
                         always { junit allowEmptyResults: true, testResults: 'nasduqInsightsService/test-results/junit.xml' }
                     }
                 }
+                stage('Analytics Sync') {
+                    agent { docker { image 'python:3.12-slim' } }
+                    steps {
+                        unstash 'src'
+                        dir('nasduqAnalyticsSync') {
+                            sh 'python -m venv .venv'
+                            sh '.venv/bin/pip install --no-cache-dir -r requirements-dev.txt'
+                            sh 'mkdir -p test-results && .venv/bin/python -m pytest -p no:cacheprovider --junitxml=test-results/junit.xml'
+                        }
+                    }
+                    post {
+                        always { junit allowEmptyResults: true, testResults: 'nasduqAnalyticsSync/test-results/junit.xml' }
+                    }
+                }
                 stage('Auth') {
                     agent { docker { image 'node:22' } }
                     environment {

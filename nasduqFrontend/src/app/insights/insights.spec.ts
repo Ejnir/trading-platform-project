@@ -106,6 +106,11 @@ describe('Insights', () => {
         markets: [],
       });
     }
+    http.expectOne((r) => r.url === '/insights/freshness' && r.params.get('accountId') === 'analyst-1').flush({
+      lastSuccessfulSync: '2026-12-14T12:00:00+00:00',
+      rowCounts: { order_events: 10 },
+    });
+    expect(component.freshnessMessage).toContain('Analyst data last refreshed');
   });
 });
 
