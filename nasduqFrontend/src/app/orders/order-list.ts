@@ -1,6 +1,6 @@
-import { DatePipe, DecimalPipe, formatDate } from '@angular/common';
+import { DatePipe, DecimalPipe, formatNumber } from '@angular/common';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
-import { ChangeDetectorRef, Component, LOCALE_ID, OnDestroy, effect, inject } from '@angular/core';
+import { ChangeDetectorRef, Component, ElementRef, LOCALE_ID, OnDestroy, ViewChild, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { forkJoin, TimeoutError, timeout } from 'rxjs';
 import { BACKGROUND_REQUEST } from '../auth/auth.interceptor';
@@ -59,6 +59,8 @@ interface ClientActivityPoint {
   templateUrl: './order-list.html',
 })
 export class OrderList implements OnDestroy {
+  @ViewChild('lifecycleDialog') private lifecycleDialog?: ElementRef<HTMLDialogElement>;
+
   private readonly http = inject(HttpClient);
   private readonly cdr = inject(ChangeDetectorRef);
   private readonly auth = inject(AuthService);
@@ -130,6 +132,8 @@ export class OrderList implements OnDestroy {
   cancelMessage = '';
   cancelError = '';
   readonly cancelling = new Set<string>();
+  lifecycleTitle = '';
+  lifecycleChanges: StatusChange[] = [];
 
   readonly statusLabel = statusLabel;
   statusDetailLabel(status: string): string {
@@ -166,25 +170,6 @@ export class OrderList implements OnDestroy {
     return order.statusHistory?.find((change) => change.status === 'SUBMITTED')?.changedAt ?? order.tradeDate;
   }
 
-  // Hover text listing every status the order has been through, with timestamps.
-  orderTooltip(order: OrderRow): string {
-    const history = order.statusHistory?.length
-      ? order.statusHistory
-      : [{ status: order.status, changedAt: order.tradeDate }];
-    return this.formatHistory(history);
-  }
-
-  eventTooltip(event: OrderEventRow): string {
-    if (event.statusHistory?.length) {
-      return this.formatHistory(event.statusHistory);
-    }
-    // Events recorded before status history existed only know their trade and final dates.
-    return this.formatHistory([
-      { status: 'SUBMITTED', changedAt: event.tradeDate },
-      { status: event.status, changedAt: event.settlementDate ?? event.tradeDate },
-    ]);
-  }
-
   orderLifecycle(order: OrderRow): StatusChange[] {
     return order.statusHistory?.length
       ? order.statusHistory
@@ -200,8 +185,71 @@ export class OrderList implements OnDestroy {
         ];
   }
 
+  showOrderLifecycle(order: OrderRow): void {
+    this.lifecycleTitle = `Order ${order.orderId} status history`;
+    this.lifecycleChanges = this.orderLifecycle(order);
+    this.lifecycleDialog?.nativeElement.showModal();
+  }
+
+  showEventLifecycle(event: OrderEventRow): void {
+    this.lifecycleTitle = `Order event ${event.eventId} status history`;
+    this.lifecycleChanges = this.eventLifecycle(event);
+    this.lifecycleDialog?.nativeElement.showModal();
+  }
+
+  clearLifecycle(): void {
+    this.lifecycleChanges = [];
+  }
+
+  closeLifecycleOnBackdrop(event: MouseEvent): void {
+    if (event.target === event.currentTarget) {
+      this.lifecycleDialog?.nativeElement.close();
+    }
+  }
+
+  isTerminalStatus(status: string): boolean {
+    return status === 'FILLED' || status === 'REJECTED' || status === 'USER_CANCELLED' || status === 'SYSTEM_CANCELLED';
+  }
+
   eventUnitPrice(event: OrderEventRow): number | null {
     return event.amount > 0 && event.quantity > 0 ? event.amount / event.quantity : null;
+  }
+
+  orderTotalPrice(order: OrderRow): number | null {
+    return order.price === null ? null : order.price * order.quantity;
+  }
+
+  orderPriceTooltip(order: OrderRow): string {
+    const total = this.orderTotalPrice(order);
+    const unitPrice = order.price === null ? 'unavailable' : this.formatPrice(order.price);
+    const totalPrice = total === null ? 'unavailable' : this.formatPrice(total);
+    return `Unit price: ${unitPrice}; Quantity: ${order.quantity}; Estimated Total: ${totalPrice}`;
+  }
+
+  eventPriceTooltip(event: OrderEventRow): string {
+    const unitPrice = this.eventUnitPrice(event);
+    const currency = event.currency ? ` ${event.currency}` : '';
+    const formattedUnitPrice = unitPrice === null ? 'unavailable' : `${this.formatPrice(unitPrice)}${currency}`;
+    if (this.isCancelledEvent(event)) {
+      const estimatedTotal = event.amount > 0 ? `; Estimated Total: ${this.formatPrice(event.amount)}${currency}` : '';
+      return `Unit price: ${formattedUnitPrice}; Quantity: ${event.quantity}${estimatedTotal}`;
+    }
+    if (this.isUnfilledEvent(event)) {
+      return `Unit price: ${formattedUnitPrice}; Quantity: ${event.quantity}`;
+    }
+    return `Unit price: ${formattedUnitPrice}; Quantity: ${event.quantity}; Recorded Total: ${this.formatPrice(event.amount)}${currency}`;
+  }
+
+  isCancelledEvent(event: OrderEventRow): boolean {
+    return event.status === 'USER_CANCELLED' || event.status === 'SYSTEM_CANCELLED';
+  }
+
+  isUnfilledEvent(event: OrderEventRow): boolean {
+    return event.status !== 'FILLED' && event.status !== 'PARTIALLY_FILLED';
+  }
+
+  eventShowsTotal(event: OrderEventRow): boolean {
+    return !this.isUnfilledEvent(event) || this.isCancelledEvent(event);
   }
 
   activityBarHeight(activeClients: number): number {
@@ -248,10 +296,8 @@ export class OrderList implements OnDestroy {
       });
   }
 
-  private formatHistory(history: StatusChange[]): string {
-    return history
-      .map((change) => `${this.statusDetailLabel(change.status)}: ${formatDate(change.changedAt, 'medium', this.locale)}`)
-      .join('\n');
+  private formatPrice(value: number): string {
+    return formatNumber(value, this.locale, '1.2-4');
   }
 
   private refreshStatuses(): void {

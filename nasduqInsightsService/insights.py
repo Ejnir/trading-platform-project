@@ -128,7 +128,9 @@ def daily_volume(days: int = Query(30, ge=1, le=365), accountIds: str = Query(""
     for currency, currency_df in df.groupby("currency"):
         if currency not in amounts_by_currency:
             continue
-        amounts = currency_df.groupby("day")["amount"].sum().reindex(labels, fill_value=0)
+        # Non-filled events may carry an estimated amount for display, not a realized cash/trade amount.
+        realized = currency_df[currency_df["status"].isin(["FILLED", "PARTIALLY_FILLED"])]
+        amounts = realized.groupby("day")["amount"].sum().reindex(labels, fill_value=0)
         amounts_by_currency[currency] = amounts.round(2).tolist()
     return {
         "labels": [d.date().isoformat() for d in labels],

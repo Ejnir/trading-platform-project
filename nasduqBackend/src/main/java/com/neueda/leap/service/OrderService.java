@@ -333,8 +333,12 @@ public class OrderService {
     }
 
     private OrderEvent cancelOrder(Order order, OrderStatus status) {
-        // Nothing was traded, so there is no amount to report
-        OrderEvent event = new OrderEvent(order.getTradeDate(), status, order.getSide(), order.getQuantity(), BigDecimal.ZERO, order.getInstrument(), order.getAccount());
+        // Preserve the per-unit reference quote in the existing total amount field for cancellation history.
+        BigDecimal unitPrice = getUnitPrice(order.getInstrument());
+        BigDecimal estimatedTotal = unitPrice == null
+            ? BigDecimal.ZERO
+            : unitPrice.multiply(BigDecimal.valueOf(order.getQuantity()));
+        OrderEvent event = new OrderEvent(order.getTradeDate(), status, order.getSide(), order.getQuantity(), estimatedTotal, order.getInstrument(), order.getAccount());
         event.setOrderId(order.getOrderId());
         OrderEvent saved = orderEventRepo.save(event);
         historyService.recordOrderStatus(order.getOrderId(), status);

@@ -154,6 +154,19 @@ class TestDailyVolume:
         assert series_by_label(body, "orderCount")[label(1)] == 0
         assert body["symbols"] == ["AAPL", "HSBA"]
 
+    def test_non_filled_event_amounts_are_not_counted_as_trading_volume(self, monkeypatch):
+        df = orders(
+            (days_ago(1, 9), "FILLED", "BUY", 1, 100.0, "AAPL", "USD"),
+            (days_ago(1, 10), "USER_CANCELLED", "BUY", 2, 200.0, "AAPL", "USD"),
+            (days_ago(1, 11), "REJECTED", "BUY", 3, 300.0, "AAPL", "USD"),
+        )
+        monkeypatch.setattr(insights, "load_order_events", lambda days, ids: df)
+
+        body = client.get("/insights/daily-volume", params={"days": 5}).json()
+
+        assert series_by_label(body, "orderCount")[label(1)] == 3
+        assert sum(body["amountsByCurrency"]["USD"]) == 100.0
+
     def test_symbol_filter(self, monkeypatch):
         df = orders(
             (days_ago(1), "FILLED", "BUY", 1, 100.0, "AAPL", "USD"),

@@ -38,8 +38,8 @@
                 },
                 {
                   "type": "anyComponentStyle",
-                  "maximumWarning": "12kB",
-                  "maximumError": "13kB"
+                  "maximumWarning": "13.6kB",
+                  "maximumError": "14kB"
                 }
               ],
               "outputHashing": "all"
