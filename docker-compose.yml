@@ -155,6 +155,8 @@ services:
       DB_USER: ${APP_DB_USER:-nasduq_app}
       DB_PASSWORD: ${APP_DB_PASSWORD:-}
       JWT_SECRET: ${JWT_SECRET:-}
+    ports:
+      - "3000:3000"
     volumes:
       - ./nasduqAuth:/app
       - auth-node-modules:/app/node_modules
