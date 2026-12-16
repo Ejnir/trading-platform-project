@@ -30,7 +30,7 @@
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
         <java.version>21</java.version>
     </properties>
-    <dependencyManagement>
+    <!-- <dependencyManagement>
         <dependencies>
             <dependency>
                 <groupId>io.awspring.cloud</groupId>
@@ -40,7 +40,7 @@
                 <scope>import</scope>
             </dependency>
         </dependencies>
-    </dependencyManagement>
+    </dependencyManagement> -->
     <dependencies>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -106,10 +106,10 @@
             <artifactId>valkey-glide</artifactId>
             <version>2.5.3</version>
         </dependency>
-        <dependency>
+        <!-- <dependency>
             <groupId>io.awspring.cloud</groupId>
             <artifactId>spring-cloud-aws-starter-secrets-manager</artifactId>
-        </dependency>
+        </dependency> -->
     </dependencies>
 
     <build>
