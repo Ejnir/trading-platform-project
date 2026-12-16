@@ -35,7 +35,7 @@ describe('authInterceptor', () => {
     httpTesting.expectOne('/data');
   });
 
-  it('refreshes for background polling without counting it as activity', () => {
+  it('counts background polling refreshes as activity', () => {
     http.get('/data', { context: new HttpContext().set(BACKGROUND_REQUEST, true) }).subscribe();
 
     const refresh = httpTesting.expectOne('/auth/refresh');
@@ -43,7 +43,7 @@ describe('authInterceptor', () => {
     refresh.flush({ accessToken: 'n', expiresIn: 30, username: 'u' });
     httpTesting.expectOne('/data');
     const session = JSON.parse(sessionStorage.getItem('nasduq.session')!);
-    expect(session.activityAt).toBeLessThan(Date.now() - 20000);
+    expect(Date.now() - session.activityAt).toBeLessThan(2000);
   });
 
   it('counts a normal refresh as activity', () => {

@@ -36,7 +36,7 @@ interface StoredSession {
   token: string;
   username: string;
   expiresAt: number;
-  // Last user activity; background refreshes keep it so polling can't extend the session.
+  // Last activity; background refreshes extend this while the app is open.
   activityAt?: number;
   selectedAccountId?: string;
 }
@@ -98,7 +98,7 @@ export class AuthService {
     );
   }
 
-  // Rotates the short-lived token; concurrent callers share one request. A background refresh keeps the token alive without counting as activity.
+  // Rotates the short-lived token; background refreshes keep an open app session alive.
   refreshToken(background = false): Observable<LoginResponse> {
     if (this.refreshing && (!background || !this.refreshingBackground)) {
       return this.refreshing;
@@ -114,7 +114,7 @@ export class AuthService {
           ...session,
           token: res.accessToken,
           expiresAt: Date.now() + res.expiresIn * 1000,
-          activityAt: background ? this.activityOf(session) : Date.now(),
+          activityAt: Date.now(),
         };
         sessionStorage.setItem(SESSION_KEY, JSON.stringify(next));
       }),

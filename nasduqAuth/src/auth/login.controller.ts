@@ -25,8 +25,8 @@ export class LoginController {
   @Post('refresh')
   @HttpCode(HttpStatus.OK)
   @UseGuards(JwtRefreshGuard)
-  refresh(@Req() request: AuthenticatedRequest, @Body('background') background?: unknown) {
-    return this.loginService.refresh(request.username!, background === true ? request.activityAt : undefined);
+  refresh(@Req() request: AuthenticatedRequest) {
+    return this.loginService.refresh(request.username!);
   }
 
   @Get('me')

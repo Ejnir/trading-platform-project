@@ -55,14 +55,14 @@ export class LoginService {
     return this.issueToken(username);
   }
 
-  // Pass the token's activity time to refresh without counting as user activity.
-  async refresh(username: string, activityAt?: number): Promise<TokenResponse> {
+  // Any successful refresh, including background polling, keeps the session active.
+  async refresh(username: string): Promise<TokenResponse> {
     try {
       await this.userIdFor(username);
     } catch (err) {
       throw this.translateError(err);
     }
-    return this.issueToken(username, activityAt);
+    return this.issueToken(username);
   }
 
   async getProfile(username: string) {

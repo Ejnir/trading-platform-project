@@ -34,7 +34,7 @@ export class JwtAuthGuard implements CanActivate {
       if (typeof payload.sub !== 'string') {
         throw new UnauthorizedException('Invalid access token.');
       }
-      // `act` is the last user activity; background refreshes keep it so polling can't extend the session.
+      // `act` is advanced on each refresh, including background polling.
       activityAt = typeof payload.act === 'number' ? payload.act : payload.iat;
       if (this.allowExpired && (typeof activityAt !== 'number' || activityAt + IDLE_TIMEOUT_SECONDS < Date.now() / 1000)) {
         throw new UnauthorizedException('Session expired.');
