@@ -475,14 +475,10 @@ export class LoginService {
       throw new UnauthorizedException('Invalid or expired access token.');
     }
     return {
-      accessToken: sign(
-        { sub: username, ver: Number(user.sessionVersion), act: activityAt, jti: randomUUID() },
-        getJwtSecret(),
-        {
-          algorithm: 'HS256',
-          expiresIn: TOKEN_TTL_SECONDS,
-        },
-      ),
+      accessToken: sign({ sub: username, ver: Number(user.sessionVersion), act: activityAt }, getJwtSecret(), {
+        algorithm: 'HS256',
+        expiresIn: TOKEN_TTL_SECONDS,
+      }),
       tokenType: 'Bearer',
       expiresIn: TOKEN_TTL_SECONDS,
       username,
