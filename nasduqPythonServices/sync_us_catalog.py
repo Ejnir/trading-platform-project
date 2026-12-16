@@ -12,6 +12,7 @@ import urllib.request
 import uuid
 from dataclasses import dataclass
 from typing import Any
+from aws_secrets import load_secrets_from_aws
 
 SYMBOLS_PATH = "/v1/symbols"
 PAGE_SIZE = 200
@@ -195,6 +196,7 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="fetch and validate listings without changing the database")
     args = parser.parse_args()
 
+    load_secrets_from_aws("CATALOG_SYNC_SECRETS_MANAGER_SECRET_NAME")
     api_url = os.environ.get("API_URL", "").strip()
     api_key = os.environ.get("API_KEY", "").strip()
     if not api_url or not api_key:

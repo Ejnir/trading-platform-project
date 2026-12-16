@@ -6,6 +6,7 @@ import time
 from datetime import datetime, timedelta, timezone
 
 import psycopg
+from aws_secrets import load_secrets_from_aws
 
 logging.basicConfig(level=os.getenv("LOG_LEVEL", "INFO"))
 logger = logging.getLogger("analyst-mirror-sync")
@@ -114,6 +115,7 @@ def healthcheck() -> int:
 
 
 def main() -> None:
+    load_secrets_from_aws("ANALYST_SYNC_SECRETS_MANAGER_SECRET_NAME")
     parser = argparse.ArgumentParser()
     parser.add_argument("--once", action="store_true", help="Run a single refresh and exit")
     parser.add_argument("--healthcheck", action="store_true", help="Return success when the mirror is fresh")

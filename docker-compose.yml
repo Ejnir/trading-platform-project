@@ -147,12 +147,14 @@ services:
     command: sh -c "npm ci && npm run start"
     environment:
       PORT: 3000
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AUTH_SECRETS_MANAGER_SECRET_NAME: ${AUTH_SECRETS_MANAGER_SECRET_NAME:-}
       DB_HOST: db
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB:-nasduqdb}
       DB_USER: ${APP_DB_USER:-nasduq_app}
-      DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
-      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set in .env}
+      DB_PASSWORD: ${APP_DB_PASSWORD:-}
+      JWT_SECRET: ${JWT_SECRET:-}
     volumes:
       - ./nasduqAuth:/app
       - auth-node-modules:/app/node_modules
@@ -181,13 +183,15 @@ services:
     build:
       context: ./nasduqPythonServices
     environment:
-      API_URL: ${API_URL:?API_URL must be set in .env}
-      API_KEY: ${API_KEY:?API_KEY must be set in .env}
+      API_URL: ${API_URL:-}
+      API_KEY: ${API_KEY:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      CATALOG_SYNC_SECRETS_MANAGER_SECRET_NAME: ${CATALOG_SYNC_SECRETS_MANAGER_SECRET_NAME:-}
       DB_HOST: db
       DB_PORT: 5432
       DB_NAME: ${POSTGRES_DB:-nasduqdb}
       DB_USER: ${APP_DB_USER:-nasduq_app}
-      DB_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
+      DB_PASSWORD: ${APP_DB_PASSWORD:-}
     entrypoint: ["python", "sync_us_catalog.py"]
     networks:
       - rmrf-net
@@ -226,12 +230,14 @@ services:
       SOURCE_DB_PORT: 5432
       SOURCE_DB_NAME: ${POSTGRES_DB:-nasduqdb}
       SOURCE_DB_USER: ${ANALYST_SOURCE_SYNC_USER:-nasduq_analytics_sync}
-      SOURCE_DB_PASSWORD: ${ANALYST_SOURCE_SYNC_PASSWORD:?ANALYST_SOURCE_SYNC_PASSWORD must be set in .env}
+      SOURCE_DB_PASSWORD: ${ANALYST_SOURCE_SYNC_PASSWORD:-}
       MIRROR_DB_HOST: analyst-db
       MIRROR_DB_PORT: 5432
       MIRROR_DB_NAME: ${ANALYST_DB_NAME:-nasduq_analytics}
       MIRROR_DB_USER: ${ANALYST_MIRROR_WRITER_USER:-nasduq_mirror_writer}
-      MIRROR_DB_PASSWORD: ${ANALYST_MIRROR_WRITER_PASSWORD:?ANALYST_MIRROR_WRITER_PASSWORD must be set in .env}
+      MIRROR_DB_PASSWORD: ${ANALYST_MIRROR_WRITER_PASSWORD:-}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      ANALYST_SYNC_SECRETS_MANAGER_SECRET_NAME: ${ANALYST_SYNC_SECRETS_MANAGER_SECRET_NAME:-}
     networks:
       - rmrf-net
     depends_on:
