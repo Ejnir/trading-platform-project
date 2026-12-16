@@ -285,15 +285,13 @@ services:
       rmrf-insights:
         condition: service_healthy
     restart: unless-stopped
-    ports:
-      - "8081:8081"
   rmrf-frontend:
     build:
       context: ./nasduqFrontend
       dockerfile: Dockerfile
     container_name: rmrf-frontend
     ports:
-      - "8090:8090"
+      - "127.0.0.1:8090:8090"
     networks:
       - rmrf-net
     depends_on:
