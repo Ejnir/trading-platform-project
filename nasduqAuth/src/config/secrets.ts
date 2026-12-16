@@ -25,7 +25,10 @@ export async function loadSecretsFromAws(): Promise<void> {
       if (typeof value !== 'string' || !value.trim()) {
         throw new Error(`The auth secret value for ${key} must be a non-empty string`);
       }
-      process.env[key] = value;
+      const envKey = key === 'APP_DB_PASSWORD' ? 'DB_PASSWORD'
+        : key === 'APP_DB_USER' ? 'DB_USER'
+          : key;
+      process.env[envKey] = value;
     }
   } finally {
     client.destroy();
