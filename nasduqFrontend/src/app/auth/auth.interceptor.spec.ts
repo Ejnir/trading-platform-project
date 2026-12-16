@@ -56,4 +56,21 @@ describe('authInterceptor', () => {
     const session = JSON.parse(sessionStorage.getItem('nasduq.session')!);
     expect(Date.now() - session.activityAt).toBeLessThan(2000);
   });
+
+  it('keeps the session when a refreshed request fails with a server error', () => {
+    http.get('/data').subscribe({ error: () => undefined });
+
+    httpTesting.expectOne('/auth/refresh').flush({ accessToken: 'n', expiresIn: 30, username: 'u' });
+    httpTesting.expectOne('/data').flush('Temporary outage', { status: 503, statusText: 'Service Unavailable' });
+
+    expect(sessionStorage.getItem('nasduq.session')).not.toBeNull();
+  });
+
+  it('expires the session when token refresh is unauthorized', () => {
+    http.get('/data').subscribe({ error: () => undefined });
+
+    httpTesting.expectOne('/auth/refresh').flush('Unauthorized', { status: 401, statusText: 'Unauthorized' });
+
+    expect(sessionStorage.getItem('nasduq.session')).toBeNull();
+  });
 });

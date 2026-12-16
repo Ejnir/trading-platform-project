@@ -22,10 +22,13 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
   }
   // Rotate the token before sending so activity keeps the session alive; polling rotates it without counting as activity.
   return auth.refreshToken(req.context.get(BACKGROUND_REQUEST)).pipe(
-    switchMap(() => send(req)),
     catchError((error: unknown) => {
-      auth.expireSession();
+      // Only an auth rejection means the session is invalid. Network/server errors must not log users out.
+      if (typeof error === 'object' && error !== null && 'status' in error && error.status === 401) {
+        auth.expireSession();
+      }
       return throwError(() => error);
     }),
+    switchMap(() => send(req)),
   );
 };
