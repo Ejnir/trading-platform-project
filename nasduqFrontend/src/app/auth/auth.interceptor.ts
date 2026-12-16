@@ -25,7 +25,7 @@ export const authInterceptor: HttpInterceptorFn = (req, next) => {
     catchError((error: unknown) => {
       // Only an auth rejection means the session is invalid. Network/server errors must not log users out.
       if (typeof error === 'object' && error !== null && 'status' in error && error.status === 401) {
-        auth.expireSession();
+        auth.expireSession('token refresh returned 401');
       }
       return throwError(() => error);
     }),

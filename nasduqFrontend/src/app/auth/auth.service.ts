@@ -247,7 +247,8 @@ export class AuthService {
   }
 
   // Ends the session because of idle or a rejected refresh; the app shell redirects to login.
-  expireSession(): void {
+  expireSession(reason = 'unspecified'): void {
+    console.warn(`[Auth] Clearing session: ${reason}`);
     if (this.currentUser() !== null) {
       this.sessionExpired.set(true);
     }
@@ -292,7 +293,7 @@ export class AuthService {
     } catch {
       // fall through to clear a corrupt entry
     }
-    this.expireSession();
+    this.expireSession('stored session is invalid or has exceeded the idle timeout');
     return null;
   }
 

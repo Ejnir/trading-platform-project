@@ -100,7 +100,7 @@ export class App implements OnDestroy {
     this.auth.refreshToken().subscribe({
       error: (err: { status?: number }) => {
         if (err.status === 401) {
-          this.auth.expireSession();
+          this.auth.expireSession('activity refresh returned 401');
         }
       },
     });

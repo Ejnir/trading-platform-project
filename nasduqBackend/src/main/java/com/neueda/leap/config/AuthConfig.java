@@ -18,6 +18,10 @@ public class AuthConfig implements WebMvcConfigurer {
             @Override
             public boolean preHandle(jakarta.servlet.http.HttpServletRequest request,
                                      jakarta.servlet.http.HttpServletResponse response, Object handler) {
+                // These endpoints return user-specific data; don't let browsers or intermediary caches reuse it.
+                response.setHeader("Cache-Control", "private, no-store, no-cache, max-age=0, must-revalidate");
+                response.setHeader("Pragma", "no-cache");
+                response.setHeader("Expires", "0");
                 if (!"OPTIONS".equalsIgnoreCase(request.getMethod())) {
                     currentUserProvider.getCurrentUserId();
                 }
