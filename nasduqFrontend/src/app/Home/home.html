@@ -85,14 +85,21 @@
                     <span class="visually-hidden">{{ change() >= 0 ? 'up' : 'down' }} </span>{{ (change() < 0 ? -change() : change()) | number: '1.2-2' }}%
                   </small>
                 </h2>
-                <div class="btn-group btn-group-sm" role="group" aria-label="Chart range">
-                  @for (r of ranges; track r.key) {
-                    <button type="button" class="btn" [class.btn-primary]="selectedRange() === r.key"
-                      [class.btn-outline-primary]="selectedRange() !== r.key" (click)="selectRange(r.key)">{{ r.label }}</button>
-                  }
+                <div class="d-flex flex-wrap align-items-center gap-2">
+                  <label class="form-check form-check-inline mb-0 small">
+                    <input class="form-check-input" type="checkbox" [checked]="includeCashBalance()"
+                      (change)="includeCashBalance.set($any($event.target).checked)">
+                    <span class="form-check-label">Include cash</span>
+                  </label>
+                  <div class="btn-group btn-group-sm" role="group" aria-label="Chart range">
+                    @for (r of ranges; track r.key) {
+                      <button type="button" class="btn" [class.btn-primary]="selectedRange() === r.key"
+                        [class.btn-outline-primary]="selectedRange() !== r.key" (click)="selectRange(r.key)">{{ r.label }}</button>
+                    }
+                  </div>
                 </div>
               </div>
-              <div class="chart-total fw-semibold small">Total: {{ totalValue() | currency: defaultCurrency() }}</div>
+              <div class="chart-total fw-semibold small">{{ chartValueLabel() }}: {{ chartValue() | currency: defaultCurrency() }}</div>
               @if (cashHistoryIncomplete()) {
                 <p class="small text-warning-emphasis mb-1">Some older cash movements have no date, so historical cash values may be incomplete.</p>
               }
@@ -102,20 +109,20 @@
                 } @else if (!hasSeries()) {
                   <p class="chart-message">No performance history available yet.</p>
                 }
-                <canvas #chartCanvas role="img" aria-label="Portfolio performance chart"
+                <canvas #chartCanvas role="img" [attr.aria-label]="chartValueLabel() + ' performance chart'"
                   aria-describedby="portfolio-chart-description"
                   [class.invisible]="chartLoading() || !hasSeries()"></canvas>
               </div>
               @if (hasSeries()) {
                 <p id="portfolio-chart-description" class="small text-body-secondary mb-2">
-                  Daily account value in {{ defaultCurrency() }} from {{ chartPoints()[0].day }} through {{ chartPoints()[chartPoints().length - 1].day }}. Open the chart data table for every plotted value.
+                  Daily {{ chartValueLabel().toLowerCase() }} in {{ defaultCurrency() }} from {{ chartPoints()[0].day }} through {{ chartPoints()[chartPoints().length - 1].day }}. Open the chart data table for every plotted value.
                 </p>
                 <details class="small">
                   <summary>View chart data</summary>
                   <div class="table-responsive chart-data-scroll mt-2" role="region" aria-label="Scrollable portfolio chart data" tabindex="0">
                     <table class="table table-sm align-middle mb-0">
-                      <caption class="visually-hidden">Daily portfolio account values</caption>
-                      <thead><tr><th scope="col">Date</th><th scope="col">Account value ({{ defaultCurrency() }})</th></tr></thead>
+                      <caption class="visually-hidden">Daily portfolio {{ chartValueLabel().toLowerCase() }} values</caption>
+                      <thead><tr><th scope="col">Date</th><th scope="col">{{ chartValueLabel() }} ({{ defaultCurrency() }})</th></tr></thead>
                       <tbody>
                         @for (point of chartPoints(); track point.day) {
                           <tr><td>{{ point.day }}</td><td>{{ point.value | currency: defaultCurrency() }}</td></tr>

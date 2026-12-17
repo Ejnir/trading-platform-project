@@ -175,12 +175,17 @@ export class Home implements OnDestroy {
   // Units of the default currency per unit of each currency
   readonly rates = signal<Record<string, number> | null>(null);
   readonly selectedRange = signal<Range>('week');
+  readonly includeCashBalance = signal(false);
   readonly chartLoading = signal(false);
   readonly chartHistoryLoading = signal(false);
   readonly firstPurchaseDay = signal<string | null>(null);
   readonly change = signal(0);
   readonly hasSeries = signal(false);
   readonly chartPoints = signal<{ day: string; value: number }[]>([]);
+  readonly chartValueLabel = computed(() => this.includeCashBalance() ? 'Account value' : 'Investment value');
+  readonly chartValue = computed(() => roundToCents(
+    this.holdingsValue() + (this.includeCashBalance() ? this.cash() : 0),
+  ));
   readonly rearrangeMode = signal(false);
   readonly presetMenuOpen = signal(false);
   readonly hasCustomPreset = signal(false);
@@ -277,6 +282,7 @@ export class Home implements OnDestroy {
       this.holdings();
       this.cash();
       this.selectedRange();
+      this.includeCashBalance();
       this.chartHistoryLoading();
       this.firstPurchaseDay();
       this.loadChartData();
@@ -607,7 +613,7 @@ export class Home implements OnDestroy {
         cash += flows[flowIndex++].amount;
       }
 
-      let total = cash;
+      let total = this.includeCashBalance() ? cash : 0;
       let missingPrice = false;
       for (const position of instruments.values()) {
         while (position.priceIndex < position.prices.length && position.prices[position.priceIndex].day <= day) {
@@ -661,6 +667,7 @@ export class Home implements OnDestroy {
       maximumFractionDigits: 0,
     });
     const values = populated.map((point) => point.value);
+    const valueLabel = this.chartValueLabel();
     const dataMin = values.length ? Math.min(...values) : 0;
     const dataMax = values.length ? Math.max(...values) : 0;
     const padding = Math.max((dataMax - dataMin) * 0.15, Math.abs(dataMax) * 0.001, 1);
@@ -670,7 +677,7 @@ export class Home implements OnDestroy {
       labels: series.map((p) => this.formatChartDate(p.day)),
       datasets: [
         {
-          label: 'Account value',
+          label: valueLabel,
           data: series.map((p) => p.value),
           borderColor: color,
           backgroundColor: (ctx: { chart: Chart }) => {
@@ -705,7 +712,7 @@ export class Home implements OnDestroy {
           titleColor: '#d4f1cd',
           bodyColor: '#fff',
           callbacks: {
-            label: (item: { parsed: { y: number | null } }) => ` Account value: ${money.format(item.parsed.y ?? 0)}`,
+            label: (item: { parsed: { y: number | null } }) => ` ${valueLabel}: ${money.format(item.parsed.y ?? 0)}`,
           },
         },
       },

@@ -23,6 +23,7 @@ describe('Home', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+    expect(component.includeCashBalance()).toBe(false);
   });
 
   it('toggles widget arrange mode and reorders dashboard panels', () => {
@@ -154,13 +155,17 @@ describe('Home', () => {
       { date: day(-1), adjclose: 110 },
     ]);
 
-    const series = home.buildSeries();
+    const investmentsOnly = home.buildSeries();
 
-    expect(series).toHaveLength(367);
-    expect(series.find((point) => point.day === day(-3))?.value).toBeNull();
-    expect(series.find((point) => point.day === day(-2))?.value).toBe(260);
-    expect(series[0].day).toBe(day(-366));
-    expect(series.at(-1)?.day).toBe(day(0));
+    expect(investmentsOnly).toHaveLength(367);
+    expect(investmentsOnly.find((point) => point.day === day(-3))?.value).toBeNull();
+    expect(investmentsOnly.find((point) => point.day === day(-2))?.value).toBe(210);
+    component.includeCashBalance.set(true);
+    const withCash = home.buildSeries();
+    expect(withCash.find((point) => point.day === day(-2))?.value).toBe(260);
+    expect(component.chartValueLabel()).toBe('Account value');
+    expect(investmentsOnly[0].day).toBe(day(-366));
+    expect(investmentsOnly.at(-1)?.day).toBe(day(0));
   });
 
   it('replays buys and sells when calculating daily position values', () => {
@@ -173,6 +178,7 @@ describe('Home', () => {
       candleCache: Map<string, { date: string; adjclose: number }[]>;
       buildSeries: () => { day: string; value: number | null }[];
     };
+    component.includeCashBalance.set(true);
     component.selectedRange.set('year');
     component.cash.set(2000);
     component.tradeHistory.set([
@@ -198,9 +204,9 @@ describe('Home', () => {
     const series = home.buildSeries();
 
     expect(series.find((point) => point.day === day(-5))?.value).toBe(15300);
-  expect(series.find((point) => point.day === day(-4))?.value).toBe(16800);
-  expect(series.find((point) => point.day === day(-3))?.value).toBe(17300);
-  expect(series.find((point) => point.day === day(-1))?.value).toBe(17600);
-  expect(series.find((point) => point.day === day(0))?.value).toBe(17730);
+    expect(series.find((point) => point.day === day(-4))?.value).toBe(16800);
+    expect(series.find((point) => point.day === day(-3))?.value).toBe(17300);
+    expect(series.find((point) => point.day === day(-1))?.value).toBe(17600);
+    expect(series.find((point) => point.day === day(0))?.value).toBe(17730);
   });
 });
