@@ -42,7 +42,7 @@ export class Register {
   }
 
   get confirmPasswordWarning(): string {
-    return this.data.password && this.data.password !== this.data.confirmPassword
+    return this.data.password !== this.data.confirmPassword
       ? 'Passwords do not match.'
       : '';
   }

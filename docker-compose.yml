@@ -252,6 +252,7 @@ services:
       dockerfile: Dockerfile
     container_name: rmrf-trader-app
     environment:
+      SPRING_PROFILES_ACTIVE: prod
       SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/${POSTGRES_DB:-nasduqdb}
       SPRING_DATASOURCE_USERNAME: ${APP_DB_USER:-nasduq_app}
       SPRING_DATASOURCE_PASSWORD: ${APP_DB_PASSWORD:?APP_DB_PASSWORD must be set in .env}
