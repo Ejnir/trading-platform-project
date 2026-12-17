@@ -4,9 +4,9 @@ describe('order status helpers', () => {
   it('maps backend statuses to easy-to-read labels', () => {
     expect(statusLabel('SUBMITTED')).toBe('Pending');
     expect(statusLabel('ACCEPTED')).toBe('Pending');
-    expect(statusLabel('PARTIALLY_FILLED')).toBe('Partially filled');
+    expect(statusLabel('PARTIALLY_FILLED')).toBe('Partial fill');
     expect(statusLabel('FILLED')).toBe('Filled');
-    expect(statusLabel('USER_CANCELLED')).toBe('User Cancelled');
+    expect(statusLabel('USER_CANCELLED')).toBe('User Cancel');
     expect(statusLabel('SYSTEM_CANCELLED')).toBe('Cancelled');
     expect(statusLabel('REJECTED')).toBe('Rejected');
   });

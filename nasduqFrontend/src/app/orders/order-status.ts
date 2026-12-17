@@ -17,7 +17,7 @@ const KINDS: Record<string, StatusKind> = {
 
 const LABELS: Record<StatusKind, string> = {
   pending: 'Pending',
-  partial: 'Partially filled',
+  partial: 'Partial fill',
   filled: 'Filled',
   cancelled: 'Cancelled',
   rejected: 'Rejected',
@@ -27,7 +27,7 @@ const LABELS: Record<StatusKind, string> = {
 const DETAIL_LABELS: Record<string, string> = {
   SUBMITTED: 'Submitted',
   ACCEPTED: 'Accepted',
-  PARTIALLY_FILLED: 'Partially filled',
+  PARTIALLY_FILLED: 'Partial fill',
   FILLED: 'Filled',
   USER_CANCELLED: 'Cancelled by you',
   SYSTEM_CANCELLED: 'Cancelled by the system',
@@ -39,7 +39,7 @@ export const NOTIFIABLE = new Set(['FILLED', 'REJECTED', 'USER_CANCELLED', 'SYST
 
 export const statusKind = (status: string): StatusKind => KINDS[status] ?? 'pending';
 export const statusLabel = (status: string): string =>
-  status === 'USER_CANCELLED' ? 'User Cancelled' : LABELS[statusKind(status)];
+  status === 'USER_CANCELLED' ? 'User Cancel' : LABELS[statusKind(status)];
 export const statusDetailLabel = (status: string, isOwnOrder = true): string =>
   status === 'USER_CANCELLED' && !isOwnOrder ? 'Cancelled by user' : DETAIL_LABELS[status] ?? status;
 export const isCancellable = (status: string): boolean => CANCELLABLE.has(status);
