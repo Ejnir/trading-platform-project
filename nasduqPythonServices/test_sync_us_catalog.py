@@ -53,6 +53,12 @@ class CatalogParserTests(unittest.TestCase):
         )
 
         self.assertEqual("EQUITY", equity.asset_class)
+        self.assertEqual("NASDAQ", parse_listing(
+            {"symbol": "B", "name": "Example Corp", "type": "equity",
+             "exchange": "NasdaqGM", "market": "US", "currency": "USD", "active": True},
+            "US",
+            "equity",
+        ).exchange)
         self.assertEqual("ETF", etf.asset_class)
         self.assertTrue(equity.active)
         self.assertEqual("IN", indian.market)

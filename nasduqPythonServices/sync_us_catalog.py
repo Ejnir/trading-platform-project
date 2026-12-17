@@ -19,6 +19,15 @@ SYNC_MARKETS = (("US", "equity"), ("US", "etf"), ("IN", "equity"), ("FX", "fx"),
 SUPPORTED_CURRENCIES = {"USD", "GBP", "INR"}
 MARKET_CURRENCIES = {"US": {"USD"}, "IN": {"INR"}, "FX": SUPPORTED_CURRENCIES, "CRYPTO": SUPPORTED_CURRENCIES}
 ASSET_CLASS_BY_TYPE = {"equity": "EQUITY", "etf": "ETF", "fx": "FX", "crypto": "CRYPTO"}
+EXCHANGE_ALIASES = {
+    "nasdaq": "NASDAQ",
+    "nasdaqgm": "NASDAQ",
+    "nasdaqgs": "NASDAQ",
+    "nasdaqcm": "NASDAQ",
+    "nasdaq global market": "NASDAQ",
+    "nasdaq global select market": "NASDAQ",
+    "nasdaq capital market": "NASDAQ",
+}
 
 
 @dataclass(frozen=True)
@@ -101,7 +110,7 @@ def parse_listing(row: Any, requested_market: str, requested_type: str) -> Listi
         symbol=symbol.strip(),
         name=name.strip(),
         asset_class=ASSET_CLASS_BY_TYPE[listing_type],
-        exchange=exchange.strip(),
+        exchange=EXCHANGE_ALIASES.get(exchange.strip().casefold(), exchange.strip()),
         currency=currency,
         active=active,
         market=market,
