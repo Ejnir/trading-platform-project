@@ -1,21 +1,27 @@
 -- Demo data (not a migration, so it is not run automatically). Aborts if demo users already exist.
--- Run:  Get-Content db/demo_data.sql | docker exec -i rmrf-db psql -v ON_ERROR_STOP=1 -U postgres -d nasduqdb
+-- Prerequisite: the instrument catalog is loaded (AAPL, MSFT, NVDA, TSLA, AMZN as USD instruments).
+-- Run:  docker exec -i rmrf-db psql -v ON_ERROR_STOP=1 -U postgres -d nasduqdb < db/demo_data.sql
 -- Logins (password for all: Demo1234!):
---   demo_investor1, demo_investor2, demo_investor3 (INVESTOR) -> see holdings
+--   JoannaTheInvestor, demo_investor2, demo_investor3 (INVESTOR) -> see holdings, order history, USD cash balance
 --   demo_insights (ANALYST)                                    -> see insights across accounts
+BEGIN;
 CREATE EXTENSION IF NOT EXISTS pgcrypto;
+
+-- Maps each created account to its idx so history generation does not depend on the username.
+CREATE TEMP TABLE demo_accounts (account_id UUID, idx INT);
 
 DO $$
 DECLARE
   u RECORD;
   uid UUID;
+  aid UUID;
 BEGIN
-  IF EXISTS (SELECT 1 FROM users WHERE username LIKE 'demo\_%') THEN
+  IF EXISTS (SELECT 1 FROM users WHERE username IN ('JoannaTheInvestor', 'demo_investor2', 'demo_investor3', 'demo_insights')) THEN
     RAISE EXCEPTION 'Demo data already present';
   END IF;
 
   FOR u IN SELECT * FROM (VALUES
-    ('demo_investor1', 'Growth Portfolio',   'INVESTOR', 0),
+    ('JoannaTheInvestor', 'JoannaTheInvestor',   'INVESTOR', 0),
     ('demo_investor2', 'Tech Trader',        'INVESTOR', 1),
     ('demo_investor3', 'Long Term Savings',  'INVESTOR', 2),
     ('demo_insights',  'Insights Analyst',   'ANALYST', -1)
@@ -25,10 +31,31 @@ BEGIN
     INSERT INTO users (user_id, username, email, hashed_password)
     VALUES (uid, u.username, u.username || '@example.com', crypt('Demo1234!', gen_salt('bf', 10)));
     INSERT INTO user_settings (user_id, default_currency) VALUES (uid, 'USD');
+    aid := gen_random_uuid();
     INSERT INTO accounts (account_id, user_id, account_name, role, status, cash_balance)
-    VALUES (gen_random_uuid(), uid, u.account_name, u.role, 'ACTIVE', 0);
+    VALUES (aid, uid, u.account_name, u.role, 'ACTIVE', NULL);
+    INSERT INTO demo_accounts VALUES (aid, u.idx);
   END LOOP;
 END $$;
+
+-- One USD instrument per demo symbol.
+CREATE TEMP TABLE demo_instruments AS
+SELECT DISTINCT ON (symbol) instrument_id, symbol
+FROM instruments
+WHERE symbol IN ('AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN') AND currency = 'USD'
+ORDER BY symbol, instrument_id;
+
+-- Synthetic daily closes for the last 200 days, only for instruments with no price history.
+INSERT INTO market_prices (instrument_id, price_date, close_price)
+SELECT di.instrument_id,
+       CURRENT_DATE - g.n,
+       round(((CASE di.symbol WHEN 'AAPL' THEN 190 WHEN 'MSFT' THEN 420 WHEN 'NVDA' THEN 130
+                             WHEN 'TSLA' THEN 250 ELSE 185 END)
+             * (1 + 0.10 * sin((200 - g.n) / 15.0 + abs(hashtext(di.symbol)) % 10) + 0.0005 * (200 - g.n)))::numeric, 2)
+FROM demo_instruments di
+CROSS JOIN generate_series(0, 200) AS g(n)
+WHERE NOT EXISTS (SELECT 1 FROM market_prices mp WHERE mp.instrument_id = di.instrument_id)
+ON CONFLICT DO NOTHING;
 
 -- Order events: every few days over the last 180 days, per investor account and symbol.
 -- Quantity, side and status are derived deterministically from hashes of the day/account/symbol.
@@ -42,18 +69,17 @@ SELECT gen_random_uuid() AS event_id,
        10 + abs(hashtext(i.symbol || a.account_name || d.n)) % 50 AS quantity,
        CASE WHEN abs(hashtext(d.n || a.account_name || i.symbol)) % 7 = 0 THEN 'SELL' ELSE 'BUY' END AS side,
        CASE abs(hashtext(a.account_name || d.n || i.symbol)) % 10
-            WHEN 0 THEN 'REJECTED'
             WHEN 1 THEN 'USER_CANCELLED'
             ELSE 'FILLED' END AS status
 FROM accounts a
-JOIN users usr ON usr.user_id = a.user_id AND usr.username LIKE 'demo\_investor%'
-JOIN instruments i ON i.symbol IN ('AAPL', 'MSFT', 'NVDA', 'TSLA', 'AMZN')
+JOIN demo_accounts da ON da.account_id = a.account_id AND da.idx >= 0
+JOIN demo_instruments i ON TRUE
 CROSS JOIN generate_series(1, 180) AS d(n)
 WHERE abs(hashtext(a.account_name || i.symbol || d.n)) % 9 = 0
   -- Each investor favours different stocks so the accounts look distinct.
-  AND (usr.username = 'demo_investor1' AND i.symbol IN ('AAPL', 'MSFT', 'AMZN')
-    OR usr.username = 'demo_investor2' AND i.symbol IN ('NVDA', 'TSLA', 'AAPL')
-    OR usr.username = 'demo_investor3' AND i.symbol IN ('MSFT', 'AMZN', 'NVDA', 'AAPL', 'TSLA'));
+  AND (da.idx = 0 AND i.symbol IN ('AAPL', 'MSFT', 'AMZN')
+    OR da.idx = 1 AND i.symbol IN ('NVDA', 'TSLA', 'AAPL')
+    OR da.idx = 2 AND i.symbol IN ('MSFT', 'AMZN', 'NVDA', 'AAPL', 'TSLA'));
 
 -- Drop sells that would happen before the first buy of that instrument.
 DELETE FROM demo_events s
@@ -90,20 +116,31 @@ GROUP BY e.account_id, e.instrument_id
 HAVING sum(CASE WHEN e.side = 'BUY' THEN e.quantity ELSE -e.quantity END) > 0
    AND sum(CASE WHEN e.side = 'BUY' THEN e.quantity END) > 0;
 
--- Cash: an initial deposit plus one movement per filled order; balance is the net.
-INSERT INTO cash_movements (movement_id, account_id, movement_type, amount)
-SELECT gen_random_uuid(), account_id, 'DEPOSIT', 5000000
-FROM accounts WHERE account_id IN (SELECT DISTINCT account_id FROM demo_events);
+-- Cash (USD): a deposit covering all net spending plus a buffer, then one movement per filled order.
+INSERT INTO cash_movements (movement_id, account_id, movement_type, amount, occurred_at, currency)
+SELECT gen_random_uuid(), e.account_id, 'DEPOSIT',
+       ceil(greatest(sum(CASE WHEN e.side = 'BUY' THEN oe.amount ELSE -oe.amount END), 0) / 10000) * 10000 + 25000,
+       now() - INTERVAL '181 days', 'USD'
+FROM demo_events e
+JOIN order_events oe ON oe.event_id = e.event_id
+WHERE e.status = 'FILLED'
+GROUP BY e.account_id;
 
-INSERT INTO cash_movements (movement_id, account_id, movement_type, amount, order_event_id)
+INSERT INTO cash_movements (movement_id, account_id, movement_type, amount, occurred_at, currency, order_event_id)
 SELECT gen_random_uuid(), e.account_id, e.side,
-       CASE WHEN e.side = 'BUY' THEN -oe.amount ELSE oe.amount END, e.event_id
+       CASE WHEN e.side = 'BUY' THEN -oe.amount ELSE oe.amount END, e.trade_date, 'USD', e.event_id
 FROM demo_events e
 JOIN order_events oe ON oe.event_id = e.event_id
 WHERE e.status = 'FILLED';
 
-UPDATE accounts a
-SET cash_balance = (SELECT sum(amount) FROM cash_movements c WHERE c.account_id = a.account_id)
-WHERE a.account_id IN (SELECT DISTINCT account_id FROM demo_events);
+-- Current balances are read from account_balances, not accounts.cash_balance.
+INSERT INTO account_balances (account_id, currency, amount)
+SELECT account_id, 'USD', sum(amount)
+FROM cash_movements
+WHERE account_id IN (SELECT DISTINCT account_id FROM demo_events)
+GROUP BY account_id;
 
 DROP TABLE demo_events;
+DROP TABLE demo_instruments;
+DROP TABLE demo_accounts;
+COMMIT;
