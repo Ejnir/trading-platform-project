@@ -22,9 +22,17 @@
 
             <div class="form-group">
                 <label for="password">Password</label>
-                <input id="password" type="password" autocomplete="new-password" [(ngModel)]="data.password" name="password" required minlength="8" />
+                <input id="password" type="password" autocomplete="new-password" [(ngModel)]="data.password" name="password" required minlength="8" maxlength="72" />
                 @if (passwordWarning) {
                     <small class="field-warning" role="alert">{{ passwordWarning }}</small>
+                }
+            </div>
+
+            <div class="form-group">
+                <label for="confirm-password">Confirm password</label>
+                <input id="confirm-password" type="password" autocomplete="new-password" [(ngModel)]="data.confirmPassword" name="confirmPassword" required maxlength="72" />
+                @if (confirmPasswordWarning) {
+                    <small class="field-warning" role="alert">{{ confirmPasswordWarning }}</small>
                 }
             </div>
 
