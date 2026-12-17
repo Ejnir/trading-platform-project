@@ -657,7 +657,7 @@ describe('OrderList for a trading head', () => {
       'Submitted', 'Status', 'Client & ID', 'Instrument', 'Side', 'Quantity', 'Unit price', 'Estimated Total',
     ]);
     expect(Array.from(tables[1].querySelectorAll('th')).map((th) => th.textContent?.trim())).toEqual([
-      'Order date', 'Settled', 'Status', 'Client & ID', 'Instrument', 'Side', 'Quantity', 'Unit price', 'Total',
+      'Order date', 'Settled', 'Status', 'Client', 'Instrument', 'Side', 'Quantity', 'Unit price', 'Total',
     ]);
     expect(tables[0].classList).toContain('mobile-stack-table');
     expect(tables[1].classList).toContain('mobile-stack-table');

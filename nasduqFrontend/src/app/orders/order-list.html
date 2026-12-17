@@ -182,7 +182,7 @@
 										<th scope="col">Order date</th>
 										<th scope="col">Settled</th>
 										<th scope="col">Status</th>
-										<th scope="col">Client &amp; ID</th>
+										<th scope="col">Client</th>
 										<th scope="col">Instrument</th>
 										<th scope="col">Side</th>
 										<th scope="col" class="text-end quantity-column">Quantity</th>
@@ -195,8 +195,8 @@
 										<tr>
 											<td data-label="Order date"><span class="d-block">{{ event.tradeDate | date: 'mediumDate' }}</span><span class="d-block text-body-secondary">{{ event.tradeDate | date: 'mediumTime' }}</span></td>
 											<td data-label="Settled">@if (event.settlementDate) {<span class="d-block">{{ event.settlementDate | date: 'mediumDate' }}</span><span class="d-block text-body-secondary">{{ event.settlementDate | date: 'mediumTime' }}</span>} @else {—}</td>
-											<td data-label="Status"><button type="button" class="status-trigger" [attr.aria-label]="'View status history: ' + statusLabel(event.status) + ', event ' + event.eventId" aria-haspopup="dialog" (click)="showEventLifecycle(event)"><span class="status-badge" [class]="'status-badge status-' + statusKind(event.status)">{{ statusLabel(event.status) }}</span></button></td>
-											<td data-label="Client &amp; ID">{{ event.accountName ?? '—' }}<code class="d-block">{{ event.eventId }}</code></td>
+											<td data-label="Status"><button type="button" class="status-trigger" [attr.aria-label]="'View status history: ' + statusLabel(event.status) + ', event ' + event.eventId" aria-haspopup="dialog" (click)="showEventLifecycle(event)" title="View status history"><span class="status-badge" [class]="'status-badge status-' + statusKind(event.status)">{{ statusLabel(event.status) }}<span class="status-trigger-icon" aria-hidden="true">▸</span></span></button></td>
+											<td data-label="Client">{{ event.username && event.accountName ? event.username + ' - ' + event.accountName : (event.accountName ?? event.username ?? '—') }}</td>
 											<td data-label="Instrument">{{ event.instrumentSymbol }}</td>
 											<td data-label="Side">{{ event.side }}</td>
 											<td data-label="Quantity" class="text-end quantity-column"><span>{{ event.quantity }}</span></td>

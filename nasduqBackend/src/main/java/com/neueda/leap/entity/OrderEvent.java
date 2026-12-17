@@ -100,6 +100,11 @@ public class OrderEvent {
         return account == null ? null : account.getAccountName();
     }
 
+    @JsonProperty("username")
+    public String getUsername() {
+        return account == null || account.getUser() == null ? null : account.getUser().getUsername();
+    }
+
     @JsonProperty("instrumentSymbol")
     public String getInstrumentSymbol() {
         return instrument == null ? null : instrument.getSymbol();

@@ -45,6 +45,7 @@ interface OrderEventRow {
   quantity: number;
   statusHistory?: StatusChange[] | null;
   accountName?: string | null;
+  username?: string | null;
 }
 
 interface ClientActivityPoint {

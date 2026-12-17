@@ -460,6 +460,8 @@
 .status-badge { display: inline-block; padding: 0.15rem 0.6rem; border: 1px solid transparent; border-radius: 999px; font-size: 0.8rem; font-weight: 650; line-height: 1.4; white-space: nowrap; }
 .status-trigger { padding: 0; border: 0; border-radius: 999px; background: transparent; line-height: 1; cursor: pointer; }
 .status-trigger:hover .status-badge { filter: brightness(0.96); }
+.status-trigger-icon { margin-left: 0.4em; opacity: 0.7; }
+.status-trigger:hover .status-badge { text-decoration: underline; }
 
 .status-pending { color: var(--o-st-pending-c); background: var(--o-st-pending-bg); border-color: var(--o-st-pending-b); }
 .status-partial { color: var(--o-st-partial-c); background: var(--o-st-partial-bg); border-color: var(--o-st-partial-b); }
