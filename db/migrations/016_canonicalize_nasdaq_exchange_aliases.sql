@@ -79,7 +79,7 @@ WITH instrument_targets AS (
 ), grouped_holdings AS (
   SELECT h.account_id,
            t.canonical_instrument_id,
-           min(h.holding_id) AS keep_holding_id,
+            (array_agg(h.holding_id ORDER BY h.holding_id))[1] AS keep_holding_id,
            sum(h.quantity)::integer AS quantity,
            coalesce(
                sum(h.quantity::numeric * h.average_cost) / nullif(sum(h.quantity), 0),
