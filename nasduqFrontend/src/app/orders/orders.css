@@ -562,8 +562,11 @@
 		.stack-table .col-total { width: 12%; }
         .stack-table .col-action { width: 11%; }
 		.stack-table .total-column { white-space: nowrap; }
-		.trading-audit-table .quantity-column { width: 6rem; }
-		.trading-audit-table .total-column { width: 9rem; white-space: nowrap; }
+		.trading-audit-table .status-column { width: 8rem; }
+		.trading-audit-table .quantity-column { width: 4rem; white-space: normal; overflow-wrap: anywhere; }
+		.trading-audit-table .unit-price-column,
+		.trading-audit-table .total-column { white-space: normal; overflow-wrap: anywhere; }
+		.trading-audit-table .total-column { width: 9rem; }
 }
 
 @media (max-width: 767.98px) {

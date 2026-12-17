@@ -92,12 +92,12 @@
 								<thead class="position-sticky top-0 bg-body" style="z-index:1">
 									<tr>
 										<th scope="col">Submitted</th>
-										<th scope="col">Status</th>
+										<th scope="col" class="status-column">Status</th>
 										<th scope="col">Client &amp; ID</th>
 										<th scope="col">Instrument</th>
 										<th scope="col">Side</th>
 										<th scope="col" class="text-end quantity-column">Quantity</th>
-										<th scope="col" class="text-end">Unit price</th>
+										<th scope="col" class="text-end unit-price-column">Unit price</th>
 										<th scope="col" class="text-end total-column">Estimated Total</th>
 									</tr>
 								</thead>
@@ -105,12 +105,12 @@
 									@for (order of orders; track order.orderId) {
 										<tr>
 											<td data-label="Submitted"><span class="d-block">{{ placedAt(order) | date: 'mediumDate' }}</span><span class="d-block text-body-secondary">{{ placedAt(order) | date: 'mediumTime' }}</span></td>
-										<td data-label="Status"><button type="button" class="status-trigger" [attr.aria-label]="'View status history: ' + statusLabel(order.status) + ', order ' + order.orderId" aria-haspopup="dialog" (click)="showOrderLifecycle(order)"><span class="status-badge" [class]="'status-badge status-' + statusKind(order.status)">{{ statusLabel(order.status) }}</span><ng-icon class="status-trigger-icon" name="bootstrapInfoCircle" size="1em" color="currentColor" aria-hidden="true"></ng-icon></button></td>
+											<td data-label="Status" class="status-column"><button type="button" class="status-trigger" [attr.aria-label]="'View status history: ' + statusLabel(order.status) + ', order ' + order.orderId" aria-haspopup="dialog" (click)="showOrderLifecycle(order)"><span class="status-badge" [class]="'status-badge status-' + statusKind(order.status)">{{ statusLabel(order.status) }}</span><ng-icon class="status-trigger-icon" name="bootstrapInfoCircle" size="1em" color="currentColor" aria-hidden="true"></ng-icon></button></td>
 											<td data-label="Client &amp; ID">{{ order.accountName ?? '—' }}<code class="d-block">{{ order.orderId }}</code></td>
 											<td data-label="Instrument">{{ order.instrumentSymbol }}</td>
 											<td data-label="Side">{{ order.side }}</td>
 											<td data-label="Quantity" class="text-end quantity-column"><span>{{ order.quantity }}</span></td>
-											<td data-label="Unit price" class="text-end">{{ order.price !== null ? (order.price | number: '1.2-4') : '—' }}</td>
+											<td data-label="Unit price" class="text-end unit-price-column">{{ order.price !== null ? (order.price | number: '1.2-4') : '—' }}</td>
 											<td data-label="Estimated Total" class="text-end total-column"><span [attr.title]="orderPriceTooltip(order)">{{ orderTotalPrice(order) !== null ? (orderTotalPrice(order) | number: '1.2-4') : '—' }}</span></td>
 										</tr>
 									}
@@ -181,12 +181,12 @@
 									<tr>
 										<th scope="col">Order date</th>
 										<th scope="col">Settled</th>
-										<th scope="col">Status</th>
+										<th scope="col" class="status-column">Status</th>
 										<th scope="col">Client</th>
 										<th scope="col">Instrument</th>
 										<th scope="col">Side</th>
 										<th scope="col" class="text-end quantity-column">Quantity</th>
-										<th scope="col" class="text-end">Unit price</th>
+										<th scope="col" class="text-end unit-price-column">Unit price</th>
 										<th scope="col" class="text-end total-column">Total</th>
 									</tr>
 								</thead>
@@ -195,12 +195,12 @@
 										<tr>
 											<td data-label="Order date"><span class="d-block">{{ event.tradeDate | date: 'mediumDate' }}</span><span class="d-block text-body-secondary">{{ event.tradeDate | date: 'mediumTime' }}</span></td>
 											<td data-label="Settled">@if (event.settlementDate) {<span class="d-block">{{ event.settlementDate | date: 'mediumDate' }}</span><span class="d-block text-body-secondary">{{ event.settlementDate | date: 'mediumTime' }}</span>} @else {—}</td>
-											<td data-label="Status"><button type="button" class="status-trigger" [attr.aria-label]="'View status history: ' + statusLabel(event.status) + ', event ' + event.eventId" aria-haspopup="dialog" (click)="showEventLifecycle(event)" title="View status history"><span class="status-badge" [class]="'status-badge status-' + statusKind(event.status)">{{ statusLabel(event.status) }}</span><ng-icon class="status-trigger-icon" name="bootstrapInfoCircle" size="1em" color="currentColor" aria-hidden="true"></ng-icon></button></td>
+											<td data-label="Status" class="status-column"><button type="button" class="status-trigger" [attr.aria-label]="'View status history: ' + statusLabel(event.status) + ', event ' + event.eventId" aria-haspopup="dialog" (click)="showEventLifecycle(event)" title="View status history"><span class="status-badge" [class]="'status-badge status-' + statusKind(event.status)">{{ statusLabel(event.status) }}</span><ng-icon class="status-trigger-icon" name="bootstrapInfoCircle" size="1em" color="currentColor" aria-hidden="true"></ng-icon></button></td>
 											<td data-label="Client">{{ event.username && event.accountName ? event.username + ' - ' + event.accountName : (event.accountName ?? event.username ?? '—') }}</td>
 											<td data-label="Instrument">{{ event.instrumentSymbol }}</td>
 											<td data-label="Side">{{ event.side }}</td>
 											<td data-label="Quantity" class="text-end quantity-column"><span>{{ event.quantity }}</span></td>
-											<td data-label="Unit price" class="text-end"><span [attr.title]="eventPriceTooltip(event)">{{ eventUnitPrice(event) !== null ? (eventUnitPrice(event) | number: '1.2-4') : '—' }}{{ event.currency ? ' ' + event.currency : '' }}</span></td>
+											<td data-label="Unit price" class="text-end unit-price-column"><span [attr.title]="eventPriceTooltip(event)">{{ eventUnitPrice(event) !== null ? (eventUnitPrice(event) | number: '1.2-4') : '—' }}{{ event.currency ? ' ' + event.currency : '' }}</span></td>
 											<td data-label="Total" class="text-end total-column"><span [attr.title]="eventPriceTooltip(event)">{{ eventShowsTotal(event) && event.amount > 0 ? ((event.amount | number: '1.2-4') + (event.currency ? ' ' + event.currency : '')) : '—' }}</span></td>
 										</tr>
 									}
