@@ -2,6 +2,8 @@ import { DatePipe, DecimalPipe, formatNumber } from '@angular/common';
 import { HttpClient, HttpContext, HttpErrorResponse } from '@angular/common/http';
 import { ChangeDetectorRef, Component, ElementRef, LOCALE_ID, OnDestroy, ViewChild, effect, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
+import { NgIcon, provideIcons } from '@ng-icons/core';
+import { bootstrapInfoCircle } from '@ng-icons/bootstrap-icons';
 import { forkJoin, TimeoutError, timeout } from 'rxjs';
 import { BACKGROUND_REQUEST } from '../auth/auth.interceptor';
 import { AuthService, UserAccount } from '../auth/auth.service';
@@ -54,7 +56,8 @@ interface ClientActivityPoint {
 }
 
 @Component({
-  imports: [RouterLink, DatePipe, DecimalPipe, Footer],
+  imports: [RouterLink, DatePipe, DecimalPipe, Footer, NgIcon],
+  providers: [provideIcons({ bootstrapInfoCircle })],
   selector: 'app-order-list',
   styleUrl: './orders.css',
   templateUrl: './order-list.html',
