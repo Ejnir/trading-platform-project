@@ -286,21 +286,19 @@ services:
       rmrf-insights:
         condition: service_healthy
     restart: unless-stopped
+  rmrf-frontend:
+    build:
+      context: ./nasduqFrontend
+      dockerfile: Dockerfile
+    container_name: rmrf-frontend
     ports:
-      - "8081:8081"
-  # rmrf-frontend:
-  #   build:
-  #     context: ./nasduqFrontend
-  #     dockerfile: Dockerfile
-  #   container_name: rmrf-frontend
-  #   ports:
-  #     - "8090:8090"
-  #   networks:
-  #     - rmrf-net
-  #   depends_on:
-  #     - rmrf-trader-app
-  #     - nasduq-auth
-  #   restart: unless-stopped
+      - "127.0.0.1:8090:8090"
+    networks:
+      - rmrf-net
+    depends_on:
+      - rmrf-trader-app
+      - nasduq-auth
+    restart: unless-stopped
 
 networks:
   rmrf-net:

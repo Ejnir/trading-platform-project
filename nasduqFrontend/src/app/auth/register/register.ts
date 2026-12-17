@@ -15,7 +15,7 @@ export class Register {
   private router = inject(Router);
   private auth = inject(AuthService);
 
-  data = { username: '', email: '', password: '' };
+  data = { username: '', email: '', password: '', confirmPassword: '' };
   error = signal('');
   submitting = signal(false);
 
@@ -40,15 +40,26 @@ export class Register {
     if (v.length > 72) return 'Password must be 72 characters or fewer.';
     return '';
   }
+
+  get confirmPasswordWarning(): string {
+    return this.data.password && this.data.password !== this.data.confirmPassword
+      ? 'Passwords do not match.'
+      : '';
+  }
+
   onSubmit(): void {
-    if (this.usernameWarning || this.emailWarning || this.passwordWarning || !this.data.username || !this.data.email || !this.data.password) {
+    if (this.usernameWarning || this.emailWarning || this.passwordWarning || this.confirmPasswordWarning || !this.data.username || !this.data.email || !this.data.password || !this.data.confirmPassword) {
       this.error.set('Please fix the highlighted fields.');
       return;
     }
 
     this.error.set('');
     this.submitting.set(true);
-    this.auth.register(this.data).subscribe({
+    this.auth.register({
+      username: this.data.username,
+      email: this.data.email,
+      password: this.data.password,
+    }).subscribe({
       next: () => this.router.navigate(['/create-account']),
       error: (err: HttpErrorResponse) => {
         this.submitting.set(false);
